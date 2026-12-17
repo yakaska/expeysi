@@ -414,6 +414,18 @@ fun DebtOperationScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                // Фиксированная валюта «Погасить» может не иметь живых счетов:
+                // пустой лист — дед-энд, сохранение без счёта невозможно.
+                if (viewModel.pickableAccounts().isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            stringResource(R.string.debts_no_accounts),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
                 accountSheetGroups(viewModel.pickableAccounts(), balances).forEach { group ->
                     if (group.balanceName.isNotBlank()) {
                         item(key = "group-${group.balanceId}") {

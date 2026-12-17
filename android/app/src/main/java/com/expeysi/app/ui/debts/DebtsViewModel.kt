@@ -110,6 +110,9 @@ class DebtsViewModel @Inject constructor(
             currencySymbols = currencySymbols,
             sideFilter = sideFilter,
             sort = sort,
+            // combine эмиссит только после выдачи всех потоков БД: здесь
+            // данные уже есть, холодный старт закончен.
+            isLoading = false,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -120,6 +123,7 @@ class DebtsViewModel @Inject constructor(
             archived = emptyList(),
             totals = DebtsTotals(emptyMap(), emptyMap()),
             currencySymbols = emptyMap(),
+            isLoading = true,
         ),
     )
 }

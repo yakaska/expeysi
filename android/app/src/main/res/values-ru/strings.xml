@@ -342,6 +342,8 @@
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">Срок уже прошёл</string>
     <string name="debts_no_counterparties">Пока нет контрагентов. Сначала добавьте человека или компанию.</string>
+    <!-- Шторка выбора счёта: валютный дед-энд «Погасить» без живых счетов. -->
+    <string name="debts_no_accounts">Нет доступных счетов</string>
     <string name="debts_kind_lend">Долг выдан</string>
     <string name="debts_kind_borrow">Долг взят</string>
     <string name="debts_kind_repay_in">Погашение получено</string>
@@ -372,6 +374,9 @@
     <string name="counterparty_delete_title">Удалить контрагента?</string>
     <string name="counterparty_delete_text">Контрагент исчезнет из списка.</string>
     <string name="counterparty_delete_blocked_text">Удалить нельзя: у контрагента остаток или история. Вместо удаления его можно заархивировать.</string>
+    <!-- Контрагент удалён на другом устройстве: заглушка вместо пустого экрана. -->
+    <string name="counterparty_deleted_title">Контрагент удалён</string>
+    <string name="counterparty_deleted_hint">Удалён на другом устройстве</string>
     <string name="counterparty_settled_paid">Расчёты закрыты, долг полностью возвращён</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Закрыт %1$s</string>

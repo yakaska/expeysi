@@ -210,8 +210,29 @@ private fun CounterpartyContent(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         if (counterparty == null) {
-            // Контрагент удалён на другом устройстве: экран пуст сразу после синка.
-            Box(modifier = Modifier.padding(innerPadding))
+            // Контрагент удалён на другом устройстве: заглушка вместо пустого
+            // экрана; кнопка «Назад» не нужна — есть системный back.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.counterparty_deleted_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.counterparty_deleted_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             return@Scaffold
         }
         val zone = ZoneId.systemDefault()
@@ -572,10 +593,10 @@ private fun ActionButtons(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             FilledTonalButton(onClick = { onLendClick(true) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.debts_action_lend), maxLines = 1)
+                Text(stringResource(R.string.debts_action_lend), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             FilledTonalButton(onClick = { onLendClick(false) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.debts_action_borrow), maxLines = 1)
+                Text(stringResource(R.string.debts_action_borrow), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (nonZero.isNotEmpty()) {
@@ -587,7 +608,7 @@ private fun ActionButtons(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(stringResource(R.string.debts_action_repay), maxLines = 1)
+                    Text(stringResource(R.string.debts_action_repay), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // Кнопка видна, только когда есть что списывать: всегда включена.
                 OutlinedButton(
@@ -600,7 +621,7 @@ private fun ActionButtons(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(stringResource(R.string.debts_action_write_off), maxLines = 1)
+                    Text(stringResource(R.string.debts_action_write_off), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -348,6 +348,8 @@
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">This due date is already in the past</string>
     <string name="debts_no_counterparties">No counterparties yet. Add a person or company first.</string>
+    <!-- Шторка выбора счёта: валютный дед-энд «Погасить» без живых счетов. -->
+    <string name="debts_no_accounts">No accounts available</string>
     <string name="debts_kind_lend">Debt issued</string>
     <string name="debts_kind_borrow">Debt taken</string>
     <string name="debts_kind_repay_in">Repayment received</string>
@@ -378,6 +380,9 @@
     <string name="counterparty_delete_title">Delete counterparty?</string>
     <string name="counterparty_delete_text">The counterparty will be removed from the list.</string>
     <string name="counterparty_delete_blocked_text">Can’t delete: the counterparty has a non-zero balance or history. You can archive it instead.</string>
+    <!-- Контрагент удалён на другом устройстве: заглушка вместо пустого экрана. -->
+    <string name="counterparty_deleted_title">Counterparty deleted</string>
+    <string name="counterparty_deleted_hint">Deleted on another device</string>
     <string name="counterparty_settled_paid">Settlements closed, debt fully repaid</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Closed %1$s</string>
