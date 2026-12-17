@@ -324,6 +324,7 @@ private fun CounterpartyContent(
                                     onOperationClick(row.op.id)
                                 }
                             },
+                            onRepayClick = onRepayClick,
                         )
                     }
                 }
@@ -660,7 +661,11 @@ private fun ActionButtons(
     }
 }
 
-/** Строка истории: смысловая иконка, время с заметкой и знаковая сумма с бегущим остатком. */
+/**
+ * Строка истории: смысловая иконка, время с заметкой и знаковая сумма
+ * с бегущим остатком. У долговой операции с остатком — пометка погашения
+ * и меню «Погасить» с префилом именно её остатка.
+ */
 @Composable
 private fun HistoryRow(
     row: DebtHistoryRow,
@@ -669,6 +674,7 @@ private fun HistoryRow(
     expenseColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onRepayClick: (DebtDirection, String, Long) -> Unit,
 ) {
     val semantics = debtRowSemantics(row.op.kind, row.op.deltaMinor)
     val color = when (semantics.tone) {
@@ -676,6 +682,7 @@ private fun HistoryRow(
         DebtHistoryTone.NEGATIVE -> expenseColor
         DebtHistoryTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val symbol = currencySymbols[row.op.currencyCode] ?: row.op.currencyCode
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -707,12 +714,30 @@ private fun HistoryRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // Остаток операции: полностью погашен — пометка, частично — хвост.
+            row.remainingMinor?.let { remaining ->
+                if (remaining == 0L) {
+                    Text(
+                        text = stringResource(R.string.debts_op_repaid),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (remaining < abs(row.op.deltaMinor)) {
+                    Text(
+                        text = stringResource(
+                            R.string.debts_op_remaining,
+                            AmountFormat.withCurrency(remaining, symbol),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             row.dueStatus?.let { status ->
                 DueLine(status = status, dueDate = row.op.dueDate)
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            val symbol = currencySymbols[row.op.currencyCode] ?: row.op.currencyCode
             Text(
                 text = amountText(semantics.sign, abs(row.op.deltaMinor), symbol),
                 style = MaterialTheme.typography.bodyLarge,
@@ -726,6 +751,36 @@ private fun HistoryRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        // Меню «Погасить»: долг открыт — гасить можно прямо со строки,
+        // префилом остатка. Погашенное меню не получает.
+        val remaining = row.remainingMinor
+        if (remaining != null && remaining > 0L) {
+            Box {
+                var menuOpen by remember { mutableStateOf(false) }
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.counterparty_menu_cd),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.debts_action_repay)) },
+                        onClick = {
+                            menuOpen = false
+                            // Выдача гасится деньгами контрагента — «получаю»;
+                            // заём — моими деньгами, «отдаю».
+                            onRepayClick(
+                                if (row.op.kind == DebtOpKind.LEND) DebtDirection.IN else DebtDirection.OUT,
+                                row.op.currencyCode,
+                                remaining,
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }
