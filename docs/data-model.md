@@ -80,6 +80,7 @@ families/{familyId}
 
   transactions/{transactionId} # UUID
     type: "income" | "expense" | "transfer_out" | "transfer_in"
+         | "debt_lend" | "debt_borrow" | "debt_repay_in" | "debt_repay_out"
     amountMinor: long          # сумма в минимальных единицах валюты счёта
     accountId: string
     categoryId: string         # у ног перевода пустой: перевод не имеет категории
@@ -87,9 +88,31 @@ families/{familyId}
     note: string               # может быть пустой
     linkedId: string           # общий UUID пары ног одного перевода; у остальных пустой
     counterpartyAccountId: string # счёт на другой стороне перевода; подпись «откуда → куда»
+    feeMinor: long             # комиссия перевода; пишется только ненулевая, у остальных 0
+    counterpartyId: string     # контрагент долговых операций; у остальных пустой
+    dueDate: long | null       # срок возврата долга (debt_lend/debt_borrow); иначе null
     deleted: boolean
     updatedAt: long                # epoch millis для слияния
     updatedBy: uid
+
+  counterparties/{counterpartyId} # UUID
+    name: string
+    type: "person" | "company"
+    note: string               # может быть пустой
+    archived: boolean          # архивный скрыт из списков, но остаётся в истории
+    deleted: boolean
+    updatedAt: long                # epoch millis для слияния
+
+  debt_adjustments/{debtAdjustmentId} # UUID
+    counterpartyId: string     # контрагент, к которому относится корректировка
+    kind: "opening_balance" | "write_off"
+    amountMinor: long          # знаковый вклад в остаток долга: плюс — контрагент был должен
+    currencyCode: string       # ISO 4217: валюта остатка, к которой относится корректировка
+    date: long                 # epoch millis (локальная дата автора)
+    note: string               # может быть пустой
+    countInStats: boolean      # списание «в отчётах»; у начального остатка false
+    deleted: boolean
+    updatedAt: long                # epoch millis для слияния
 ```
 
 Справочник валют (ISO 4217, ~230 записей: код, английское название, символ)
