@@ -197,6 +197,7 @@
     <string name="export_type_income">Доход (%1$d)</string>
     <string name="export_type_expense">Расход (%1$d)</string>
     <string name="export_type_transfers">Переводы (%1$d)</string>
+    <string name="export_type_debts">Долги (%1$d)</string>
     <string name="export_advanced">Дополнительно</string>
     <string name="export_date_range">Диапазон дат</string>
     <string name="export_date_not_set">Не выбран</string>

@@ -200,6 +200,7 @@
     <string name="export_type_income">Income (%1$d)</string>
     <string name="export_type_expense">Expense (%1$d)</string>
     <string name="export_type_transfers">Transfers (%1$d)</string>
+    <string name="export_type_debts">Debts (%1$d)</string>
     <string name="export_advanced">Advanced</string>
     <string name="export_date_range">Date range</string>
     <string name="export_date_not_set">Not set</string>

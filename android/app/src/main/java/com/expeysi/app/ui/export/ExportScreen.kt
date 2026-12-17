@@ -148,7 +148,8 @@ fun ExportScreen(
                 }
                 Button(
                     onClick = { exportLauncher.launch(suggestedFileName()) },
-                    enabled = (state.includeIncome || state.includeExpense || state.includeTransfers) && !state.inProgress,
+                    enabled = (state.includeIncome || state.includeExpense || state.includeTransfers || state.includeDebts) &&
+                        !state.inProgress,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.export_button))
@@ -192,6 +193,12 @@ fun ExportScreen(
                         label = stringResource(R.string.export_type_transfers, state.transferCount),
                         checked = state.includeTransfers,
                         onCheckedChange = viewModel::onTransfersChange,
+                    )
+                    TypeRow(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        label = stringResource(R.string.export_type_debts, state.debtsCount),
+                        checked = state.includeDebts,
+                        onCheckedChange = viewModel::onDebtsChange,
                     )
                 }
                 Text(
