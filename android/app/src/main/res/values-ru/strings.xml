@@ -386,21 +386,21 @@
         <item quantity="one">Закрыт на %1$d день раньше</item>
         <item quantity="few">Закрыт на %1$d дня раньше</item>
         <item quantity="many">Закрыт на %1$d дней раньше</item>
-        <item quantity="other">Закрыт на %1$d дня раньше</item>
+        <item quantity="other">Закрыт на %1$d дней раньше</item>
     </plurals>
     <!-- %1$d — на сколько дней позже срока закрыт долг. -->
     <plurals name="counterparty_closed_late">
         <item quantity="one">Закрыт на %1$d день позже</item>
         <item quantity="few">Закрыт на %1$d дня позже</item>
         <item quantity="many">Закрыт на %1$d дней позже</item>
-        <item quantity="other">Закрыт на %1$d дня позже</item>
+        <item quantity="other">Закрыт на %1$d дней позже</item>
     </plurals>
     <!-- %1$d — на сколько дней просрочен возврат. -->
     <plurals name="counterparty_overdue_days">
         <item quantity="one">Просрочено на %1$d день</item>
         <item quantity="few">Просрочено на %1$d дня</item>
         <item quantity="many">Просрочено на %1$d дней</item>
-        <item quantity="other">Просрочено на %1$d дня</item>
+        <item quantity="other">Просрочено на %1$d дней</item>
     </plurals>
     <!-- %1$s и %2$s — суммы с символом валюты: выдано и получено погашений. -->
     <string name="counterparty_summary_given_repaid">Выдано %1$s · Погашено %2$s</string>
