@@ -2,6 +2,7 @@ package com.expeysi.app.ui.home
 
 import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionEntity
+import com.expeysi.app.domain.DebtAdjustmentKind
 import com.expeysi.app.domain.DebtWriteOffs
 import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
@@ -16,6 +17,24 @@ object FeedEntries {
 
     /** Итог дня для стик-заголовка ленты: сколько доходов и расходов. */
     data class DaySums(val incomeMinor: Long, val expenseMinor: Long)
+
+    /**
+     * Корректировки — источники псевдо-строк ленты «в отчётов»: живые списания
+     * с countInStats в одной валюте. Отбор по kind обязателен: форма начальному
+     * остатку счётчик не включает, но синк мог принести запись «начальный
+     * остаток + countInStats» — сводка её не считает (ProfitAndLoss), и лента
+     * с шапками дней должна держаться так же. null вместо валюты — баланса
+     * нет и строк в нём не бывает.
+     */
+    fun statWriteOffRows(
+        adjustments: List<DebtAdjustmentEntity>,
+        currencyCode: String?,
+    ): List<DebtAdjustmentEntity> = adjustments.filter {
+        !it.deleted &&
+            it.countInStats &&
+            it.currencyCode == currencyCode &&
+            DebtAdjustmentKind.fromWire(it.kind) == DebtAdjustmentKind.WRITE_OFF
+    }
 
     /**
      * Доход/расход дня для шапки — тот же P&L по начислению, что и в сводке

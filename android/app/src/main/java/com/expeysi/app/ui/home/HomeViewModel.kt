@@ -264,13 +264,14 @@ class HomeViewModel @Inject constructor(
      * Списания «в отчётах» (countInStats) в валюте выбранного баланса:
      * их строки FeedEntries.writeOffItem встраиваются в ленту, чтобы итоги
      * сводок и шапок дней были объяснимы — числа из отчётов видят свои строки.
+     * Отбор по виду корректировки — как в сводке (ProfitAndLoss): синк мог
+     * принести запись «начальный остаток + countInStats», она в ленте не строка.
      */
     private val feedWriteOffs: StateFlow<List<DebtAdjustmentEntity>> = combine(
         debtAdjustmentDao.observeAll(),
         selection,
     ) { adjustments, (balances, selected) ->
-        val currencyCode = selected?.currencyCode
-        adjustments.filter { !it.deleted && it.countInStats && it.currencyCode == currencyCode }
+        FeedEntries.statWriteOffRows(adjustments, selected?.currencyCode)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val transactionFeed = feedAccountIds.flatMapLatest { accountIds ->
