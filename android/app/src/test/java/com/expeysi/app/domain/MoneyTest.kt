@@ -25,6 +25,27 @@ class MoneyTest {
     }
 
     @Test
+    fun `сверхдлинный ввод отклоняется без исключений`() {
+        // Целая часть длиннее 12 цифр — граница MAX_INPUT_MINOR: не сумма,
+        // а мусор, который не должен валить форму NumberFormatException.
+        assertNull(Money.parseToMinor("99999999999999"))
+        assertNull(Money.parseToMinor("99999999999999,00"))
+        assertNull(Money.parseToMinor("1000000000000,00"))
+        assertNull(Money.parseToMinor("-99999999999999"))
+        assertNull(Money.parseToMinor("9300000000000000000"))
+        assertNull(Money.parseToMinor("9300000000000000000,50"))
+    }
+
+    @Test
+    fun `граница ввода принимается целиком`() {
+        assertEquals(Money.MAX_INPUT_MINOR, Money.parseToMinor("999999999999,99"))
+        assertEquals(Money.MAX_INPUT_MINOR - 99, Money.parseToMinor("999999999999"))
+        assertEquals(-Money.MAX_INPUT_MINOR, Money.parseToMinor("-999999999999,99"))
+        // Ведущие нули длину целой части не составляют: ограничение — по значению.
+        assertEquals(123_456L, Money.parseToMinor("000000000001234,56"))
+    }
+
+    @Test
     fun `форматирование с группировкой и копейками`() {
         assertEquals("0,00", Money.format(0))
         assertEquals("1,05", Money.format(105))
