@@ -109,6 +109,9 @@ class FamilyViewModel @Inject constructor(
                 _error.value = when (e) {
                     is FamilyNotSignedInException -> UiText.Res(R.string.family_error_not_signed_in)
                     is FamilyCodeEmptyException -> UiText.Res(R.string.family_error_empty_code)
+                    // Сбой записи членства при создании семьи: причины те же, что и
+                    // при проверке кода — нет связи или нарушена конфигурация Firebase.
+                    is FamilyCodeCheckException -> UiText.Res(R.string.family_error_connect)
                     else -> e.localizedMessage?.let { UiText.Plain(it) } ?: UiText.Res(R.string.family_error_connect)
                 }
             } finally {
