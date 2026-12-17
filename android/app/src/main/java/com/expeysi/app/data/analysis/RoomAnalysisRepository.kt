@@ -261,10 +261,21 @@ class RoomAnalysisRepository @Inject constructor(
         return feeOperationPage(legs, names, symbol, limit, offset)
     }
 
+    /**
+     * Самая ранняя операция отчёта: транзакции счетов плюс даты корректировок.
+     * Списанию «в отчётов» не к чему привязать счёт, оно входит в отчёт по
+     * валюте баланса — и может оказаться старше всех транзакций счета; без его
+     * даты периодная навигация отрезала бы его страницу. Диапазон — данные,
+     * а не отчётные строки: берём все живые корректировки, без countInStats
+     * и без фильтра валюты (лишняя пустая страница лучше потерянной).
+     */
     override suspend fun earliestOperationMillis(balanceId: String?): Long? {
         val resolvedIds = resolveAccountIds(balanceId, null)
         if (resolvedIds.isEmpty()) return null
-        return transactionDao.earliestMillis(resolvedIds)
+        return listOfNotNull(
+            transactionDao.earliestMillis(resolvedIds),
+            debtAdjustmentDao.earliestMillis(),
+        ).minOrNull()
     }
 
     /** Скоуп = все счета баланса, пересечённые с ручным выбором. */
@@ -284,7 +295,10 @@ class RoomAnalysisRepository @Inject constructor(
 
 /**
  * Чистая сборка страницы списаний: только нужный знак (плюс — доход, минус —
- * расход), по убыванию даты, с пагинацией. [adjustments] уже отобраны DAO по
+ * расход), по убыванию даты, с пагинацией; при равной дате порядок дают
+ * updatedAt и затем id — тайбрейк тот же, что в свёртке истории контрагента
+ * (CounterpartyDebtHistory.fold), порядок страницы не зависит от того, в каком
+ * порядке синк донёс записи. [adjustments] уже отобраны DAO по
  * живому признаку, [countInStats] и виду «списание»; здесь добавляется знак
  * выбранной стороны и валюта отчёта.
  */
@@ -299,7 +313,11 @@ internal fun writeOffOperationPage(
 ): OperationPage {
     val matching = adjustments
         .filter { if (type == TxType.EXPENSE) it.amountMinor < 0L else it.amountMinor > 0L }
-        .sortedByDescending { it.date }
+        .sortedWith(
+            compareByDescending<DebtAdjustmentEntity> { it.date }
+                .thenByDescending { it.updatedAt }
+                .thenBy { it.id },
+        )
     val loaded = matching.drop(offset).take(limit)
     val operations = loaded.map { adjustment ->
         Operation(

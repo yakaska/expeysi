@@ -62,6 +62,22 @@ class WriteOffOperationPageTest {
     }
 
     @Test
+    fun `равные даты разбираются по updatedAt и id`() {
+        val adjustments = listOf(
+            adjustment("first", amountMinor = -10_000L, date = 100L).copy(updatedAt = 30L),
+            // Свежие правки всплывают выше, а между равными порядок даёт id:
+            // страница не дрожит от того, в каком порядке синк донёс записи.
+            adjustment("b", amountMinor = -20_000L, date = 100L).copy(updatedAt = 50L),
+            adjustment("a", amountMinor = -30_000L, date = 100L).copy(updatedAt = 50L),
+            adjustment("stale", amountMinor = -40_000L, date = 100L).copy(updatedAt = 10L),
+        )
+
+        val page = writeOffOperationPage(adjustments, names, TxType.EXPENSE, "RUB", "₽", 20, 0)
+
+        assertEquals(listOf("a", "b", "first", "stale"), page.operations.map { it.id })
+    }
+
+    @Test
     fun `пагинация и общий итог по всем списаниям`() {
         val adjustments = (1..5).map { index ->
             adjustment("a$index", amountMinor = -10_000L, date = index.toLong())
