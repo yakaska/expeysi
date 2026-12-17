@@ -6,8 +6,13 @@ import com.expeysi.app.data.db.BalanceDao
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CategoryDao
 import com.expeysi.app.data.db.CategoryEntity
+import com.expeysi.app.data.db.CounterpartyDao
+import com.expeysi.app.data.db.CounterpartyEntity
+import com.expeysi.app.data.db.DebtAdjustmentDao
+import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionDao
 import com.expeysi.app.data.db.TransactionEntity
+import com.expeysi.app.domain.DebtAdjustmentKind
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
@@ -27,17 +32,19 @@ internal data class CsvExportFile(val text: String, val transactionCount: Int)
 
 /**
  * Экспорт всех данных в CSV: операции всех активных счетов (выбранных типов)
- * плюс служебные строки начальных остатков с оформлением счетов и балансов.
- * Файл возвращается через «Импорт из Бюджета», поэтому формат задаёт [CsvFormat],
- * а разделитель распознаёт парсер импорта. Необязательные параметры фильтруют
- * выгрузку ([fromMillis], [toMillisExclusive], [accountIds]) и настраивают файл
- * ([delimiter], [bom]); значения по умолчанию повторяют прежнее поведение —
- * все операции, разделитель «;», файл с BOM.
+ * плюс служебные строки начальных остатков и, когда выбраны долговые типы,
+ * корректировок контрагентов. Файл возвращается через «Импорт из Бюджета»,
+ * поэтому формат задаёт [CsvFormat], а разделитель распознаёт парсер импорта.
+ * Необязательные параметры фильтруют выгрузку ([fromMillis], [toMillisExclusive],
+ * [accountIds]) и настраивают файл ([delimiter], [bom]); значения по умолчанию
+ * повторяют прежнее поведение — все операции, разделитель «;», файл с BOM.
  */
 class CsvExportService @Inject constructor(
     private val accountDao: AccountDao,
     private val balanceDao: BalanceDao,
     private val categoryDao: CategoryDao,
+    private val counterpartyDao: CounterpartyDao,
+    private val debtAdjustmentDao: DebtAdjustmentDao,
     private val transactionDao: TransactionDao,
 ) {
 
@@ -57,6 +64,8 @@ class CsvExportService @Inject constructor(
             balances = balanceDao.observeAll().first(),
             categories = categoryDao.observeAll().first(),
             transactions = transactionDao.observeAll().first(),
+            counterparties = counterpartyDao.listActive(),
+            debtAdjustments = debtAdjustmentDao.observeAll().first(),
             nowMillis = System.currentTimeMillis(),
             zone = zone,
             types = types,
@@ -83,6 +92,8 @@ internal fun buildCsv(
     balances: List<BalanceEntity>,
     categories: List<CategoryEntity>,
     transactions: List<TransactionEntity>,
+    counterparties: List<CounterpartyEntity> = emptyList(),
+    debtAdjustments: List<DebtAdjustmentEntity> = emptyList(),
     nowMillis: Long,
     zone: ZoneId,
     types: Set<TxType>,
@@ -110,9 +121,28 @@ internal fun buildCsv(
                 (toMillisExclusive == null || it.date < toMillisExclusive)
         }
 
+    // Долговые типы выбраны: выгружаются контрагенты и их корректировки.
+    // Фильтры дат и счетов на корректировки не действуют — это состояние,
+    // а не поток; контрагент без второй стороны файл не восстанавливает.
+    val includeDebts = types.any { it.isDebt }
+    val counterpartyById = if (includeDebts) counterparties.associateBy { it.id } else emptyMap()
+    val adjustments = if (includeDebts) {
+        debtAdjustments
+            .filterNot { it.deleted }
+            .mapNotNull { adjustment -> counterpartyById[adjustment.counterpartyId]?.let { adjustment to it } }
+            .sortedWith(
+                compareBy(
+                    { row: Pair<DebtAdjustmentEntity, CounterpartyEntity> -> row.second.name },
+                    { row: Pair<DebtAdjustmentEntity, CounterpartyEntity> -> row.first.date },
+                ),
+            )
+    } else {
+        emptyList()
+    }
+
     // Заголовок CsvFormat не содержит разделителя в именах колонок, замена безопасна.
     val rows = mutableListOf(CsvFormat.EXTENDED_HEADER.replace(';', delimiter))
-    // Служебные строки остатков идут до операций, порядок — по имени счёта.
+    // Служебные строки остатков идут до корректировок и операций, порядок — по имени.
     selectedAccounts
         .filter { it.openingBalanceMinor != 0L }
         .sortedBy { it.name }
@@ -126,11 +156,16 @@ internal fun buildCsv(
                 ?: nowMillis
             rows += serviceRow(account, balanceById[account.balanceId], date, zone, delimiter)
         }
+    adjustments.forEach { (adjustment, counterparty) ->
+        rows += adjustmentRow(adjustment, counterparty, zone, delimiter)
+    }
     includedTransactions
         .sortedWith(compareBy({ it.date }, { it.id }))
         .forEach { tx ->
             val account = accountById.getValue(tx.accountId)
-            rows += transactionRow(tx, account, balanceById[account.balanceId], categoryById[tx.categoryId], zone, delimiter)
+            val type = TxType.fromWire(tx.type)
+            val counterparty = if (type.isDebt) counterpartyById[tx.counterpartyId] else null
+            rows += transactionRow(tx, account, balanceById[account.balanceId], categoryById[tx.categoryId], counterparty, zone, delimiter)
         }
     return CsvExportFile(
         text = rows.joinToString("\r\n") + "\r\n",
@@ -167,20 +202,73 @@ private fun serviceRow(
     // Связка перевода есть только у ног переводов, комиссия — только у списаний.
     "",
     "",
+    // Долговые колонки: остатки счетов — состояние счетов, не контрагентов.
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
 )
+
+/**
+ * Маркерная строка корректировки долга: «Название счета» — имя контрагента
+ * (счетов корректировки не касаются), «Сумма» — знаковый вклад в остаток,
+ * колонки контрагента и «В отчётов» дают полный round-trip атрибутов.
+ */
+private fun adjustmentRow(
+    adjustment: DebtAdjustmentEntity,
+    counterparty: CounterpartyEntity,
+    zone: ZoneId,
+    delimiter: Char,
+): String = csvRow(
+    delimiter,
+    formatDate(adjustment.date, zone),
+    "00:00",
+    counterparty.name,
+    CsvFormat.debtAdjustmentCategory(DebtAdjustmentKind.fromWire(adjustment.kind)),
+    formatAmount(adjustment.amountMinor),
+    adjustment.currencyCode,
+    adjustment.note,
+    // Оформления нет ни у категории, ни у счёта, ни у баланса.
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    // Связка и комиссия не применимы.
+    "",
+    "",
+    // Контрагент: та же запись, что в «Названии счета», плюс атрибуты.
+    counterparty.name,
+    counterparty.type,
+    counterparty.note,
+    if (counterparty.archived) "1" else "",
+    // «Вид долга» и «Срок» описывают операции, маркер опознаётся категорией.
+    "",
+    "",
+    if (adjustment.countInStats) "1" else "0",
+)
+
 private fun transactionRow(
     tx: TransactionEntity,
     account: AccountEntity,
     balance: BalanceEntity?,
     category: CategoryEntity?,
+    counterparty: CounterpartyEntity?,
     zone: ZoneId,
     delimiter: Char,
 ): String {
-    // Нога перевода несёт категорию «Перевод» вместо пустого categoryId: файл
-    // «Бюджета» пустую категорию не понимает. Связка и иконка перевода дают
-    // импорту приложения восстановить настоящий перевод, а читателю файла —
-    // увидеть оформление даже там, где категории нет.
-    val isTransfer = TxType.fromWire(tx.type).isTransfer
+    // Нога перевода несёт категорию «Перевод», долговая — «Долг»: файл «Бюджета»
+    // пустую категорию не понимает. Связка и иконка перевода дают импорту
+    // приложения восстановить настоящий перевод, долговые колонки — настоящий
+    // долг; читателю файла колонки дают оформление даже там, где категории нет.
+    val type = TxType.fromWire(tx.type)
+    val isTransfer = type.isTransfer
+    val isDebt = type.isDebt
     return csvRow(
         delimiter,
         formatDate(tx.date, zone),
@@ -188,6 +276,7 @@ private fun transactionRow(
         account.name,
         when {
             isTransfer -> CsvFormat.TRANSFER_ROW_CATEGORY
+            isDebt -> CsvFormat.DEBT_ROW_CATEGORY
             else -> category?.name ?: CsvFormat.FALLBACK_CATEGORY
         },
         formatAmount(signedMinor(tx)),
@@ -202,6 +291,15 @@ private fun transactionRow(
         balance?.colorKey ?: "",
         if (isTransfer) tx.linkedId else "",
         feeColumn(tx),
+        // Контрагент и долговые поля только у долговых операций.
+        if (isDebt) counterparty?.name ?: "" else "",
+        if (isDebt) counterparty?.type ?: "" else "",
+        if (isDebt) counterparty?.note ?: "" else "",
+        if (isDebt && counterparty?.archived == true) "1" else "",
+        if (isDebt) type.wire else "",
+        if (isDebt && tx.dueDate != null) formatDate(tx.dueDate!!, zone) else "",
+        // «В отчётов» — только у маркерных строк корректировок.
+        "",
     )
 }
 
@@ -210,13 +308,15 @@ private fun transactionRow(
  * «Бюджета». Ноги перевода идут в ту же знаковую логику: списание — минус,
  * зачисление — плюс, поэтому остатки счетов после реимпорта совпадают.
  * Долговые операции — по направлению денег: выданный долг и отправленное
- * погашение минусом, взятый долг и полученное погашение плюсом.
- * Комиссия выписана отдельной колонкой [CsvFormat.FEE_COLUMN]: в «Сумму»
- * ноги списания идёт чистое отправление, комиссия в неё не запекается.
+ * погашение минусом, взятый долг и полученное погашение плюсом (величина
+ * операции — вся: комиссия у долгов всегда нулевая и в сумму не запекается).
+ * Комиссия выписана отдельной колонкой [CsvFormat.FEE_COLUMN] только у ноги
+ * перевода-списания: в «Сумму» идёт чистое отправление.
  */
 private fun signedMinor(tx: TransactionEntity): Long = when (TxType.fromWire(tx.type)) {
     TxType.INCOME, TxType.TRANSFER_IN, TxType.DEBT_BORROW, TxType.DEBT_REPAY_IN -> tx.amountMinor
-    TxType.EXPENSE, TxType.TRANSFER_OUT, TxType.DEBT_LEND, TxType.DEBT_REPAY_OUT -> -(tx.amountMinor - tx.feeMinor)
+    TxType.EXPENSE, TxType.TRANSFER_OUT -> -(tx.amountMinor - tx.feeMinor)
+    TxType.DEBT_LEND, TxType.DEBT_REPAY_OUT -> -tx.amountMinor
 }
 
 /** Колонка комиссии: только у ноги списания с ненулевой комиссией, у прочих строк пустая. */

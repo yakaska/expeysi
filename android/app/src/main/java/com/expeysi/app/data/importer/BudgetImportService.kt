@@ -8,8 +8,12 @@ import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.AppDatabase
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CategoryEntity
+import com.expeysi.app.data.db.CounterpartyEntity
+import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.data.sync.SyncEngine
+import com.expeysi.app.domain.CounterpartyType
+import com.expeysi.app.domain.DebtAdjustmentKind
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
@@ -51,10 +55,10 @@ class BudgetImportService @Inject constructor(
 
     /**
      * Записывает разобранный файл в базу общим потоком (балансы, счета,
-     * категории, операции), как и импорт из потока. [openingOverrides] —
-     * остатки со экрана внешней таблицы «сколько на счете сейчас»: счет
-     * начнется с разницы введенного и нетто операций файла; значение перекрывает
-     * служебную строку остатка самого файла.
+     * категории, операции, контрагенты, корректировки долга), как и импорт
+     * из потока. [openingOverrides] — остатки со экрана внешней таблицы
+     * «сколько на счете сейчас»: счет начнется с разницы введенного и нетто
+     * операций файла; значение перекрывает служебную строку остатка самого файла.
      */
     internal suspend fun importParsed(
         items: List<BudgetTransaction>,
@@ -62,10 +66,13 @@ class BudgetImportService @Inject constructor(
     ): BudgetImportResult {
         val imported = items
         val now = nowMillis()
-        val (fileOpeningByKey, operations) = splitOpeningRows(imported)
+        val (fileOpeningByKey, debtMarkerRows, operations) = splitOpeningRows(imported)
         // Остаток с экрана «сколько на счете сейчас» точнее строки файла:
         // введенное значение перекрывает служебную строку остатка.
         val openingByKey = fileOpeningByKey + openingOverrides
+        // Маркерные строки корректировок зовут контрагентов, а не счета: они
+        // никогда не создают балансов и счетов и не смешиваются с их нетто.
+        val withoutDebtMarkers = imported.filterNot { CsvFormat.debtAdjustmentKind(it.categoryName) != null }
         // Импорт аддитивен: балансы и счета всегда создаются новыми, а текущие
         // не изменяются. Активные имена нужны лишь для нумерации копий балансов.
         val activeBalanceNames = database.balanceDao().observeAll().first()
@@ -73,12 +80,12 @@ class BudgetImportService @Inject constructor(
             .map { it.name }
             .toSet()
         val balanceByKey = resolveBalances(
-            items = imported,
+            items = withoutDebtMarkers,
             takenNames = activeBalanceNames,
             nowMillis = now,
         )
         val accountByKey = resolveAccounts(
-            items = imported,
+            items = withoutDebtMarkers,
             balanceByKey = balanceByKey,
             openingByKey = openingByKey,
             nowMillis = now,
@@ -94,15 +101,18 @@ class BudgetImportService @Inject constructor(
         // Строки со связкой перевода восстанавливаются парой ног transfer_out /
         // transfer_in; группа без валидной пары (одинокая нога, лишние ноги той
         // же связки, обе стороны на одном счёте) целиком остаётся обычными
-        // операциями — строки файла не выбрасываются.
-        val (linkedRows, plainRows) = operations.partition { !it.transferLinkId.isNullOrEmpty() }
+        // операциями — строки файла не выбрасываются. Долговые операции, опознанные
+        // по «Контрагенту» и «Виду долга», в grouping переводов не участвуют.
+        val nonDebtOperations = operations.filterNot {
+            it.debtKind != null && !it.counterpartyName.isNullOrBlank()
+        }
+        val (linkedRows, plainRows) = nonDebtOperations.partition { !it.transferLinkId.isNullOrEmpty() }
         val transferLegs = mutableListOf<TransactionEntity>()
         val degenerateRows = mutableListOf<BudgetTransaction>()
         linkedRows.groupBy { it.transferLinkId!!.trim() }.forEach { (_, group) ->
             val legs = transferLegsOf(group, accountByKey, now)
             if (legs.isEmpty()) degenerateRows += group else transferLegs += legs
         }
-
         val transactions = (plainRows + degenerateRows).map { item ->
             val categoryKey = CategoryKey(normalizeBudgetCategoryName(item.categoryName), item.type)
             val category = categoryByName.getOrPut(categoryKey) {
@@ -136,11 +146,19 @@ class BudgetImportService @Inject constructor(
             )
         } + transferLegs
 
+        // Контрагенты и корректировки долга: тоже аддитивный импорт, свежие id.
+        val newCounterparties = resolveCounterparties(imported, now)
+        val counterpartyIdByName = newCounterparties.mapValues { (_, counterparty) -> counterparty.id }
+        val debtTransactions = debtTransactionsOf(operations, accountByKey, counterpartyIdByName, now)
+        val debtAdjustments = debtAdjustmentsOf(debtMarkerRows, counterpartyIdByName, now)
+
         database.withTransaction {
             database.balanceDao().upsertAll(balanceByKey.values.toList())
             database.accountDao().upsertAll(accountByKey.values.toList())
             database.categoryDao().upsertAll(newCategories + recoloredCategories.values)
-            database.transactionDao().upsertAll(transactions)
+            database.counterpartyDao().upsertAll(newCounterparties.values.toList())
+            database.debtAdjustmentDao().upsertAll(debtAdjustments)
+            database.transactionDao().upsertAll(transactions + debtTransactions)
         }
         Log.d(TAG, "import committed transactions=${transactions.size}")
 
@@ -149,9 +167,16 @@ class BudgetImportService @Inject constructor(
             accountByKey.values.toList(),
             newCategories + recoloredCategories.values,
             transactions,
+            counterparties = newCounterparties.values.toList(),
+            debtAdjustments = debtAdjustments,
         )
-        selectedBalanceStore.select(balanceByKey.values.first().id)
-        return BudgetImportResult(transactions.size, balanceByKey.values.first().id)
+        balanceByKey.values.firstOrNull()?.let { selectedBalanceStore.select(it.id) }
+        // Файл из одних корректировок и контрагентов балансов не создаёт —
+        // выбираемого баланса может не найтись, число операций его не требует.
+        return BudgetImportResult(
+            transactionCount = transactions.size + debtTransactions.size,
+            balanceId = balanceByKey.values.firstOrNull()?.id ?: "",
+        )
     }
 
     private fun nowMillis(): Long = System.currentTimeMillis()
@@ -188,6 +213,22 @@ internal fun restyledCategory(
 }
 
 internal fun normalizeBudgetCategoryName(name: String): String = name.trim().lowercase().replace('ё', 'е')
+
+/** Ключ контрагента: группировка именами без внешних пробелов и без регистра. */
+internal fun normalizeCounterpartyName(name: String): String = name.trim().lowercase()
+
+/**
+ * Имя контрагента строки файла: из колонки «Контрагент»; у маркерных строк
+ * корректировок контрагент живёт в «Названии счета», поэтому колонка может
+ * не быть заполнена. null — у строки нет контрагента.
+ */
+internal fun BudgetTransaction.counterpartyWireName(): String? {
+    counterpartyName?.takeIf { it.isNotBlank() }?.let { return it.trim() }
+    if (CsvFormat.debtAdjustmentKind(categoryName) != null) {
+        return accountName.trim().takeIf { it.isNotEmpty() }
+    }
+    return null
+}
 
 /**
  * Восстанавливает перевод из строк файла одной связки: строка расхода — нога
@@ -248,35 +289,135 @@ internal fun transferLegsOf(
 }
 
 /**
- * Делит разобранные строки на служебные начальные остатки и обычные операции.
- * Служебная строка — с зарезервированной категорией [CsvFormat.OPENING_ROW_CATEGORY]:
- * тип задаёт знак остатка (доход — положительный), сумма хранится без знака.
- * Остаток живёт на счете, поэтому ключ — [AccountKey], а не пара имя+валюта.
- * При нескольких строках на один счет действует последняя.
+ * Реконструирует долговые операции из строк с «Контрагентом» и валидным
+ * «Видом долга»: [BudgetTransaction.debtKind] задаёт тип, сумма хранится без
+ * знака (направление денег уже в виде долга), комиссия у долгов всегда нулевая
+ * и не читается, категории у долговых операций нет. Имена счетов и контрагентов
+ * берутся из резолверов той же загрузки — копии независимы от живых данных.
+ * Строки без пары (колонки нет, wire не разобрался, контрагент не назван) в
+ * список не попадают — они остаются обычными операциями категории «Долг».
  */
-internal fun splitOpeningRows(items: List<BudgetTransaction>): Pair<Map<AccountKey, Long>, List<BudgetTransaction>> {
+internal fun debtTransactionsOf(
+    rows: List<BudgetTransaction>,
+    accountByKey: Map<AccountKey, AccountEntity>,
+    counterpartyIdByName: Map<String, String>,
+    nowMillis: Long,
+): List<TransactionEntity> = rows
+    .filter { it.debtKind != null && !it.counterpartyName.isNullOrBlank() }
+    .map { item ->
+        TransactionEntity(
+            id = UUID.randomUUID().toString(),
+            type = item.debtKind!!.wire,
+            amountMinor = item.amountMinor,
+            accountId = accountByKey.getValue(item.accountKey()).id,
+            categoryId = "",
+            date = item.date,
+            note = item.note,
+            counterpartyId = counterpartyIdByName.getValue(normalizeCounterpartyName(item.counterpartyName!!)),
+            dueDate = item.dueDate,
+            updatedAt = nowMillis,
+        )
+    }
+
+/**
+ * Корректировки долга из маркерных строк: «Начальный остаток долга» —
+ * [DebtAdjustmentKind.OPENING_BALANCE], «Списание долга» — WRITE_OFF. Сумма
+ * восстанавливается по знаку строки: плюс — контрагент был должен, минус —
+ * сальдо ему уменьшалось, как хранит база. Списания «в отчётах» по умолчанию
+ * считаются в отчётах, начальные остатки — нет; колонка «В отчётов»
+ * («1»/«0») перекрывает умолчание. Контрагенты сущностей берутся из той же
+ * загрузки; каждая загрузка даёт свежие id в том же стиле, что и операции.
+ */
+internal fun debtAdjustmentsOf(
+    rows: List<BudgetTransaction>,
+    counterpartyIdByName: Map<String, String>,
+    nowMillis: Long,
+): List<DebtAdjustmentEntity> = rows.mapNotNull { item ->
+    val kind = CsvFormat.debtAdjustmentKind(item.categoryName) ?: return@mapNotNull null
+    DebtAdjustmentEntity(
+        id = UUID.randomUUID().toString(),
+        counterpartyId = counterpartyIdByName.getValue(normalizeCounterpartyName(item.accountName)),
+        kind = kind.wire,
+        amountMinor = (if (item.type == TxType.INCOME) 1L else -1L) * item.amountMinor,
+        currencyCode = item.currencyCode,
+        date = item.date,
+        note = item.note,
+        countInStats = item.countInStats ?: (kind == DebtAdjustmentKind.WRITE_OFF),
+        deleted = false,
+        updatedAt = nowMillis,
+    )
+}
+
+/**
+ * Контрагенты файла создаются новыми всегда: импорт аддитивен и не
+ * переиспользует живых контрагентов, как и счета с балансами. Группировка по
+ * нормализованному имени; атрибуты — из первой строки группы, отсутствующий
+ * или неопознанный wire типа остаётся физлицом [CounterpartyType.PERSON].
+ * Контрагент без долговых строк всё равно создаётся: раз экспортирован —
+ * нужен. Ключ карты — нормализованное имя, в сущности живёт имя как в файле.
+ */
+internal fun resolveCounterparties(
+    items: List<BudgetTransaction>,
+    nowMillis: Long,
+): Map<String, CounterpartyEntity> {
+    val result = linkedMapOf<String, CounterpartyEntity>()
+    items.forEach { item ->
+        val name = item.counterpartyWireName() ?: return@forEach
+        val key = normalizeCounterpartyName(name)
+        if (key in result) return@forEach
+        val sample = items.first { normalizeCounterpartyName(it.counterpartyWireName() ?: "") == key }
+        result[key] = CounterpartyEntity(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            type = CounterpartyType.fromWire(sample.counterpartyType ?: "").wire,
+            note = sample.counterpartyNote ?: "",
+            archived = sample.counterpartyArchived == true,
+            deleted = false,
+            updatedAt = nowMillis,
+        )
+    }
+    return result
+}
+
+/**
+ * Делит разобранные строки на служебные начальные остатки, корректировки
+ * долга и обычные операции. Служебная строка остатка — с зарезервированной
+ * категорией [CsvFormat.OPENING_ROW_CATEGORY]: тип задаёт знак остатка
+ * (доход — положительный), сумма хранится без знака. Остаток живёт на счете,
+ * поэтому ключ — [AccountKey], а не пара имя+валюта. При нескольких строках
+ * на один счет действует последняя. Маркерные строки корректировок
+ * ([CsvFormat.debtAdjustmentKind] не null) зовут контрагентов, а не счета:
+ * ни в остатки, ни в операции они не попадают.
+ */
+internal fun splitOpeningRows(
+    items: List<BudgetTransaction>,
+): Triple<Map<AccountKey, Long>, List<BudgetTransaction>, List<BudgetTransaction>> {
     val opening = mutableMapOf<AccountKey, Long>()
+    val debtRows = mutableListOf<BudgetTransaction>()
     val operations = mutableListOf<BudgetTransaction>()
     items.forEach { item ->
-        if (CsvFormat.isOpeningRowCategory(item.categoryName)) {
-            val sign = if (item.type == TxType.INCOME) 1L else -1L
-            opening[item.accountKey()] = sign * item.amountMinor
-        } else {
-            operations += item
+        when {
+            CsvFormat.isOpeningRowCategory(item.categoryName) -> {
+                val sign = if (item.type == TxType.INCOME) 1L else -1L
+                opening[item.accountKey()] = sign * item.amountMinor
+            }
+            CsvFormat.debtAdjustmentKind(item.categoryName) != null -> debtRows += item
+            else -> operations += item
         }
     }
-    return opening to operations
+    return Triple(opening, debtRows, operations)
 }
 
 /**
  * Нетто операций файла по счетам: приходы минус расходы, служебные строки
- * начального остатка не считаются (они уходят в opening как есть). Для
- * экрана остатков: введенный «сколько на счете сейчас» превращается в
- * первоначальный остаток импорта формулой [openingFromCurrent].
+ * начальных остатков и маркеры корректировок не считаются (они уходят в
+ * opening и корректировки как есть). Для экрана остатков: введенный «сколько
+ * на счете сейчас» превращается в первоначальный остаток импорта формулой
+ * [openingFromCurrent].
  */
 internal fun accountNets(items: List<BudgetTransaction>): Map<AccountKey, Long> {
     val nets = mutableMapOf<AccountKey, Long>()
-    splitOpeningRows(items).second.forEach { item ->
+    splitOpeningRows(items).third.forEach { item ->
         val key = item.accountKey()
         val sign = if (item.type == TxType.EXPENSE) -1L else 1L
         nets[key] = (nets[key] ?: 0L) + sign * item.amountMinor

@@ -53,7 +53,8 @@ class TransferRoundTripTest {
 
         val parsed = BudgetCsvParser().parse(ByteArrayInputStream(file.text.toByteArray(Charsets.UTF_8)))
         // Импорт отфильтровывает служебные строки остатков до реконструкции пар.
-        val (_, operations) = splitOpeningRows(parsed)
+        val (_, debtRows, operations) = splitOpeningRows(parsed)
+        assertEquals(0, debtRows.size)
         assertEquals("L1", operations.single { it.accountName == "Карта" }.transferLinkId)
         assertEquals(30_000L, operations.single { it.accountName == "Карта" }.amountMinor)
 
@@ -109,7 +110,7 @@ class TransferRoundTripTest {
         )
 
         val parsed = BudgetCsvParser().parse(ByteArrayInputStream(file.text.toByteArray(Charsets.UTF_8)))
-        val (_, operations) = splitOpeningRows(parsed)
+        val (_, _, operations) = splitOpeningRows(parsed)
         val outRow = operations.single { it.accountName == "Карта" }
         // Файл хранит отправление и комиссию раздельно, не сумму.
         assertEquals(30_000L, outRow.amountMinor)
@@ -153,7 +154,7 @@ class TransferRoundTripTest {
             ),
         ).single()
         // Служебная строка остатка отфильтрована, остаётся одинокая нога.
-        val (_, operations) = splitOpeningRows(rows)
+        val (_, _, operations) = splitOpeningRows(rows)
 
         val balancesMap = resolveBalances(rows, takenNames = emptySet(), nowMillis = 1)
         val accountsByName = resolveAccounts(rows, balancesMap, openingByKey = emptyMap(), nowMillis = 1)
