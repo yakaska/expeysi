@@ -6,17 +6,14 @@ import com.expeysi.app.R
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.domain.Periods
-import com.expeysi.app.ui.common.RuDates
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.history.labelRes
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 enum class AnalysisPeriodKind { MONTHS, CALENDAR, SLIDING, RANGE }
-
-private val shortRangeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
 
 private const val DAY_MILLIS = 86_400_000L
 
@@ -129,13 +126,13 @@ private fun HistoryPeriod.shiftAnchor(anchor: LocalDate, delta: Int): LocalDate 
     else -> anchor
 }
 
-/** Метка периода в центре диаграммы: «Апрель 2026», «11 ноября», «1-й квартал 2026»… */
+/** Метка периода в центре диаграммы: «Апрель 2026», «11 нояб.», «1-й квартал 2026»… */
 @Composable
 internal fun AnalysisPeriod.centerLabel(zone: ZoneId): String = when (kind) {
-    AnalysisPeriodKind.MONTHS -> RuDates.monthLabel(month, currentYear = YearMonth.now().year)
+    AnalysisPeriodKind.MONTHS -> LocalizedDates.monthLabel(month, currentYear = YearMonth.now().year)
     AnalysisPeriodKind.CALENDAR -> calendarLabel(zone)
     AnalysisPeriodKind.SLIDING -> slidingDaysLabel() ?: stringResource(sliding.labelRes())
-    AnalysisPeriodKind.RANGE -> range?.let { RuDates.shortRangeLabel(it, zone) }
+    AnalysisPeriodKind.RANGE -> range?.let { LocalizedDates.compactRange(it, zone) }
         ?: stringResource(HistoryPeriod.ALL.labelRes())
 }
 
@@ -148,10 +145,10 @@ private fun AnalysisPeriod.slidingDaysLabel(): String? = when (slidingDays) {
     else -> null
 }
 
-/** Метка календарной единицы: «11 ноября», «9.11–15.11», «1-й квартал 2026»… */
+/** Метка календарной единицы: «11 нояб.», «9 ноя.–15 ноя.», «1-й квартал 2026»… */
 @Composable
 private fun AnalysisPeriod.calendarLabel(zone: ZoneId): String = when (unit) {
-    HistoryPeriod.DAY -> RuDates.dayLabel(anchor)
+    HistoryPeriod.DAY -> LocalizedDates.compact(anchor)
     HistoryPeriod.YEAR -> anchor.year.toString()
     HistoryPeriod.QUARTER -> stringResource(
         R.string.analysis_quarter_label,
@@ -166,26 +163,26 @@ private fun AnalysisPeriod.calendarLabel(zone: ZoneId): String = when (unit) {
     else -> calendarRangeLabel(zone)
 }
 
-/** Границы единицы диапазоном: для недели «9.11–15.11». */
+/** Границы единицы диапазоном: для недели «9 ноя.–15 ноя.». */
 private fun AnalysisPeriod.calendarRangeLabel(zone: ZoneId): String {
     val (startMillis, endMillisExclusive) = Periods.unit(unit, anchor, zone)
-    return RuDates.shortRangeLabel(DateRangeFilter(startMillis, endMillisExclusive), zone)
+    return LocalizedDates.compactRange(DateRangeFilter(startMillis, endMillisExclusive), zone)
 }
 
 /** Метка периода для параметра навигации на соседний экран. */
 @Composable
 internal fun AnalysisPeriod.linkLabel(zone: ZoneId): String = when (kind) {
-    AnalysisPeriodKind.MONTHS -> RuDates.monthLabel(month, currentYear = YearMonth.now().year)
+    AnalysisPeriodKind.MONTHS -> LocalizedDates.monthLabel(month, currentYear = YearMonth.now().year)
     AnalysisPeriodKind.CALENDAR -> calendarLabel(zone)
     AnalysisPeriodKind.SLIDING -> slidingDaysLabel() ?: stringResource(sliding.labelRes())
-    AnalysisPeriodKind.RANGE -> range?.let { RuDates.shortRangeLabel(it, zone) }
+    AnalysisPeriodKind.RANGE -> range?.let { LocalizedDates.compactRange(it, zone) }
         ?: stringResource(HistoryPeriod.ALL.labelRes())
 }
 
 /** Часть описания доступности: «апрель», «за неделю», «за всё время»… */
 @Composable
 internal fun AnalysisPeriod.sinceLabel(): String = when (kind) {
-    AnalysisPeriodKind.MONTHS -> RuDates.monthName(month)
+    AnalysisPeriodKind.MONTHS -> LocalizedDates.monthName(month)
     AnalysisPeriodKind.SLIDING -> slidingDaysSinceLabel()
         ?: stringResource(sliding.sinceRes())
     AnalysisPeriodKind.CALENDAR -> stringResource(unit.sinceRes())
