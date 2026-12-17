@@ -350,6 +350,34 @@ class DebtRoundTripTest {
     }
 
     @Test
+    fun `имя контрагента со спецсимволами и заметка с пробелами переживают файл`() {
+        val name = "Ромашка, «Плюс»\nи кавычка \"двойная\""
+        val paddedNote = " с краями "
+        val file = debtFile(
+            counterparties = listOf(cp("cp1", name, note = paddedNote)),
+            transactions = listOf(
+                debtTx("t1", TxType.DEBT_LEND, 50_000, "2026-01-02T03:04:00Z", note = paddedNote),
+            ),
+        )
+
+        val parsed = parser.parse(ByteArrayInputStream(file.toByteArray(Charsets.UTF_8)))
+        val (_, debtMarkers, operations) = splitOpeningRows(parsed)
+
+        assertTrue(openingOf(parsed).isEmpty())
+        assertEquals(0, debtMarkers.size)
+        assertEquals(1, operations.size)
+        val lend = operations.single()
+        // Кавыченное поле читается дословно: запятые, перенос строки, кавычки,
+        // внешние пробелы — и в имени контрагента, и в его заметке сохранились.
+        assertEquals(name, lend.counterpartyName)
+        assertEquals(paddedNote, lend.counterpartyNote)
+
+        val counterparty = resolveCounterparties(parsed, nowMillis = 0).getValue(normalizeCounterpartyName(name))
+        assertEquals(name, counterparty.name)
+        assertEquals(paddedNote, counterparty.note)
+    }
+
+    @Test
     fun `колонка комиссии у долговых не пишется и не читается`() {
         val file = debtFile(
             counterparties = listOf(cp("cp1", "Алёна")),

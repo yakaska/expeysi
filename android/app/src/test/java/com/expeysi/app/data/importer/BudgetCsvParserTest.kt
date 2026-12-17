@@ -184,6 +184,16 @@ class BudgetCsvParserTest {
     }
 
     @Test
+    fun `bom в начале файла не портит заголовок`() {
+        // Excel сохраняет файлы с BOM: без срезки имя первой колонки «\uFEFFДата»
+        // не совпало бы с обязательной колонкой и файл отклонился бы.
+        val text = "\uFEFF$HEADER" + "2026-01-02;03:04;Карта;Еда;-100;VND;\n"
+        val transactions = parser.parse(ByteArrayInputStream(text.toByteArray()))
+
+        assertEquals("Карта", transactions.single().accountName)
+    }
+
+    @Test
     fun `долговые колонки читаются полным заголовком экспорта`() {
         val transactions = parse(
             CsvFormat.EXTENDED_HEADER + "\n" +

@@ -699,6 +699,15 @@ class CsvExportServiceTest {
         assertEquals("\"a;\r\nb\"", escape("a;\r\nb"))
     }
 
+    @Test
+    fun `поля с внешними пробелами берутся в кавычки`() {
+        // Парсер читает кавыченное поле дословно: пробелы по краям не потерять.
+        assertEquals("\" пробелы \"", escape(" пробелы "))
+        assertEquals("без пробелов", escape("без пробелов"))
+        // Пустое поле без спецсимволов и без краёв — без кавычек.
+        assertEquals("", escape(""))
+    }
+
     private fun account(
         id: String,
         name: String,

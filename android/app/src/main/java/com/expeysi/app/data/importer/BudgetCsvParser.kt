@@ -51,7 +51,7 @@ class BudgetCsvParser @Inject constructor() {
     private val zone: ZoneId = ZoneId.systemDefault()
 
     fun parse(input: InputStream): List<BudgetTransaction> = parseText(
-        input.bufferedReader(Charsets.UTF_8).use { it.readText() },
+        input.bufferedReader(Charsets.UTF_8).use { it.readText() }.removePrefix("\uFEFF"),
     )
 
     fun parseText(text: String): List<BudgetTransaction> {

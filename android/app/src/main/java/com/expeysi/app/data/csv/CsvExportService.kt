@@ -338,11 +338,17 @@ internal fun formatAmount(minor: Long): String {
     return "$sign${absolute / 100}.${(absolute % 100).toString().padStart(2, '0')}"
 }
 
-/** RFC 4180: поле с разделителем, кавычкой или переводом строки — в кавычках, кавычки удваиваются. */
-internal fun escape(field: String, delimiter: Char = ';'): String = if (field.none { it == delimiter || it == '"' || it == '\n' || it == '\r' }) {
-    field
-} else {
-    "\"" + field.replace("\"", "\"\"") + "\""
+/**
+ * RFC 4180: поле с разделителем, кавычкой или переводом строки — в кавычках,
+ * кавычки удваиваются. Пробелы по краям тоже берутся в кавычки: парсер читает
+ * кавыченное поле дословно, так что внешние пробелы переживают round-trip.
+ */
+internal fun escape(field: String, delimiter: Char = ';'): String {
+    // Без спецсимволов и без краевых пробелов поле пишется как есть.
+    if (field.none { it == delimiter || it == '"' || it == '\n' || it == '\r' } && field == field.trim()) {
+        return field
+    }
+    return "\"" + field.replace("\"", "\"\"") + "\""
 }
 
 private fun formatDate(millis: Long, zone: ZoneId): String = DATE_FORMAT.format(Instant.ofEpochMilli(millis).atZone(zone))
