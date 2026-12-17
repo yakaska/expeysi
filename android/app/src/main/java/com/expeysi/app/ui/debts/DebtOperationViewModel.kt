@@ -240,6 +240,14 @@ class DebtOperationViewModel @Inject constructor(
                     ?.let { id -> accountDao.byId(id) }
                     ?.takeIf { account -> candidates.any { it.id == account.id } }
                 _selectedAccountId.value = lastUsed?.id ?: candidates.firstOrNull()?.id
+                // Контрагент: «последний использованный» — только тот, кто ещё
+                // есть в списке формы (не удалён и не архивирован). Заданный
+                // маршрутом контрагент не трогается.
+                if (routeCounterpartyId.isEmpty()) {
+                    val active = counterpartyDao.observeActive().first()
+                    _counterpartyId.value = selectionStore.counterpartyId(userId)
+                        ?.let { id -> active.firstOrNull { it.id == id }?.id }
+                }
             }
         }
     }
@@ -396,6 +404,11 @@ class DebtOperationViewModel @Inject constructor(
             )
             transactionDao.upsert(transaction)
             syncEngine.uploadTransaction(transaction)
+            // Последний использованный контрагент запоминается при создании;
+            // правка ранее сохранённого выбора не затирает.
+            if (editId == null) {
+                selectionStore.selectCounterparty(userId, counterpartyId)
+            }
             _saved.value = true
         }
     }
