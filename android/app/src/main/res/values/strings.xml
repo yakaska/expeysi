@@ -339,12 +339,17 @@
     <string name="debts_counterparty_label">Counterparty</string>
     <string name="debts_direction_out">Paying out</string>
     <string name="debts_direction_in">Receiving</string>
+    <!-- Начальный остаток: сегмент направления знака (у долговых операций — «Отдаю/Получаю»). -->
+    <string name="debts_direction_they_owe">They owe</string>
+    <string name="debts_direction_i_owe">I owe</string>
     <string name="debts_due_date">Repayment due</string>
     <string name="debts_due_empty">Not set</string>
     <string name="debts_due_clear_cd">Clear due date</string>
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">This due date is already in the past</string>
     <string name="debts_no_counterparties">No counterparties yet. Add a person or company first.</string>
+    <!-- Шторка выбора счёта: валютный дед-энд «Погасить» без живых счетов. -->
+    <string name="debts_no_accounts">No accounts available</string>
     <string name="debts_kind_lend">Debt issued</string>
     <string name="debts_kind_borrow">Debt taken</string>
     <string name="debts_kind_repay_in">Repayment received</string>
@@ -352,7 +357,7 @@
     <string name="debts_kind_write_off">Write-off</string>
     <!-- Пометка долговой операции в лентах операций: её долг закрыт списанием. -->
     <string name="debts_feed_written_off">Debt written off</string>
-    <!-- %1$s и %2$s — остатки до и после операции, %3$s — символ валюты. -->
+    <!-- %1$s и %2$s — остатки до и после операции. -->
     <string name="debts_flip_title">The balance will change direction</string>
     <string name="debts_flip_text">The balance changes direction: %1$s will become %2$s. Save anyway?</string>
     <string name="debts_write_off_title">Write off debt</string>
@@ -375,6 +380,9 @@
     <string name="counterparty_delete_title">Delete counterparty?</string>
     <string name="counterparty_delete_text">The counterparty will be removed from the list.</string>
     <string name="counterparty_delete_blocked_text">Can’t delete: the counterparty has a non-zero balance or history. You can archive it instead.</string>
+    <!-- Контрагент удалён на другом устройстве: заглушка вместо пустого экрана. -->
+    <string name="counterparty_deleted_title">Counterparty deleted</string>
+    <string name="counterparty_deleted_hint">Deleted on another device</string>
     <string name="counterparty_settled_paid">Settlements closed, debt fully repaid</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Closed %1$s</string>

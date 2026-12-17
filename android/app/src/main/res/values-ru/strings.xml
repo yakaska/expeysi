@@ -333,12 +333,17 @@
     <string name="debts_counterparty_label">Контрагент</string>
     <string name="debts_direction_out">Отдаю</string>
     <string name="debts_direction_in">Получаю</string>
+    <!-- Начальный остаток: сегмент направления знака (у долговых операций — «Отдаю/Получаю»). -->
+    <string name="debts_direction_they_owe">Контрагент должен</string>
+    <string name="debts_direction_i_owe">Я должен</string>
     <string name="debts_due_date">Срок возврата</string>
     <string name="debts_due_empty">Не задан</string>
     <string name="debts_due_clear_cd">Убрать срок</string>
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">Срок уже прошёл</string>
     <string name="debts_no_counterparties">Пока нет контрагентов. Сначала добавьте человека или компанию.</string>
+    <!-- Шторка выбора счёта: валютный дед-энд «Погасить» без живых счетов. -->
+    <string name="debts_no_accounts">Нет доступных счетов</string>
     <string name="debts_kind_lend">Долг выдан</string>
     <string name="debts_kind_borrow">Долг взят</string>
     <string name="debts_kind_repay_in">Погашение получено</string>
@@ -369,6 +374,9 @@
     <string name="counterparty_delete_title">Удалить контрагента?</string>
     <string name="counterparty_delete_text">Контрагент исчезнет из списка.</string>
     <string name="counterparty_delete_blocked_text">Удалить нельзя: у контрагента остаток или история. Вместо удаления его можно заархивировать.</string>
+    <!-- Контрагент удалён на другом устройстве: заглушка вместо пустого экрана. -->
+    <string name="counterparty_deleted_title">Контрагент удалён</string>
+    <string name="counterparty_deleted_hint">Удалён на другом устройстве</string>
     <string name="counterparty_settled_paid">Расчёты закрыты, долг полностью возвращён</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Закрыт %1$s</string>
@@ -378,21 +386,21 @@
         <item quantity="one">Закрыт на %1$d день раньше</item>
         <item quantity="few">Закрыт на %1$d дня раньше</item>
         <item quantity="many">Закрыт на %1$d дней раньше</item>
-        <item quantity="other">Закрыт на %1$d дня раньше</item>
+        <item quantity="other">Закрыт на %1$d дней раньше</item>
     </plurals>
     <!-- %1$d — на сколько дней позже срока закрыт долг. -->
     <plurals name="counterparty_closed_late">
         <item quantity="one">Закрыт на %1$d день позже</item>
         <item quantity="few">Закрыт на %1$d дня позже</item>
         <item quantity="many">Закрыт на %1$d дней позже</item>
-        <item quantity="other">Закрыт на %1$d дня позже</item>
+        <item quantity="other">Закрыт на %1$d дней позже</item>
     </plurals>
     <!-- %1$d — на сколько дней просрочен возврат. -->
     <plurals name="counterparty_overdue_days">
         <item quantity="one">Просрочено на %1$d день</item>
         <item quantity="few">Просрочено на %1$d дня</item>
         <item quantity="many">Просрочено на %1$d дней</item>
-        <item quantity="other">Просрочено на %1$d дня</item>
+        <item quantity="other">Просрочено на %1$d дней</item>
     </plurals>
     <!-- %1$s и %2$s — суммы с символом валюты: выдано и получено погашений. -->
     <string name="counterparty_summary_given_repaid">Выдано %1$s · Погашено %2$s</string>

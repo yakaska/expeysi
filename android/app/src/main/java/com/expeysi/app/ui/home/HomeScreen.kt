@@ -455,7 +455,11 @@ fun HomeContent(
                                     if (item.isWriteOffEntry) {
                                         CategoryIcon(item.categoryIconKey, item.categoryColorKey)
                                     } else if (txType.isDebt) {
-                                        DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
+                                        DebtIcon(
+                                            Icons.Filled.Handshake,
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
                                     } else {
                                         CategoryIcon(
                                             if (item.isTransfer) IconCatalog.TRANSFER_KEY else item.categoryIconKey,

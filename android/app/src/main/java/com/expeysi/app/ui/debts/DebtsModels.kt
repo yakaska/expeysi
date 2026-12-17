@@ -141,6 +141,11 @@ data class DebtsUiState(
     val sideFilter: DebtsSideFilter = DebtsSideFilter.ALL,
     /** Выбранная сортировка строк. */
     val sort: DebtsSort = DebtsSort.NAME,
+    /**
+     * Данные ещё не дошли из БД: список не «пуст», он грузится — пустое
+     * состояние «Долгов пока нет» рисуется только после первой эмиссии.
+     */
+    val isLoading: Boolean = false,
 )
 
 /* ----------------------- Отображение остатков строки ----------------------- */

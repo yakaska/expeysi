@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -193,6 +197,18 @@ private fun DebtsContent(
                 )
             }
 
+            // Холодный старт: до первой эмиссии из БД список грузится, а не «пуст».
+            if (state.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
             if (state.settled.isNotEmpty()) {
                 SettledSection(
                     state = state,
@@ -223,7 +239,7 @@ private fun DebtsContent(
                 }
             }
 
-            if (state.rows.isEmpty() && state.settled.isEmpty() && state.archived.isEmpty()) {
+            if (!state.isLoading && state.rows.isEmpty() && state.settled.isEmpty() && state.archived.isEmpty()) {
                 EmptyDebtsState()
             }
         }
@@ -298,7 +314,9 @@ private fun FilterChipsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .widthIn(max = 600.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            // Крупные шрифты выталкивают чипы за край: остальное прокручивается.
+            .horizontalScroll(rememberScrollState()),
     ) {
         DebtsSideFilter.entries.forEach { option ->
             FilterChip(
@@ -380,6 +398,8 @@ private fun SettledSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = !expanded }
+                // Таргет раскрытия — стандартные 48dp: строка секции и так кликабельна.
+                .heightIn(min = 48.dp)
                 .padding(vertical = 4.dp),
         ) {
             Text(
@@ -480,6 +500,9 @@ private fun DebtsRowCard(
                     Text(
                         text = row.counterparty.name,
                         style = MaterialTheme.typography.bodyLarge,
+                        // Длинное имя не разъезжает карточку и не толкает бейдж.
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     // Просрочен срок возврата при открытом долге: пометка
@@ -498,6 +521,10 @@ private fun DebtsRowCard(
                     text = rowSubtitle(display = display, currencySymbols = currencySymbols),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (display.settled) MaterialTheme.colorScheme.onSurfaceVariant else color,
+                    // Валютных частей бывает несколько: на крупном шрифте
+                    // подпись одна строка с многоточием.
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             IconButton(onClick = onEditClick) {
