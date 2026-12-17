@@ -343,6 +343,9 @@
     <!-- Начальный остаток: сегмент направления знака (у долговых операций — «Отдаю/Получаю»). -->
     <string name="debts_direction_they_owe">They owe</string>
     <string name="debts_direction_i_owe">I owe</string>
+    <!-- Форма долговой операции: направление денег — фиксированные формулировки, без подстройки под вид операции. -->
+    <string name="debts_op_direction_lend">Lend money</string>
+    <string name="debts_op_direction_borrow">Borrow money</string>
     <string name="debts_due_date">Repayment due</string>
     <string name="debts_due_empty">Not set</string>
     <string name="debts_due_clear_cd">Clear due date</string>

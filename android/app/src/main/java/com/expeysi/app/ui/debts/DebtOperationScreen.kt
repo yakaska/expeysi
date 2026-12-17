@@ -214,9 +214,9 @@ fun DebtOperationScreen(
                             Text(
                                 stringResource(
                                     if (directionItem == DebtDirection.OUT) {
-                                        R.string.debts_direction_out
+                                        R.string.debts_op_direction_lend
                                     } else {
-                                        R.string.debts_direction_in
+                                        R.string.debts_op_direction_borrow
                                     },
                                 ),
                             )
