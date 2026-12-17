@@ -354,10 +354,11 @@ private fun AppNavigation() {
                                 "direction=${if (lend) DebtDirection.OUT.wire else DebtDirection.IN.wire}",
                         )
                     },
-                    onRepayClick = { direction, currency, amount ->
+                    onRepayClick = { direction, currency, amount, targetId ->
                         navController.navigate(
                             "debts/operation/add?counterpartyId=$counterpartyId&" +
-                                "direction=${direction.wire}&currency=$currency&amount=$amount",
+                                "direction=${direction.wire}&currency=$currency&amount=$amount" +
+                                "&targetId=$targetId",
                         )
                     },
                     onWriteOffClick = { currency, remaining ->
@@ -392,7 +393,7 @@ private fun AppNavigation() {
             }
             composable(
                 route = "debts/operation/add?counterpartyId={counterpartyId}&direction={direction}" +
-                    "&currency={currency}&amount={amount}",
+                    "&currency={currency}&amount={amount}&targetId={targetId}",
                 arguments = listOf(
                     navArgument("counterpartyId") {
                         type = NavType.StringType
@@ -407,6 +408,10 @@ private fun AppNavigation() {
                         defaultValue = ""
                     },
                     navArgument("amount") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("targetId") {
                         type = NavType.StringType
                         defaultValue = ""
                     },

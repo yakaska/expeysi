@@ -351,6 +351,9 @@
     <string name="debts_due_clear_cd">Clear due date</string>
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">This due date is already in the past</string>
+    <!-- Подсказка на форме погашения со строки истории: какую операцию уменьшает сумма. -->
+    <!-- %1$s — дата операции, %2$s — сумма в её валюте. -->
+    <string name="debts_repay_target_hint">Repaying operation of %1$s for %2$s</string>
     <string name="debts_no_counterparties">No counterparties yet. Add a person or company first.</string>
     <!-- Шторка выбора счёта: валютный дед-энд «Погасить» без живых счетов. -->
     <string name="debts_no_accounts">No accounts available</string>

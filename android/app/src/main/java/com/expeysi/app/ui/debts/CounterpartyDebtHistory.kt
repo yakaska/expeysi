@@ -108,6 +108,8 @@ object CounterpartyDebtHistory {
         val note: String,
         /** Срок возврата: только у выданного и взятого долга. */
         val dueDate: Long? = null,
+        /** Цель погашения: выдача или заём, который возврат уменьшает (только у REPAY_*). */
+        val targetId: String? = null,
     )
 
     /** Из транзакции: валюта резолвится в ViewModel по счёту. */
@@ -125,6 +127,7 @@ object CounterpartyDebtHistory {
             deltaMinor = delta,
             note = transaction.note,
             dueDate = transaction.dueDate,
+            targetId = transaction.debtTargetId,
         )
     }
 
@@ -285,17 +288,25 @@ object CounterpartyDebtHistory {
     }
 
     /**
-     * Остатки долговых операций после FIFO-аллокации погашений и списаний:
-     * сколько из каждой выданной или взятой суммы ещё не вернулось. Аллокация
-     * идёт по открытым долгам своей стороны от старых к свежим
-     * ([DebtCalculator.allocation]) и только для отображения. Валюты не
-     * смешиваются: пары «контрагент × валюта» аллоцируются независимо.
+     * Остатки долговых операций после аллокации погашений и списаний:
+     * сколько из каждой выданной или взятой суммы ещё не вернулось.
+     * Аллокация идёт по открытым долгам своей стороны от старых к свежим
+     * ([DebtCalculator.allocation]); погашение со целью гасит цель первой.
+     * Аллокация только для отображения. Валюты не смешиваются: пары
+     * «контрагент × валюта» аллоцируются независимо.
      */
     fun opRemainders(ops: List<DebtOp>): Map<String, Long> = ops
         .groupBy { it.currencyCode }
         .flatMap { (_, pairOps) ->
             DebtCalculator.allocation(
-                pairOps.map { op -> DebtCalculator.AllocationEntry(op.id, op.deltaMinor, op.allocationRole()) },
+                pairOps.map { op ->
+                    DebtCalculator.AllocationEntry(
+                        id = op.id,
+                        deltaMinor = op.deltaMinor,
+                        role = op.allocationRole(),
+                        targetId = op.targetId,
+                    )
+                },
             ).entries
         }
         .associate { it.key to it.value }

@@ -74,6 +74,7 @@ import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.abs
@@ -104,6 +105,7 @@ fun DebtOperationScreen(
     val liveBalance by viewModel.liveBalance.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val flipWarning by viewModel.showFlipWarning.collectAsStateWithLifecycle()
+    val target by viewModel.target.collectAsStateWithLifecycle()
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -219,6 +221,24 @@ fun DebtOperationScreen(
                             )
                         }
                     }
+                }
+                // Погашение со строки истории: сумма уменьшает конкретную
+                // операцию; подсказка показывает её дату и сумму.
+                target?.let { hint ->
+                    Text(
+                        text = stringResource(
+                            R.string.debts_repay_target_hint,
+                            LocalizedDates.mediumDate(
+                                Instant.ofEpochMilli(hint.date)
+                                    .atZone(java.time.ZoneId.systemDefault())
+                                    .toLocalDate(),
+                            ),
+                            AmountFormat.withCurrency(hint.amountMinor, amountSymbol),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
                 DebtSelectorRow(
                     label = stringResource(R.string.common_account),

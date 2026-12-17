@@ -421,4 +421,35 @@ class CounterpartyDebtHistoryTest {
             foldResult.rows.map { it.remainingMinor },
         )
     }
+
+    @Test
+    fun `погашение со строки гасит строку цели, а не самый старый долг`() {
+        // Цель — свежий долг: его «Осталось» уменьшилось, старый целый.
+        val foldResult = fold(
+            listOf(
+                op("repay", at(2), DebtOpKind.REPAY_IN, -30_000).copy(targetId = "lend-2"),
+                op("lend-2", at(1), DebtOpKind.LEND, 50_000),
+                op("lend-1", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+
+        assertEquals(listOf(null, 20_000L, 100_000L), foldResult.rows.map { it.remainingMinor })
+    }
+
+    @Test
+    fun `цель без привязки в погашении не трогает строки иначе fifo`() {
+        val foldResult = fold(
+            listOf(
+                op("repay", at(2), DebtOpKind.REPAY_IN, -30_000),
+                op("lend-2", at(1), DebtOpKind.LEND, 50_000),
+                op("lend-1", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+
+        assertEquals(listOf(null, 50_000L, 70_000L), foldResult.rows.map { it.remainingMinor })
+    }
 }

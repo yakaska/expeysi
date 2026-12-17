@@ -79,6 +79,12 @@ class DebtOperationViewModel @Inject constructor(
     private val routeAmountMinor: Long =
         savedStateHandle.get<String>("amount").orEmpty().toLongOrNull() ?: 0L
 
+    /**
+     * Цель погашения маршрута: id выдачи или займа, который возврат со строки
+     * истории уменьшает; пусто — погашение без привязки.
+     */
+    private val routeTargetId: String = savedStateHandle.get<String>("targetId").orEmpty()
+
     private val userId: String = authRepository.userId ?: "local"
 
     /** Исходная запись при правке: kind и срок живут до смены направления. */
@@ -125,6 +131,17 @@ class DebtOperationViewModel @Inject constructor(
 
     private val _showFlipWarning = MutableStateFlow<FlipPreview?>(null)
     val showFlipWarning: StateFlow<FlipPreview?> = _showFlipWarning.asStateFlow()
+
+    /**
+     * Цель погашения со строки истории: id и данные для подсказки. Проверяется
+     * при открытии формы: операция с этим id должна существовать, быть живой,
+     * относиться к тому же контрагенту и быть выдачей или займом; иначе
+     * привязка молча отбрасывается (null — без привязки).
+     */
+    data class TargetPreview(val id: String, val date: Long, val amountMinor: Long)
+
+    private val _target = MutableStateFlow<TargetPreview?>(null)
+    val target: StateFlow<TargetPreview?> = _target.asStateFlow()
 
     /** Сумма и kind к сохранению; собирается при клике «Сохранить». */
     private data class PendingSave(
@@ -229,6 +246,25 @@ class DebtOperationViewModel @Inject constructor(
             _counterpartyId.value = routeCounterpartyId.ifEmpty { null }
             if (routeAmountMinor > 0) {
                 _amountText.value = Money.formatInput(Money.formatAuto(routeAmountMinor))
+            }
+            viewModelScope.launch {
+                // Цель погашения со строки истории: не валидная — привязки нет.
+                val targetTx = if (routeTargetId.isEmpty()) {
+                    null
+                } else {
+                    transactionDao.byId(routeTargetId)
+                }
+                val targetType = targetTx?.let { TxType.fromWire(it.type) }
+                _target.value = if (
+                    targetTx != null &&
+                    !targetTx.deleted &&
+                    targetTx.counterpartyId == routeCounterpartyId &&
+                    (targetType == TxType.DEBT_LEND || targetType == TxType.DEBT_BORROW)
+                ) {
+                    TargetPreview(routeTargetId, targetTx.date, targetTx.amountMinor)
+                } else {
+                    null
+                }
             }
             viewModelScope.launch {
                 // Счёт: фиксированная валюта сужает выбор; «последний
@@ -390,6 +426,17 @@ class DebtOperationViewModel @Inject constructor(
             } else {
                 null
             }
+            // Привязка погашения к операции: правка сохраняет исходную (без
+            // привязки исходной — остаётся без), создание пишет цель —
+            // она есть только у возвратов со строки истории.
+            val isRepay = type == TxType.DEBT_REPAY_IN || type == TxType.DEBT_REPAY_OUT
+            val debtTargetId = if (editId != null) {
+                original?.debtTargetId
+            } else if (isRepay) {
+                _target.value?.id
+            } else {
+                null
+            }
             val transaction = TransactionEntity(
                 id = editId ?: UUID.randomUUID().toString(),
                 type = type.wire,
@@ -400,6 +447,7 @@ class DebtOperationViewModel @Inject constructor(
                 note = _note.value.trim(),
                 counterpartyId = counterpartyId,
                 dueDate = dueMillis,
+                debtTargetId = debtTargetId,
                 updatedAt = System.currentTimeMillis(),
             )
             transactionDao.upsert(transaction)

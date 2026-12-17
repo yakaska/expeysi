@@ -9,14 +9,17 @@ import kotlin.math.abs
  * и знака остатка, списание и перепогашение. Остаток нигде не хранится и
  * каждый раз выводится из операций и корректировок ([balances]).
  *
- * Ограничение модели: погашения не привязаны к конкретному выданному долгу —
- * история плоская, а kind выводится из направления и знака остатка
- * ([kindFor]). Сколько из выданного погашено и что именно списано, модель не
- * различает: смешение сторон долга в одной валюте отражается общим остатком
- * пары. Привязка «погашение → долг» здесь не строится сознательно: приложению
- * достаточно остатка отношений с контрагентом, а не учёта по каждому займу.
- * Для отображения ([allocation]) строится FIFO-аллокация на лету: сколько из
- * каждой выданной или взятой суммы ещё не вернулось.
+ * Ограничение модели: погашение обычно ни к чему не привязано — история
+ * плоская, а kind выводится из направления и знака остатка ([kindFor]).
+ * Сколько из выданного погашено и что именно списано, модель не различает:
+ * смешение сторон долга в одной валюте отражается общим остатком пары.
+ * Единственная привязка «погашение → долг» — опциональный debtTargetId у
+ * погашений: возврат со строки истории помнит выдачу или заём, который он
+ * уменьшает, и гасит именно её ([allocation]), а остаток суммы продолжает
+ * простой FIFO. Приложению по-прежнему достаточно остатка отношений с
+ * контрагентом, а не учёта по каждому займу. Для отображения ([allocation])
+ * строится аллокация на лету: сколько из каждой выданной или взятой суммы
+ * ещё не вернулось.
  */
 object DebtCalculator {
 
@@ -43,13 +46,23 @@ object DebtCalculator {
     }
 
     /** Запись аллокации: id операции или корректировки, вклад в остаток пары и роль. */
-    data class AllocationEntry(val id: String, val deltaMinor: Long, val role: AllocationRole)
+    data class AllocationEntry(
+        val id: String,
+        val deltaMinor: Long,
+        val role: AllocationRole,
+        /** Цель уменьшающей записи: долг, который она гасит первой (см. [allocation]). */
+        val targetId: String? = null,
+    )
 
     /**
      * Остатки открытых долгов после FIFO-аллокации погашений и списаний —
      * только для отображения строк истории. Записи подаются в хронологическом
      * порядке свёртки истории (дата, затем updatedAt, затем id): уменьшающие
      * записи гасят открытые долги своей стороны от самого старого к свежим.
+     * Уменьшающая запись с целью ([AllocationEntry.targetId]) гасит сначала
+     * свою цель, где бы та ни стояла в очереди своей стороны, а остаток
+     * суммы продолжает общий FIFO; цели в очереди нет (чужая сторона, уже
+     * погашена) — привязка игнорируется, работает обычный FIFO.
      * Переплата и смешение сторон в одной валюте остатки строк не трогают:
      * излишек аллокации пропадает и ниже нуля остаток не опускается.
      *
@@ -70,20 +83,39 @@ object DebtCalculator {
                     openMine.addLast(entry)
                     remaining[entry.id] = abs(entry.deltaMinor)
                 }
-                AllocationRole.REDUCE_THEIR -> allocate(openTheirs, entry.deltaMinor, remaining)
-                AllocationRole.REDUCE_MINE -> allocate(openMine, entry.deltaMinor, remaining)
+                AllocationRole.REDUCE_THEIR -> allocate(openTheirs, entry.deltaMinor, remaining, entry.targetId)
+                AllocationRole.REDUCE_MINE -> allocate(openMine, entry.deltaMinor, remaining, entry.targetId)
             }
         }
         return remaining
     }
 
-    /** Гасит очередь открытых долгов FIFO: от старейшей записи к свежим. */
+    /**
+     * Гасит открытые долги: сначала цель, если она задана и ждёт в очереди
+     * этой стороны, затем открытые долги FIFO — от старейшей записи к свежим.
+     * Ниже нуля остаток не опускается, излишек пропадает.
+     */
     private fun allocate(
         openQueue: ArrayDeque<AllocationEntry>,
         deltaMinor: Long,
         remaining: MutableMap<String, Long>,
+        targetId: String? = null,
     ) {
         var left = abs(deltaMinor)
+        if (targetId != null) {
+            val targetIndex = openQueue.indexOfFirst { it.id == targetId }
+            if (targetIndex >= 0) {
+                val target = openQueue.removeAt(targetIndex)
+                val targetRemaining = remaining.getValue(target.id)
+                if (targetRemaining <= left) {
+                    remaining[target.id] = 0L
+                    left -= targetRemaining
+                } else {
+                    remaining[target.id] = targetRemaining - left
+                    left = 0L
+                }
+            }
+        }
         while (left > 0) {
             val head = openQueue.firstOrNull() ?: return
             val headRemaining = remaining.getValue(head.id)

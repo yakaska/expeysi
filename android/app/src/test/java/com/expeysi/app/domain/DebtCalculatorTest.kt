@@ -387,7 +387,12 @@ class DebtCalculatorTest {
 
     /* ------------------------- FIFO-аллокация (отображение) ------------------------- */
 
-    private fun entry(id: String, deltaMinor: Long, role: DebtCalculator.AllocationRole) = DebtCalculator.AllocationEntry(id, deltaMinor, role)
+    private fun entry(
+        id: String,
+        deltaMinor: Long,
+        role: DebtCalculator.AllocationRole,
+        targetId: String? = null,
+    ) = DebtCalculator.AllocationEntry(id, deltaMinor, role, targetId)
 
     @Test
     fun `полное погашение обнуляет остаток операции`() {
@@ -481,6 +486,69 @@ class DebtCalculatorTest {
 
         assertEquals(
             mapOf("opening" to 0L, "lend" to 50_000L),
+            remaining,
+        )
+    }
+
+    @Test
+    fun `погашение с целью гасит целевой долг раньше старого`() {
+        // Привязка к свежему долгу: FIFO не задаёт порядок, гасится цель.
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend-1", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("lend-2", 50_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -30_000L, DebtCalculator.AllocationRole.REDUCE_THEIR, targetId = "lend-2"),
+            ),
+        )
+
+        assertEquals(
+            mapOf("lend-1" to 100_000L, "lend-2" to 20_000L),
+            remaining,
+        )
+    }
+
+    @Test
+    fun `излишек после закрытия цели продолжает fifo`() {
+        // Цель 50 000, погашение 80 000: цель закрыта, остаток гасит следующий долг.
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend-1", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("lend-2", 50_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -80_000L, DebtCalculator.AllocationRole.REDUCE_THEIR, targetId = "lend-2"),
+            ),
+        )
+
+        assertEquals(
+            mapOf("lend-1" to 70_000L, "lend-2" to 0L),
+            remaining,
+        )
+    }
+
+    @Test
+    fun `несуществующая цель игнорируется, работает обычный fifo`() {
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -30_000L, DebtCalculator.AllocationRole.REDUCE_THEIR, targetId = "gone"),
+            ),
+        )
+
+        assertEquals(mapOf("lend" to 70_000L), remaining)
+    }
+
+    @Test
+    fun `цель чужой стороны не перехватывает погашение`() {
+        // Цель с другой стороны пары гасить нельзя: работает обычный FIFO.
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("borrow", -50_000L, DebtCalculator.AllocationRole.OPEN_MINE),
+                entry("repay", -30_000L, DebtCalculator.AllocationRole.REDUCE_THEIR, targetId = "borrow"),
+            ),
+        )
+
+        assertEquals(
+            mapOf("lend" to 70_000L, "borrow" to 50_000L),
             remaining,
         )
     }

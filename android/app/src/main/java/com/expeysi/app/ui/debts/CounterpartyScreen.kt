@@ -98,7 +98,7 @@ fun CounterpartyScreen(
     onOperationClick: (String) -> Unit,
     onAdjustmentClick: (String) -> Unit,
     onLendClick: (lend: Boolean) -> Unit,
-    onRepayClick: (direction: DebtDirection, currency: String, amount: Long) -> Unit,
+    onRepayClick: (direction: DebtDirection, currency: String, amount: Long, targetId: String) -> Unit,
     onWriteOffClick: (currency: String, remaining: Long) -> Unit,
     onOpeningBalanceClick: () -> Unit,
     viewModel: CounterpartyViewModel = hiltViewModel(),
@@ -180,7 +180,7 @@ private fun CounterpartyContent(
     onOperationClick: (String) -> Unit,
     onAdjustmentClick: (String) -> Unit,
     onLendClick: (lend: Boolean) -> Unit,
-    onRepayClick: (direction: DebtDirection, currency: String, amount: Long) -> Unit,
+    onRepayClick: (direction: DebtDirection, currency: String, amount: Long, targetId: String) -> Unit,
     onWriteOffClick: (currency: String, remaining: Long) -> Unit,
     onOpeningBalanceClick: () -> Unit,
     onToggleArchive: () -> Unit,
@@ -571,7 +571,7 @@ private enum class ChooserAction { REPAY, WRITE_OFF }
 private fun ActionButtons(
     state: CounterpartyUiState,
     onLendClick: (lend: Boolean) -> Unit,
-    onRepayClick: (direction: DebtDirection, currency: String, amount: Long) -> Unit,
+    onRepayClick: (direction: DebtDirection, currency: String, amount: Long, targetId: String) -> Unit,
     onWriteOffClick: (currency: String, remaining: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -579,10 +579,12 @@ private fun ActionButtons(
     var chooserAction by remember { mutableStateOf<ChooserAction?>(null) }
     fun act(summary: DebtCurrencySummary, action: ChooserAction) {
         when (action) {
+            // Погасить с кнопки без строки: без привязки — общий FIFO.
             ChooserAction.REPAY -> onRepayClick(
                 if (summary.balanceMinor > 0) DebtDirection.IN else DebtDirection.OUT,
                 summary.currencyCode,
                 abs(summary.balanceMinor),
+                "",
             )
             ChooserAction.WRITE_OFF -> onWriteOffClick(summary.currencyCode, abs(summary.balanceMinor))
         }
@@ -670,7 +672,7 @@ private fun HistoryRow(
     expenseColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onRepayClick: (DebtDirection, String, Long) -> Unit,
+    onRepayClick: (DebtDirection, String, Long, String) -> Unit,
 ) {
     val semantics = debtRowSemantics(row.op.kind, row.op.deltaMinor)
     val color = when (semantics.tone) {
@@ -769,6 +771,7 @@ private fun HistoryRow(
                                 if (row.op.kind == DebtOpKind.LEND) DebtDirection.IN else DebtDirection.OUT,
                                 row.op.currencyCode,
                                 remaining,
+                                row.op.id,
                             )
                         },
                     )
@@ -910,7 +913,7 @@ private fun PreviewCounterpartyContent(state: CounterpartyUiState) {
         onOperationClick = {},
         onAdjustmentClick = {},
         onLendClick = {},
-        onRepayClick = { _, _, _ -> },
+        onRepayClick = { _, _, _, _ -> },
         onWriteOffClick = { _, _ -> },
         onOpeningBalanceClick = {},
         onToggleArchive = {},
