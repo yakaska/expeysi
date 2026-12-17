@@ -333,6 +333,9 @@
     <string name="debts_counterparty_label">Контрагент</string>
     <string name="debts_direction_out">Отдаю</string>
     <string name="debts_direction_in">Получаю</string>
+    <!-- Начальный остаток: сегмент направления знака (у долговых операций — «Отдаю/Получаю»). -->
+    <string name="debts_direction_they_owe">Контрагент должен</string>
+    <string name="debts_direction_i_owe">Я должен</string>
     <string name="debts_due_date">Срок возврата</string>
     <string name="debts_due_empty">Не задан</string>
     <string name="debts_due_clear_cd">Убрать срок</string>

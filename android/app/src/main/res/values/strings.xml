@@ -339,6 +339,9 @@
     <string name="debts_counterparty_label">Counterparty</string>
     <string name="debts_direction_out">Paying out</string>
     <string name="debts_direction_in">Receiving</string>
+    <!-- Начальный остаток: сегмент направления знака (у долговых операций — «Отдаю/Получаю»). -->
+    <string name="debts_direction_they_owe">They owe</string>
+    <string name="debts_direction_i_owe">I owe</string>
     <string name="debts_due_date">Repayment due</string>
     <string name="debts_due_empty">Not set</string>
     <string name="debts_due_clear_cd">Clear due date</string>

@@ -33,6 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,6 +84,7 @@ fun DebtAdjustmentScreen(
     val currencySymbols by viewModel.currencySymbols.collectAsStateWithLifecycle()
 
     val writeOff = viewModel.writeOff
+    val openingIOwe by viewModel.openingIOwe.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var showCurrencySheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -189,6 +193,30 @@ fun DebtAdjustmentScreen(
             }
 
             DebtFormCard {
+                // Клавиатура суммы без клавиши минуса: направление начального
+                // остатка выбирается сегментом, который ставит знак при
+                // сохранении — как «Отдаю/Получаю» в форме долговых операций.
+                if (!writeOff) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        listOf(false, true).forEachIndexed { index, iOwe ->
+                            SegmentedButton(
+                                selected = openingIOwe == iOwe,
+                                onClick = { viewModel.onOpeningIOweChange(iOwe) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (iOwe) {
+                                            R.string.debts_direction_i_owe
+                                        } else {
+                                            R.string.debts_direction_they_owe
+                                        },
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
                 MoneyTextField(
                     value = amountText,
                     onValueChange = viewModel::onAmountChange,
