@@ -84,6 +84,9 @@ class CounterpartyViewModel @Inject constructor(
     /** Остатки пар в предыдущей свёртке: переход «не ноль → ноль» даёт событие. */
     private var previousBalances: Map<String, Long>? = null
 
+    /** Закрытия, чей снекбар ещё не показан: синк мог обнулить пачку валют. */
+    private val pendingDebtClosed = ArrayDeque<DebtClosedEvent>()
+
     private val _debtClosed = MutableStateFlow<DebtClosedEvent?>(null)
     val debtClosed: StateFlow<DebtClosedEvent?> = _debtClosed.asStateFlow()
 
@@ -99,19 +102,24 @@ class CounterpartyViewModel @Inject constructor(
         val ops = transactions.mapNotNull { transactionOp(it, currencyByAccount[it.accountId].orEmpty()) } +
             adjustments.map { adjustmentOp(it) }
         val fold = fold(ops, LocalDate.now(zone), zone)
-        // Переход остатка из не-нуля в ноль: последнее событие — по новой сводке.
+        // Переход остатка из не-нуля в ноль: каждое свежее обнуление — событие
+        // «долг закрыт» со своей обнулившей операцией. Обнулиться могли сразу
+        // две валюты (синк принёс правки пачкой), поэтому события встают в
+        // очередь и снекбары с «Отменить» показываются по одному: снекбар
+        // один, а пропасти чужого закрытия (firstOrNull) нельзя.
         val newBalances = fold.summaries.associate { it.currencyCode to it.balanceMinor }
-        val closed = previousBalances
+        val closedNow = previousBalances
             ?.entries
-            ?.firstOrNull { (code, before) -> before != 0L && newBalances[code] == 0L }
-            ?.let { (code, _) ->
+            ?.mapNotNull { (code, before) ->
+                if (before == 0L || newBalances[code] != 0L) return@mapNotNull null
                 fold.summaries
                     .firstOrNull { it.currencyCode == code }
                     ?.closingOp
                     ?.takeIf { op -> op.kind in closingKinds }
                     ?.let { DebtClosedEvent(it.id, it.isAdjustment) }
             }
-        if (closed != null) _debtClosed.value = closed
+            .orEmpty()
+        if (closedNow.isNotEmpty()) queueDebtClosed(closedNow)
         previousBalances = newBalances
 
         CounterpartyUiState(
@@ -128,8 +136,23 @@ class CounterpartyViewModel @Inject constructor(
         initialValue = CounterpartyUiState(),
     )
 
+    /**
+     * Свежие закрытия — в очередь; снекбар показывает их по одному, каждый со
+     * своей «Отменить». Экран отдаёт показанное событие через
+     * [consumeDebtClosed] — она же поднимает следующее из очереди.
+     */
+    private fun queueDebtClosed(closures: List<DebtClosedEvent>) {
+        pendingDebtClosed.addAll(closures)
+        if (_debtClosed.value == null) showNextDebtClosure()
+    }
+
+    private fun showNextDebtClosure() {
+        _debtClosed.value = pendingDebtClosed.removeFirstOrNull()
+    }
+
     fun consumeDebtClosed() {
-        _debtClosed.value = null
+        // Снекбар предыдущего закрытия завершён — очередь продолжает.
+        showNextDebtClosure()
     }
 
     /** Отмена закрытия: мягкое удаление обнулившей операции через обычный путь. */
