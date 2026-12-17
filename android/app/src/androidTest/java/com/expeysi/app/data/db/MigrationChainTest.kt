@@ -56,7 +56,7 @@ class MigrationChainTest {
             .build()
 
         runBlocking {
-            // Первый DAO-запрос открывает базу и прогоняет все миграции 2→10.
+            // Первый DAO-запрос открывает базу и прогоняет все миграции 2→11.
             val account = db.accountDao().byId(PresetData.ACCOUNT_CASH_ID)
             assertNotNull(account)
             assertEquals(1500L, account!!.openingBalanceMinor)
