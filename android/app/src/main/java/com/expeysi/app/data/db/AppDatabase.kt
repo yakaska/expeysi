@@ -163,6 +163,14 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Привязка погашения к долговому выдачу или займу, которое оно
+        // уменьшает; у существующих записей привязки не было — NULL.
+        db.execSQL("ALTER TABLE transactions ADD COLUMN debtTargetId TEXT")
+    }
+}
+
 /** Все миграции в порядке возрастания версий: регистрирует DataModule, гоняют миграционные тесты. */
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2,
@@ -175,6 +183,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_8_9,
     MIGRATION_9_10,
     MIGRATION_10_11,
+    MIGRATION_11_12,
 )
 
 @Database(
@@ -187,7 +196,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         CounterpartyEntity::class,
         DebtAdjustmentEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

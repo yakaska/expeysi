@@ -300,6 +300,9 @@ class SyncEngine @Inject constructor(
         // Поля долга — по той же схеме: только непустой контрагент и непустой срок.
         if (value.counterpartyId.isNotEmpty()) put("counterpartyId", value.counterpartyId)
         if (value.dueDate != null) put("dueDate", value.dueDate)
+        // Привязка погашения к операции также пишется только заполненной:
+        // документы до фичи без ключа, неизменившееся не пере-заливается.
+        if (value.debtTargetId != null) put("debtTargetId", value.debtTargetId)
         put("deleted", value.deleted)
         put("updatedAt", value.updatedAt)
         put("updatedBy", authRepository.userId ?: value.updatedBy)
@@ -488,6 +491,9 @@ class SyncEngine @Inject constructor(
             // Поля долга: пустой контрагент и NULL-срок у документов до фичи.
             counterpartyId = document.getString("counterpartyId") ?: "",
             dueDate = document.getLong("dueDate"),
+            // Привязка погашения к целевой операции: у документов до фичи ключа
+            // нет — как и dueDate, читается null'ом.
+            debtTargetId = document.getString("debtTargetId"),
             deleted = document.getBoolean("deleted") ?: false,
             updatedAt = document.getLong("updatedAt") ?: 0,
             updatedBy = document.getString("updatedBy") ?: "",

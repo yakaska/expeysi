@@ -44,7 +44,9 @@ private fun wallDate(millis: Long): String = DateTimeFormatter.ISO_LOCAL_DATE.fo
  * Полный цикл долговых данных файла: экспорт строит CSV, парсер и резолверы
  * импорта читают его; реконструкция возвращает настоящие долговые операции,
  * корректировки и контрагентов — round-trip не теряет тип, сумму, срок,
- * заметку, атрибуты контрагента и отчётность списаний.
+ * заметку, атрибуты контрагента и отчётность списаний. Колонка «Цель
+ * погашения» справочная: файл с заполненной целью импорт читает, но
+ * привязку не восстанавливает — записи всегда создаются со свежими id.
  */
 class DebtRoundTripTest {
 
@@ -239,7 +241,8 @@ class DebtRoundTripTest {
     fun `файл без вида долга оставляет долговые строки обычными операциями`() {
         // Файл старой версии: «Контрагент» есть, долговых колонок нет.
         val header = EXTENDED_HEADER.removeSuffix(
-            ";${CsvFormat.DEBT_KIND_COLUMN};${CsvFormat.DUE_DATE_COLUMN};${CsvFormat.COUNT_IN_STATS_COLUMN}",
+            ";${CsvFormat.DEBT_KIND_COLUMN};${CsvFormat.DUE_DATE_COLUMN};" +
+                "${CsvFormat.COUNT_IN_STATS_COLUMN};${CsvFormat.DEBT_TARGET_COLUMN}",
         )
         val text = header + "\r\n" +
             "2026-01-02;03:04;Карта;Долг;-500.00;RUB;до зарплаты;;;;payments;blue;Основной;payments;blue;;Алёна;person;коллега;;\r\n"
@@ -398,6 +401,39 @@ class DebtRoundTripTest {
         assertEquals(50_000L, lend.amountMinor)
     }
 
+    @Test
+    fun `цель погашения пишется в файл и не восстанавливается привязкой`() {
+        val file = debtFile(
+            counterparties = listOf(cp("cp1", "Алёна")),
+            transactions = listOf(
+                debtTx("t1", TxType.DEBT_LEND, 50_000, "2026-01-02T03:04:00Z"),
+                debtTx("t2", TxType.DEBT_REPAY_IN, 10_000, "2026-01-04T03:04:00Z", debtTargetId = "t1"),
+            ),
+        )
+
+        // Цель — id целевой операции в последней колонке строки погашения;
+        // у целевой выдачи колонка пустая.
+        val repayLine = file.split("\r\n").single { ";debt_repay_in;" in it }
+        assertTrue(repayLine.endsWith(";debt_repay_in;;;t1"))
+        val lendLine = file.split("\r\n").single { ";debt_lend;" in it }
+        assertTrue(lendLine.endsWith(";debt_lend;;;"))
+
+        // Импорт читает строку с целью, но привязку не восстанавливает:
+        // записи создаются со свежими id, цель осталась только в файле.
+        val parsed = parser.parse(ByteArrayInputStream(file.toByteArray(Charsets.UTF_8)))
+        val (opening, debtMarkers, operations) = splitOpeningRows(parsed)
+        assertTrue(opening.isEmpty())
+        assertEquals(0, debtMarkers.size)
+        assertEquals(2, operations.size)
+
+        val counterparties = resolveCounterparties(parsed, nowMillis = 2)
+        val counterpartyIdByName = counterparties.mapValues { it.value.id }
+        val accountsResolved = accountsOf(parsed, opening)
+        val debtEntities = debtTransactionsOf(operations, accountsResolved, counterpartyIdByName, nowMillis = 3)
+        assertEquals(2, debtEntities.size)
+        assertTrue(debtEntities.all { it.debtTargetId == null })
+    }
+
     /** Файл с одним счётом «Карта» и балансом «Основной»; служебная строка остатка срезана. */
     private fun debtFile(
         counterparties: List<CounterpartyEntity> = emptyList(),
@@ -442,6 +478,7 @@ class DebtRoundTripTest {
         note: String = "",
         dueDate: String? = null,
         feeMinor: Long = 0L,
+        debtTargetId: String? = null,
     ) = TransactionEntity(
         id = id,
         type = type.wire,
@@ -453,6 +490,7 @@ class DebtRoundTripTest {
         counterpartyId = counterpartyId,
         dueDate = dueDate?.let { millis("${it}T00:00:00Z") },
         feeMinor = feeMinor,
+        debtTargetId = debtTargetId,
         updatedAt = 0,
     )
 

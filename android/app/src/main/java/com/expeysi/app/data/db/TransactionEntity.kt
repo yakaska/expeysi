@@ -39,6 +39,13 @@ data class TransactionEntity(
     val counterpartyId: String = "",
     /** Срок возврата долга, epoch millis; заполнен только у DEBT_LEND и DEBT_BORROW. */
     val dueDate: Long? = null,
+    /**
+     * Id долгового выдача или займа, которое это погашение уменьшает:
+     * заполнен только у DEBT_REPAY_IN и DEBT_REPAY_OUT, созданных со строки
+     * истории («Погасить» у конкретной операции). null — привязки нет,
+     * погашение гасит открытые долги стороны простым FIFO.
+     */
+    val debtTargetId: String? = null,
     val deleted: Boolean = false,
     val updatedAt: Long,
     val updatedBy: String = "",

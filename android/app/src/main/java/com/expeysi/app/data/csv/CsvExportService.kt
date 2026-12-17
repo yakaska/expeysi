@@ -210,6 +210,7 @@ private fun serviceRow(
     "",
     "",
     "",
+    "",
 )
 
 /**
@@ -251,6 +252,8 @@ private fun adjustmentRow(
     "",
     "",
     if (adjustment.countInStats) "1" else "0",
+    // Цель погашения — только у строк погашений, у маркера её нет.
+    "",
 )
 
 private fun transactionRow(
@@ -300,6 +303,9 @@ private fun transactionRow(
         if (isDebt && tx.dueDate != null) formatDate(tx.dueDate!!, zone) else "",
         // «В отчётов» — только у маркерных строк корректировок.
         "",
+        // Цель погашения: id операции, которую это погашение уменьшает;
+        // заполнена только у возвратов и у погашений со строки истории.
+        if (isDebt) tx.debtTargetId ?: "" else "",
     )
 }
 
