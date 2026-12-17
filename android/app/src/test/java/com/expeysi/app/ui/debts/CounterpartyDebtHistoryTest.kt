@@ -354,4 +354,71 @@ class CounterpartyDebtHistoryTest {
         assertEquals(at(2), foldResult.closingDate)
         assertEquals(at(-1), foldResult.firstDate)
     }
+
+    /* ------------------------- Остаток операции (FIFO) ------------------------- */
+
+    @Test
+    fun `остаток операции после частичного погашения попадает в строку`() {
+        // Строки от нового к старому: у погашения остатка нет, у долга — 50 000.
+        val foldResult = fold(
+            listOf(
+                op("repay", at(1), DebtOpKind.REPAY_IN, -50_000),
+                op("lend", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+
+        assertEquals(listOf(null, 50_000L), foldResult.rows.map { it.remainingMinor })
+        assertEquals(50_000L, foldResult.summaries.single().balanceMinor)
+    }
+
+    @Test
+    fun `погашение распределяется от старой операции к свежей`() {
+        // 80 000 погашения: старому долгу остался 20 000, свежий целый.
+        val foldResult = fold(
+            listOf(
+                op("repay", at(2), DebtOpKind.REPAY_IN, -80_000),
+                op("lend-2", at(1), DebtOpKind.LEND, 50_000),
+                op("lend-1", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+
+        assertEquals(listOf(null, 50_000L, 20_000L), foldResult.rows.map { it.remainingMinor })
+    }
+
+    @Test
+    fun `полное погашение обнуляет остаток строки долга`() {
+        val foldResult = fold(
+            listOf(
+                op("repay", at(1), DebtOpKind.REPAY_IN, -100_000),
+                op("lend", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+
+        assertEquals(listOf(null, 0L), foldResult.rows.map { it.remainingMinor })
+    }
+
+    @Test
+    fun `остаток операции аллоцируется по валютам отдельно`() {
+        // Погашение 60 000 в рублях не гасит долларовый долг.
+        val foldResult = fold(
+            listOf(
+                op("lend-usd", at(1), DebtOpKind.LEND, 5_000, currency = "USD"),
+                op("repay-rub", at(1), DebtOpKind.REPAY_IN, -60_000),
+                op("lend-rub", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+
+        assertEquals(
+            listOf(null, 5_000L, 40_000L),
+            foldResult.rows.map { it.remainingMinor },
+        )
+    }
 }

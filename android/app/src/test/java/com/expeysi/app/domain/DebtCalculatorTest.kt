@@ -384,4 +384,104 @@ class DebtCalculatorTest {
             balances,
         )
     }
+
+    /* ------------------------- FIFO-аллокация (отображение) ------------------------- */
+
+    private fun entry(id: String, deltaMinor: Long, role: DebtCalculator.AllocationRole) = DebtCalculator.AllocationEntry(id, deltaMinor, role)
+
+    @Test
+    fun `полное погашение обнуляет остаток операции`() {
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -100_000L, DebtCalculator.AllocationRole.REDUCE_THEIR),
+            ),
+        )
+
+        assertEquals(mapOf("lend" to 0L), remaining)
+    }
+
+    @Test
+    fun `частичное погашение сначала гасит старый долг`() {
+        // 80 000 погашения: старый долг остался должен 20 000, свежий — весь.
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend-1", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("lend-2", 50_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -80_000L, DebtCalculator.AllocationRole.REDUCE_THEIR),
+            ),
+        )
+
+        assertEquals(
+            mapOf("lend-1" to 20_000L, "lend-2" to 50_000L),
+            remaining,
+        )
+    }
+
+    @Test
+    fun `погашение гасит только свою сторону`() {
+        // Мне должны и я должен в одной валюте: отправленное погашение гасит
+        // мой заём, излишек — исчезает, выданный долг не трогается.
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("borrow", -30_000L, DebtCalculator.AllocationRole.OPEN_MINE),
+                entry("repay-out", 80_000L, DebtCalculator.AllocationRole.REDUCE_MINE),
+            ),
+        )
+
+        assertEquals(
+            mapOf("lend" to 100_000L, "borrow" to 0L),
+            remaining,
+        )
+    }
+
+    @Test
+    fun `списание гасит открытый долг своей стороны`() {
+        // Минус списания — гасит долги контрагента, плюс — мои.
+        val their = DebtCalculator.allocation(
+            listOf(
+                entry("lend", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("write-off", -40_000L, DebtCalculator.AllocationRole.REDUCE_THEIR),
+            ),
+        )
+        val mine = DebtCalculator.allocation(
+            listOf(
+                entry("borrow", -50_000L, DebtCalculator.AllocationRole.OPEN_MINE),
+                entry("write-off", 30_000L, DebtCalculator.AllocationRole.REDUCE_MINE),
+            ),
+        )
+
+        assertEquals(mapOf("lend" to 60_000L), their)
+        assertEquals(mapOf("borrow" to 20_000L), mine)
+    }
+
+    @Test
+    fun `переплата не уводит остаток операции в минус`() {
+        // Должен был 50 000, вернул 80 000: долг закрыт, излишек пропадает.
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("lend", 50_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -80_000L, DebtCalculator.AllocationRole.REDUCE_THEIR),
+            ),
+        )
+
+        assertEquals(mapOf("lend" to 0L), remaining)
+    }
+
+    @Test
+    fun `начальный остаток поглощает погашение раньше поздних долгов`() {
+        val remaining = DebtCalculator.allocation(
+            listOf(
+                entry("opening", 50_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("lend", 100_000L, DebtCalculator.AllocationRole.OPEN_THEIR),
+                entry("repay", -100_000L, DebtCalculator.AllocationRole.REDUCE_THEIR),
+            ),
+        )
+
+        assertEquals(
+            mapOf("opening" to 0L, "lend" to 50_000L),
+            remaining,
+        )
+    }
 }
