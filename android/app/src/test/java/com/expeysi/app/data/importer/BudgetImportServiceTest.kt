@@ -3,6 +3,7 @@ package com.expeysi.app.data.importer
 import com.expeysi.app.data.csv.CsvFormat
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.CategoryEntity
+import com.expeysi.app.domain.DebtAdjustmentKind
 import com.expeysi.app.domain.TxType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -256,6 +257,125 @@ class BudgetImportServiceTest {
         // Нетто совпадает с реальностью — остаток импорта нулевой.
         assertEquals(0L, openingFromCurrent(currentMinor = 100_000_00L, netMinor = 100_000_00L))
     }
+
+    @Test
+    fun `маркерные строки корректировок отделяются от операций и нетто`() {
+        val rows = listOf(
+            item(accountName = "Карта", type = TxType.EXPENSE, amountMinor = 10_000),
+            marker("Алёна", CsvFormat.DEBT_OPENING_ROW_CATEGORY, TxType.INCOME, amountMinor = 15_000),
+            marker("Алёна", CsvFormat.WRITE_OFF_ROW_CATEGORY, TxType.EXPENSE, amountMinor = 30_000),
+        )
+
+        val (opening, debtMarkers, operations) = splitOpeningRows(rows)
+        assertTrue(opening.isEmpty())
+        assertEquals(2, debtMarkers.size)
+        assertEquals(1, operations.size)
+
+        // Маркеры зовут контрагентов, а не счета: в нетто они не попадают,
+        // счёт «Алёна» в остатках импорта не появится.
+        assertEquals(mapOf(AccountKey("Карта", "RUB", null) to -10_000L), accountNets(rows))
+    }
+
+    @Test
+    fun `реконструкция долговых операций берет только строки с контрагентом и видом`() {
+        val rows = listOf(
+            debtRow(counterpartyName = "Алёна", debtKind = TxType.DEBT_LEND, amountMinor = 50_000, dueDate = 123L, note = "выдан долг"),
+            debtRow(counterpartyName = "Алёна", debtKind = TxType.DEBT_BORROW, amountMinor = 30_000),
+            // Без контрагента или без валидного вида строка не реконструируется.
+            debtRow(counterpartyName = "", debtKind = TxType.DEBT_REPAY_IN, amountMinor = 5_000),
+            debtRow(counterpartyName = "Алёна", debtKind = null, amountMinor = 7_000),
+        )
+
+        val debts = debtTransactionsOf(rows, accounts, mapOf("алёна" to "cp1"), nowMillis = 9)
+
+        assertEquals(2, debts.size)
+        val lend = debts.first { it.type == TxType.DEBT_LEND.wire }
+        assertEquals(50_000L, lend.amountMinor)
+        assertEquals("acc1", lend.accountId)
+        assertEquals("cp1", lend.counterpartyId)
+        // У долговых операций категории нет, заметка и срок переживают файл.
+        assertEquals("", lend.categoryId)
+        assertEquals(123L, lend.dueDate)
+        assertEquals("выдан долг", lend.note)
+        assertEquals(9L, lend.updatedAt)
+    }
+
+    @Test
+    fun `корректировки восстанавливаются по знаку строки и умолчанию отчетности`() {
+        val rows = listOf(
+            marker("Алёна", CsvFormat.DEBT_OPENING_ROW_CATEGORY, TxType.INCOME, amountMinor = 15_000),
+            marker("Алёна", CsvFormat.WRITE_OFF_ROW_CATEGORY, TxType.EXPENSE, amountMinor = 30_000),
+            // Плюсовое списание и явно выключенная отчётность не подменяются.
+            marker("Алёна", CsvFormat.WRITE_OFF_ROW_CATEGORY, TxType.INCOME, amountMinor = 20_000)
+                .copy(countInStats = false),
+        )
+
+        val adjustments = debtAdjustmentsOf(rows, mapOf("алёна" to "cp1"), nowMillis = 5)
+
+        assertEquals(3, adjustments.size)
+        val opening = adjustments.first { it.kind == DebtAdjustmentKind.OPENING_BALANCE.wire }
+        // Плюс строки — плюс базы; у начального остатка отчётность выключена без колонки.
+        assertEquals(15_000L, opening.amountMinor)
+        assertEquals(false, opening.countInStats)
+        assertEquals("cp1", opening.counterpartyId)
+        assertEquals(5L, opening.updatedAt)
+        // Минус строки — уменьшение остатка контрагента; умолчание — «в отчётах».
+        assertEquals(true, adjustments.first { it.amountMinor == -30_000L }.countInStats)
+        assertEquals("write_off", adjustments.first { it.amountMinor == 20_000L }.kind)
+        assertEquals(false, adjustments.first { it.amountMinor == 20_000L }.countInStats)
+    }
+
+    @Test
+    fun `контрагенты собираются по строкам без дублей имен`() {
+        val entities = resolveCounterparties(
+            listOf(
+                // Обычная операция без контрагента сущности не даёт.
+                item(accountName = "Карта", type = TxType.EXPENSE, amountMinor = 10_000),
+                debtRow(counterpartyName = "Алёна", debtKind = TxType.DEBT_LEND, amountMinor = 100),
+                // Маркерная строка зовёт контрагента «Названием счета».
+                marker(" Иванов и Ко ", CsvFormat.WRITE_OFF_ROW_CATEGORY, TxType.EXPENSE, amountMinor = 1)
+                    .copy(counterpartyType = "company", counterpartyNote = "заметка"),
+            ),
+            nowMillis = 4,
+        )
+
+        assertEquals(2, entities.size)
+        assertEquals(setOf("Алёна", "Иванов и Ко"), entities.values.map { it.name }.toSet())
+        // Атрибуты — из первой строки группы: у маркера тип и заметка из колонок.
+        val workshop = entities.getValue("иванов и ко")
+        assertEquals("company", workshop.type)
+        assertEquals("заметка", workshop.note)
+        assertEquals(4L, workshop.updatedAt)
+    }
+
+    private fun marker(accountName: String, category: String, type: TxType, amountMinor: Long) = BudgetTransaction(
+        accountName = accountName,
+        categoryName = category,
+        type = type,
+        amountMinor = amountMinor,
+        currencyCode = "RUB",
+        date = 5,
+        note = "",
+    )
+
+    private fun debtRow(
+        counterpartyName: String?,
+        debtKind: TxType?,
+        amountMinor: Long,
+        dueDate: Long? = null,
+        note: String = "",
+    ) = BudgetTransaction(
+        accountName = "Карта",
+        categoryName = CsvFormat.DEBT_ROW_CATEGORY,
+        type = TxType.EXPENSE,
+        amountMinor = amountMinor,
+        currencyCode = "RUB",
+        date = 5,
+        note = note,
+        counterpartyName = counterpartyName,
+        debtKind = debtKind,
+        dueDate = dueDate,
+    )
 
     private fun openingBalance(amountMinor: Long) = BudgetTransaction(
         accountName = "Карта",

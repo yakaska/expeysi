@@ -53,9 +53,9 @@ class EditCategoryViewModel @Inject constructor(
 
     val availableIconKeys: List<String> = IconCatalog.availableKeys
 
-    /** Служебное имя «Начальный остаток» занято CSV-экспортом, категории с ним быть не может. */
+    /** Имя сохраняемо: непустое и не занято служебными строками файла экспорта. */
     val canSave: StateFlow<Boolean> = _name
-        .map { it.isNotBlank() && !CsvFormat.isOpeningRowCategory(it) }
+        .map(::isSaveableCategoryName)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
@@ -115,3 +115,11 @@ class EditCategoryViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * Имя категории сохраняемо: непустое и не занято служебными строками файла
+ * экспорта — «Начальный остаток», «Начальный остаток долга» и «Списание
+ * долга» распознаются импортом как служебные, пользовательскую категорию
+ * с таким именем создавать нельзя (см. [CsvFormat.isReservedRowCategory]).
+ */
+internal fun isSaveableCategoryName(name: String): Boolean = name.isNotBlank() && !CsvFormat.isReservedRowCategory(name)

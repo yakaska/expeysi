@@ -83,7 +83,10 @@ class CsvRoundTripTest {
         )
 
         val parsed = parser.parse(bytes(file.text))
-        val (opening, operations) = splitOpeningRows(parsed)
+        val (opening, debtRows, operations) = splitOpeningRows(parsed)
+
+        // Долговых строк нет: маркеры корректировок отсутствуют.
+        assertEquals(0, debtRows.size)
 
         // Остатки: по (имя счёта, валюта, баланс) — одинаковые имена счетов
         // в разных балансах не сливаются.
@@ -255,7 +258,8 @@ class CsvRoundTripTest {
                     "2026-01-02;03:05;Наличные;Зарплата;1000;USD;\n",
             ),
         )
-        val (opening, operations) = splitOpeningRows(items)
+        val (opening, debtRows, operations) = splitOpeningRows(items)
+        assertEquals(0, debtRows.size)
         assertTrue(opening.isEmpty())
         assertEquals(2, operations.size)
 
@@ -271,7 +275,7 @@ class CsvRoundTripTest {
 
     @Test
     fun `повторная служебная строка замещает остаток`() {
-        val (opening, operations) = splitOpeningRows(
+        val (opening, debtRows, operations) = splitOpeningRows(
             parser.parse(
                 bytes(
                     "$EXTENDED_HEADER\n" +
@@ -282,6 +286,7 @@ class CsvRoundTripTest {
             ),
         )
         assertEquals(20_000L, opening[AccountKey("Карта", "RUB", "Основной")])
+        assertEquals(0, debtRows.size)
         assertEquals(1, operations.size)
     }
 
