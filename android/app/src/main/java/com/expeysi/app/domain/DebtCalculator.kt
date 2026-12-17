@@ -15,11 +15,88 @@ import kotlin.math.abs
  * различает: смешение сторон долга в одной валюте отражается общим остатком
  * пары. Привязка «погашение → долг» здесь не строится сознательно: приложению
  * достаточно остатка отношений с контрагентом, а не учёта по каждому займу.
+ * Для отображения ([allocation]) строится FIFO-аллокация на лету: сколько из
+ * каждой выданной или взятой суммы ещё не вернулось.
  */
 object DebtCalculator {
 
     /** Вклад одной операции или корректировки в остаток по паре «контрагент × валюта». */
     data class Delta(val counterpartyId: String, val currencyCode: String, val deltaMinor: Long)
+
+    /**
+     * Роль записи в FIFO-аллокации: что запись делает с открытым долгом
+     * стороны. Стороны не смешиваются: уменьшающая запись гасит только
+     * открытые долги своей стороны, излишек на разметку строк не влияет.
+     */
+    enum class AllocationRole {
+        /** Открывает долг контрагента: выдача или плюс начального остатка. */
+        OPEN_THEIR,
+
+        /** Открывает мой долг: заём или минус начального остатка. */
+        OPEN_MINE,
+
+        /** Гасит долги контрагента: возврат от него или списание его долга. */
+        REDUCE_THEIR,
+
+        /** Гасит мои долги: мой возврат или списание в мою пользу. */
+        REDUCE_MINE,
+    }
+
+    /** Запись аллокации: id операции или корректировки, вклад в остаток пары и роль. */
+    data class AllocationEntry(val id: String, val deltaMinor: Long, val role: AllocationRole)
+
+    /**
+     * Остатки открытых долгов после FIFO-аллокации погашений и списаний —
+     * только для отображения строк истории. Записи подаются в хронологическом
+     * порядке свёртки истории (дата, затем updatedAt, затем id): уменьшающие
+     * записи гасят открытые долги своей стороны от самого старого к свежим.
+     * Переплата и смешение сторон в одной валюте остатки строк не трогают:
+     * излишек аллокации пропадает и ниже нуля остаток не опускается.
+     *
+     * Возвращает остаток по id открывающих записей, включая полностью
+     * погашенные (ноль); уменьшающие записи остатка не имеют и не включаются.
+     */
+    fun allocation(entries: List<AllocationEntry>): Map<String, Long> {
+        val openTheirs = ArrayDeque<AllocationEntry>()
+        val openMine = ArrayDeque<AllocationEntry>()
+        val remaining = mutableMapOf<String, Long>()
+        entries.forEach { entry ->
+            when (entry.role) {
+                AllocationRole.OPEN_THEIR -> {
+                    openTheirs.addLast(entry)
+                    remaining[entry.id] = abs(entry.deltaMinor)
+                }
+                AllocationRole.OPEN_MINE -> {
+                    openMine.addLast(entry)
+                    remaining[entry.id] = abs(entry.deltaMinor)
+                }
+                AllocationRole.REDUCE_THEIR -> allocate(openTheirs, entry.deltaMinor, remaining)
+                AllocationRole.REDUCE_MINE -> allocate(openMine, entry.deltaMinor, remaining)
+            }
+        }
+        return remaining
+    }
+
+    /** Гасит очередь открытых долгов FIFO: от старейшей записи к свежим. */
+    private fun allocate(
+        openQueue: ArrayDeque<AllocationEntry>,
+        deltaMinor: Long,
+        remaining: MutableMap<String, Long>,
+    ) {
+        var left = abs(deltaMinor)
+        while (left > 0) {
+            val head = openQueue.firstOrNull() ?: return
+            val headRemaining = remaining.getValue(head.id)
+            if (headRemaining <= left) {
+                remaining[head.id] = 0L
+                left -= headRemaining
+                openQueue.removeFirst()
+            } else {
+                remaining[head.id] = headRemaining - left
+                left = 0L
+            }
+        }
+    }
 
     /** Остаток по контрагенту в одной валюте, выведенный из истории. */
     data class Balance(val counterpartyId: String, val currencyCode: String, val balanceMinor: Long) {

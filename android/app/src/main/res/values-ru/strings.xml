@@ -353,6 +353,10 @@
     <string name="debts_kind_repay_in">Погашение получено</string>
     <string name="debts_kind_repay_out">Погашение отправлено</string>
     <string name="debts_kind_write_off">Списание</string>
+    <!-- Погашение строки истории: пометка полного погашения и хвост остатка. -->
+    <string name="debts_op_repaid">Погашено</string>
+    <!-- %1$s — оставшаяся непогашенная сумма операции. -->
+    <string name="debts_op_remaining">Осталось: %1$s</string>
     <!-- Пометка долговой операции в лентах операций: её долг закрыт списанием. -->
     <string name="debts_feed_written_off">долг списан</string>
     <!-- %1$s и %2$s — остатки до и после операции. -->

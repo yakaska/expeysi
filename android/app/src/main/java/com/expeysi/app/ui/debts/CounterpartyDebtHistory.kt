@@ -179,6 +179,12 @@ object CounterpartyDebtHistory {
         val runningBalanceMinor: Long,
         /** Срок возврата: задан только у LEND и BORROW. */
         val dueStatus: DebtDueStatus?,
+        /**
+         * Остаток самой операции после FIFO-аллокации ([DebtCalculator.allocation]):
+         * меньше суммы операции — частично погашен, ноль — погашен полностью,
+         * null — запись не открывает долг (погашения, списания, остатки).
+         */
+        val remainingMinor: Long? = null,
     )
 
     /** Сводка пары «контрагент × валюта»: остаток и итоги потоков наличных. */
@@ -224,6 +230,7 @@ object CounterpartyDebtHistory {
      */
     fun fold(ops: List<DebtOp>, today: LocalDate, zone: ZoneId): DebtHistoryFold {
         val ordered = ops.sortedWith(compareBy({ it.date }, { it.updatedAt }, { it.id }))
+        val remainders = opRemainders(ordered)
 
         val accumulators = mutableMapOf<String, Accumulator>()
         val runningById = mutableMapOf<String, Long>()
@@ -260,6 +267,10 @@ object CounterpartyDebtHistory {
                 dueStatus = op.dueDate
                     ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
                     ?.let { dueStatus(it, closingDate, today) },
+                remainingMinor = when (op.kind) {
+                    DebtOpKind.LEND, DebtOpKind.BORROW -> remainders[op.id]
+                    else -> null
+                },
             )
         }
 
@@ -271,6 +282,35 @@ object CounterpartyDebtHistory {
                 .takeIf { it.isNotEmpty() && it.all(DebtCurrencySummary::isSettled) }
                 ?.maxOf { it.closingDate ?: 0L },
         )
+    }
+
+    /**
+     * Остатки долговых операций после FIFO-аллокации погашений и списаний:
+     * сколько из каждой выданной или взятой суммы ещё не вернулось. Аллокация
+     * идёт по открытым долгам своей стороны от старых к свежим
+     * ([DebtCalculator.allocation]) и только для отображения. Валюты не
+     * смешиваются: пары «контрагент × валюта» аллоцируются независимо.
+     */
+    fun opRemainders(ops: List<DebtOp>): Map<String, Long> = ops
+        .groupBy { it.currencyCode }
+        .flatMap { (_, pairOps) ->
+            DebtCalculator.allocation(
+                pairOps.map { op -> DebtCalculator.AllocationEntry(op.id, op.deltaMinor, op.allocationRole()) },
+            ).entries
+        }
+        .associate { it.key to it.value }
+
+    /** Роль операции в FIFO-аллокации: вид записи и знак её вклада в остаток. */
+    private fun DebtOp.allocationRole(): DebtCalculator.AllocationRole = when (kind) {
+        DebtOpKind.LEND -> DebtCalculator.AllocationRole.OPEN_THEIR
+        DebtOpKind.BORROW -> DebtCalculator.AllocationRole.OPEN_MINE
+        DebtOpKind.REPAY_IN -> DebtCalculator.AllocationRole.REDUCE_THEIR
+        DebtOpKind.REPAY_OUT -> DebtCalculator.AllocationRole.REDUCE_MINE
+        // Начальный остаток открывает свою сторону; списание гасит свою.
+        DebtOpKind.OPENING_BALANCE ->
+            if (deltaMinor >= 0) DebtCalculator.AllocationRole.OPEN_THEIR else DebtCalculator.AllocationRole.OPEN_MINE
+        DebtOpKind.WRITE_OFF ->
+            if (deltaMinor < 0) DebtCalculator.AllocationRole.REDUCE_THEIR else DebtCalculator.AllocationRole.REDUCE_MINE
     }
 
     /** Накопитель одной пары «контрагент × валюта» внутри свёртки. */
