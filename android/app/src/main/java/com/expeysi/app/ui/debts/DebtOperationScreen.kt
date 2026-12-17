@@ -236,22 +236,27 @@ fun DebtOperationScreen(
                     },
                     onClick = { showAccountSheet = true },
                 )
-                if (!viewModel.counterpartyLocked) {
-                    DebtSelectorRow(
-                        label = stringResource(R.string.debts_counterparty_label),
-                        value = counterparty?.name,
-                        icon = counterparty?.let {
-                            {
-                                DebtIcon(
-                                    Icons.Filled.Handshake,
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        },
-                        onClick = { showCounterpartySheet = true },
-                    )
+                // Контрагент всегда виден: задан маршрутом или правкой —
+                // строка только для чтения, иначе открывает шторку выбора.
+                val onCounterpartyClick: (() -> Unit)? = if (viewModel.counterpartyLocked) {
+                    null
+                } else {
+                    { showCounterpartySheet = true }
                 }
+                DebtSelectorRow(
+                    label = stringResource(R.string.debts_counterparty_label),
+                    value = counterparty?.name,
+                    icon = counterparty?.let {
+                        {
+                            DebtIcon(
+                                Icons.Filled.Handshake,
+                                MaterialTheme.colorScheme.primaryContainer,
+                                glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    },
+                    onClick = onCounterpartyClick,
+                )
             }
 
             DebtFormCard {

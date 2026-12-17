@@ -117,7 +117,7 @@ class DebtOperationViewModel @Inject constructor(
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
-    /** Контрагент задан маршрутом или правится: строка выбора скрыта. */
+    /** Контрагент задан маршрутом или правится: строка только для чтения, без выбора. */
     val counterpartyLocked: Boolean = isEdit || routeCounterpartyId.isNotEmpty()
 
     /** Тексты предупреждения о перепогашении: было и станет, в минорных единицах. */

@@ -67,7 +67,8 @@ internal fun DebtFormCard(
 /**
  * Строка выбора (счёт, контрагент, срок) в карточках форм долгов: пока
  * ничего не выбрано — подпись поля и подсказка «Выбрать…», когда выбрано —
- * значение; круглый слот иконки слева необязателен.
+ * значение; круглый слот иконки слева необязателен. Строка с [onClick] = null
+ * показывается только для чтения: без клика и без шеврона-подсказки выбора.
  */
 @Composable
 internal fun DebtSelectorRow(
@@ -77,7 +78,7 @@ internal fun DebtSelectorRow(
     subtitle: String? = null,
     subtitleNegative: Boolean = false,
     icon: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -85,7 +86,13 @@ internal fun DebtSelectorRow(
             .fillMaxWidth()
             .heightIn(min = 60.dp)
             .padding(vertical = 6.dp)
-            .clickable(onClick = onClick),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         if (icon != null) {
             icon()
@@ -128,7 +135,11 @@ internal fun DebtSelectorRow(
                 }
             }
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null)
+        // Шеврон — подсказка, что строку можно открыть: строке только
+        // для чтения он не нужен.
+        if (onClick != null) {
+            Icon(Icons.Filled.ChevronRight, contentDescription = null)
+        }
     }
 }
 
