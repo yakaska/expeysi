@@ -132,13 +132,18 @@ internal fun DebtSelectorRow(
     }
 }
 
-/** Кружок со смысловой иконкой: цвет красит фон полупрозрачно, глиф — целиком. */
+/**
+ * Кружок со смысловой иконкой: фон красится tint полупрозрачно (18%), глиф —
+ * отдельным цветом. По умолчанию они совпадают; пастельные фоны (primaryContainer)
+ * получают контрастный глиф onPrimaryContainer — иначе pastel-on-pastel.
+ */
 @Composable
 internal fun DebtIcon(
     icon: ImageVector,
     tint: Color,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
+    glyphTint: Color = tint,
 ) {
     Box(
         modifier = modifier
@@ -150,7 +155,7 @@ internal fun DebtIcon(
         Icon(
             icon,
             contentDescription = null,
-            tint = tint,
+            tint = glyphTint,
             modifier = Modifier.size(size / 2),
         )
     }

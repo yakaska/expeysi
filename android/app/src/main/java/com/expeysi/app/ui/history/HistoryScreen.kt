@@ -560,7 +560,13 @@ private fun HistoryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (txType.isDebt) {
-            DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
+            // Пастельный фон с контрастным глифом: primaryContainer-на-primaryContainer
+            // малоконтрастен в обеих темах.
+            DebtIcon(
+                Icons.Filled.Handshake,
+                MaterialTheme.colorScheme.primaryContainer,
+                glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         } else {
             // У псевдо-строки списания ключ иконки — DebtWriteOffs.ICON_KEY.
             CategoryIcon(item.categoryIconKey, item.categoryColorKey)

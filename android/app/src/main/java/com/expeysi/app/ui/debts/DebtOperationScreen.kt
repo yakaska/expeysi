@@ -240,7 +240,15 @@ fun DebtOperationScreen(
                     DebtSelectorRow(
                         label = stringResource(R.string.debts_counterparty_label),
                         value = counterparty?.name,
-                        icon = counterparty?.let { { DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer) } },
+                        icon = counterparty?.let {
+                            {
+                                DebtIcon(
+                                    Icons.Filled.Handshake,
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        },
                         onClick = { showCounterpartySheet = true },
                     )
                 }
@@ -327,7 +335,10 @@ fun DebtOperationScreen(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState()
+        // Открытие на существующей дате: правка записи не должна прыгать на «сегодня».
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli(),
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
@@ -467,7 +478,11 @@ fun DebtOperationScreen(
                 items(counterparties, key = { it.id }) { counterpartyItem ->
                     ListItem(
                         leadingContent = {
-                            DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
+                            DebtIcon(
+                                Icons.Filled.Handshake,
+                                MaterialTheme.colorScheme.primaryContainer,
+                                glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         },
                         headlineContent = { Text(counterpartyItem.name) },
                         modifier = Modifier.clickable {
@@ -479,7 +494,7 @@ fun DebtOperationScreen(
                 item(key = "add") {
                     ListItem(
                         leadingContent = {
-                            DebtIcon(Icons.Filled.Add, MaterialTheme.colorScheme.primary)
+                            DebtIcon(Icons.Filled.Add, MaterialTheme.colorScheme.primary, glyphTint = MaterialTheme.colorScheme.onPrimary)
                         },
                         headlineContent = { Text(stringResource(R.string.counterparty_add_title)) },
                         modifier = Modifier.clickable {
@@ -618,7 +633,12 @@ private fun AccountSheetItem(
                     // %1$s — код валюты, %2$s — остаток.
                     stringResource(R.string.add_transfer_account_subtitle, code, AmountFormat.amount(balance)),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Отрицательный остаток красится, как в строке выбранного счёта.
+                    color = if (balance < 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
         },
