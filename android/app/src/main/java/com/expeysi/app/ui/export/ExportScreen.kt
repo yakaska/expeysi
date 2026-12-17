@@ -70,6 +70,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.ui.common.DateRangePickerDialog
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.common.asString
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -411,7 +412,5 @@ private fun suggestedFileName(): String = "expeysi-" + LocalDate.now().format(FI
 
 private val FILE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-/** Метка диапазона: «01.01.26–05.02.26», как у шторки периода. */
-private fun exportRangeLabel(from: LocalDate, to: LocalDate): String = from.format(RANGE_DAY_FORMAT) + "–" + to.format(RANGE_DAY_FORMAT)
-
-private val RANGE_DAY_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yy")
+/** Короткий диапазон выбранных дат по локали: «01.01.26–05.02.26». */
+private fun exportRangeLabel(from: LocalDate, to: LocalDate): String = LocalizedDates.dateRange(from, to)

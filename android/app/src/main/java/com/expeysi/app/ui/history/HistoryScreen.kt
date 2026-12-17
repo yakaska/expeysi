@@ -73,6 +73,7 @@ import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TransferFees
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.common.categoryDisplayName
 import com.expeysi.app.ui.debts.DebtIcon
@@ -85,10 +86,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM HH:mm")
-private val dayHeaderFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -403,7 +400,7 @@ private fun TransactionList(
                 val dateLabel = when (date) {
                     today -> stringResource(R.string.home_today)
                     today.minusDays(1) -> stringResource(R.string.home_yesterday)
-                    else -> date.format(dayHeaderFormatter)
+                    else -> LocalizedDates.mediumDate(date)
                 }
                 if (!transferOnly) {
                     // Шапка дня — тот же P&L по начислению, что и в сводке
@@ -595,7 +592,7 @@ private fun HistoryRow(
                         null
                     },
                     item.accountName.ifBlank { null },
-                    dateTextOf(item.transaction.date),
+                    LocalizedDates.dateTime(item.transaction.date, ZoneId.systemDefault()),
                     item.transaction.note.ifBlank { null },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -616,11 +613,6 @@ private fun HistoryRow(
         )
     }
 }
-
-/** Полная дата операции «дд.ММ чч:мм». */
-private fun dateTextOf(millis: Long): String = Instant.ofEpochMilli(millis)
-    .atZone(ZoneId.systemDefault())
-    .format(dateFormatter)
 
 /**
  * Сумма псевдо-строки списания долга в разрезках: в один период сходятся

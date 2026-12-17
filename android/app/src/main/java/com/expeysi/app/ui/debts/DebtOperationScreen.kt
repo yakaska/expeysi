@@ -71,15 +71,12 @@ import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.add.CalculatorDialog
 import com.expeysi.app.ui.add.accountSheetGroups
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
-
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 // Резерв прокрутки под контентом: высота панели «Сохранить» плюс отступ.
 private val SaveBarScrollPadding = 96.dp
@@ -570,7 +567,7 @@ private fun OperationDateTimeRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                date.format(dateFormatter),
+                LocalizedDates.inputDate(date),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -587,7 +584,7 @@ private fun OperationDateTimeRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                time.format(timeFormatter),
+                LocalizedDates.time(time),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -614,7 +611,7 @@ private fun DueDateRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = dueDate?.format(dateFormatter) ?: stringResource(R.string.debts_due_empty),
+                text = dueDate?.let { LocalizedDates.inputDate(it) } ?: stringResource(R.string.debts_due_empty),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (dueDate == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )

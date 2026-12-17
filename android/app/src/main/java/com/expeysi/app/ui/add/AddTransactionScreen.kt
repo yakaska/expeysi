@@ -111,16 +111,13 @@ import com.expeysi.app.domain.TransferCalc
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 // Повышенный контраст полей в тёмной теме вместо стандартных 0xFF949496/0xFF8E8E93.
 private val DarkFieldBorder = Color(0xFFB5B5BA)
@@ -1180,7 +1177,7 @@ private fun DateTimeRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                date.format(dateFormatter),
+                LocalizedDates.inputDate(date),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -1197,7 +1194,7 @@ private fun DateTimeRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                time.format(timeFormatter),
+                LocalizedDates.time(time),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }

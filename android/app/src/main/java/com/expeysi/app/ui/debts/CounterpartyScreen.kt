@@ -65,6 +65,7 @@ import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.ui.balances.currencySubtitle
 import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtCurrencySummary
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtDueStatus
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistoryRow
@@ -81,12 +82,7 @@ import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
-
-private val dueDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
-private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM")
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Деньги пришли на счёт: погашение получено или долг взят. */
 private val cashInKinds = setOf(DebtOpKind.REPAY_IN, DebtOpKind.BORROW)
@@ -293,7 +289,7 @@ private fun CounterpartyContent(
                         dateLabel = when (date) {
                             today -> stringResource(R.string.home_today)
                             today.minusDays(1) -> stringResource(R.string.home_yesterday)
-                            else -> date.format(dayFormatter)
+                            else -> LocalizedDates.mediumDate(date)
                         },
                         incomeMinor = cashIn,
                         expenseMinor = cashOut,
@@ -373,9 +369,9 @@ private fun CounterpartyTopBar(
                 // Подсказка под именем: только когда операции уже есть.
                 val firstDate = state.firstDate
                 if (firstDate != null) {
-                    val since = Instant.ofEpochMilli(firstDate).atZone(zone).toLocalDate().format(dueDateFormatter)
+                    val since = LocalizedDates.mediumDate(Instant.ofEpochMilli(firstDate).atZone(zone).toLocalDate())
                     val closed = state.closingDate
-                        ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().format(dueDateFormatter) }
+                        ?.let { LocalizedDates.mediumDate(Instant.ofEpochMilli(it).atZone(zone).toLocalDate()) }
                     Text(
                         text = if (closed != null) {
                             stringResource(R.string.counterparty_subtitle_closed, since, closed)
@@ -506,8 +502,8 @@ private fun SummaryCard(
                                     Instant.ofEpochMilli(it)
                                         .atZone(ZoneId.systemDefault())
                                         .toLocalDate()
-                                        .format(dueDateFormatter)
                                 }
+                                ?.let { LocalizedDates.mediumDate(it) }
                                 ?.let { closed ->
                                     Text(
                                         stringResource(R.string.counterparty_settled_date, closed),
@@ -700,10 +696,7 @@ private fun HistoryRow(
                 style = MaterialTheme.typography.bodyLarge,
             )
             // Только время: дата уже в стик-заголовке дня.
-            val timeText = Instant.ofEpochMilli(row.op.date)
-                .atZone(ZoneId.systemDefault())
-                .toLocalTime()
-                .format(timeFormatter)
+            val timeText = LocalizedDates.time(row.op.date, ZoneId.systemDefault())
             val subtitle = listOf(timeText, row.op.note.trim().takeIf { it.isNotBlank() })
                 .filterNotNull()
                 .joinToString(separator = " · ")
@@ -792,7 +785,7 @@ private fun DueLine(
     dueDate: Long?,
 ) {
     val dueText = dueDate
-        ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dueDateFormatter) }
+        ?.let { LocalizedDates.mediumDate(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()) }
         ?.let { stringResource(R.string.debts_due_label, it) } ?: return
     when (status) {
         is DebtDueStatus.Open -> {

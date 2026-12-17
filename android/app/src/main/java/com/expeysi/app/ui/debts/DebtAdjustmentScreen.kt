@@ -61,11 +61,9 @@ import com.expeysi.app.R
 import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.balances.currencySubtitle
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.LocalizedDates
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
-
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -180,7 +178,7 @@ fun DebtAdjustmentScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            date.format(dateFormatter),
+                            LocalizedDates.inputDate(date),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }
