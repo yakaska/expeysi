@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,16 +53,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.FormCard
+import com.expeysi.app.ui.common.fieldColors
+import com.expeysi.app.ui.common.selectedTabColors
 import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.balances.currencySubtitle
-import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.LocalizedDates
 import java.time.ZoneId
 import kotlin.math.abs
@@ -87,9 +94,12 @@ fun DebtAdjustmentScreen(
     var showCurrencySheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val symbol = currencySymbols[currencyCode] ?: currencyCode
+    val symbol = debtDisplaySymbol(currencyCode, currencySymbols[currencyCode] ?: currencyCode)
     val overLimit by viewModel.overLimit.collectAsStateWithLifecycle()
     val canSave by viewModel.canSave.collectAsStateWithLifecycle()
+    // Причина отключённой кнопки «Сохранить»: тап по ней исправляет.
+    val invalidReason by viewModel.invalidReason.collectAsStateWithLifecycle()
+    val amountFocus = remember { FocusRequester() }
 
     LaunchedEffect(saved) {
         if (saved) onClose()
@@ -134,19 +144,39 @@ fun DebtAdjustmentScreen(
         bottomBar = {
             // Непрозрачная подложка: прокручиваемое содержимое не просвечивает под панелью.
             Surface(color = MaterialTheme.colorScheme.background) {
-                Button(
-                    onClick = { viewModel.save(remaining) },
-                    enabled = canSave && !overLimit,
-                    colors = ButtonDefaults.buttonColors(
-                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(stringResource(R.string.common_save))
+                Column {
+                    // Почему «Сохранить» не активна: тап по причине исправляет —
+                    // открывает выбор валюты или возвращает фокус в поле суммы.
+                    invalidReason?.let { reason ->
+                        Text(
+                            stringResource(reason),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    when (reason) {
+                                        R.string.debts_safe_need_currency -> showCurrencySheet = true
+                                        else -> amountFocus.requestFocus()
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
+                    Button(
+                        onClick = { viewModel.save(remaining) },
+                        enabled = canSave && !overLimit,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text(stringResource(R.string.common_save))
+                    }
                 }
             }
         },
@@ -160,7 +190,7 @@ fun DebtAdjustmentScreen(
                 .padding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DebtFormCard {
+            FormCard {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -190,7 +220,7 @@ fun DebtAdjustmentScreen(
                 )
             }
 
-            DebtFormCard {
+            FormCard {
                 // Клавиатура суммы без клавиши минуса: направление начального
                 // остатка выбирается сегментом, который ставит знак при
                 // сохранении — как «Отдаю/Получаю» в форме долговых операций.
@@ -200,6 +230,7 @@ fun DebtAdjustmentScreen(
                             SegmentedButton(
                                 selected = openingIOwe == iOwe,
                                 onClick = { viewModel.onOpeningIOweChange(iOwe) },
+                                colors = selectedTabColors(),
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
                             ) {
                                 Text(
@@ -218,7 +249,10 @@ fun DebtAdjustmentScreen(
                 MoneyTextField(
                     value = amountText,
                     onValueChange = viewModel::onAmountChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    // Фокус по тапу на причине «Введите сумму» над кнопкой.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(amountFocus),
                     // %1$s — символ валюты.
                     label = {
                         Text(
@@ -229,15 +263,15 @@ fun DebtAdjustmentScreen(
                             maxLines = 1,
                         )
                     },
-                    colors = debtFieldColors(),
+                    colors = fieldColors(),
                     isError = overLimit,
                     supportingText = when {
                         overLimit -> {
                             // %1$s — остаток этой валюты.
-                            { Text(stringResource(R.string.debts_write_off_error_over, AmountFormat.withCurrency(abs(remaining), symbol))) }
+                            { Text(stringResource(R.string.debts_write_off_error_over, debtAmount(abs(remaining), symbol))) }
                         }
                         writeOff && remaining != 0L -> {
-                            { Text(stringResource(R.string.debts_write_off_remaining, AmountFormat.withCurrency(abs(remaining), symbol))) }
+                            { Text(stringResource(R.string.debts_write_off_remaining, debtAmount(abs(remaining), symbol))) }
                         }
                         else -> null
                     },
@@ -246,27 +280,46 @@ fun DebtAdjustmentScreen(
                 if (writeOff) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            // Вся строка — переключатель: TalkBack озвучивает
+                            // метку, подножку и состояние, тап срабатывает и по
+                            // тексту, а не только по самому Switch.
+                            .toggleable(
+                                value = countInStats,
+                                role = Role.Switch,
+                                onValueChange = viewModel::onCountInStatsChange,
+                            ),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 stringResource(R.string.debts_write_off_count_in_stats),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
+                            // Влияние на отчёты по стороне списываемого долга:
+                            // прощается чужой долг — расход, мой — доход.
                             Text(
-                                stringResource(R.string.debts_write_off_count_hint),
+                                stringResource(
+                                    when {
+                                        remaining > 0L -> R.string.debts_safe_count_hint_their_debt
+                                        remaining < 0L -> R.string.debts_safe_count_hint_my_debt
+                                        else -> R.string.debts_write_off_count_hint
+                                    },
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = countInStats, onCheckedChange = viewModel::onCountInStatsChange)
+                        // onCheckedChange = null: переключает вся строка выше.
+                        Switch(checked = countInStats, onCheckedChange = null)
                     }
                 }
                 OutlinedTextField(
                     value = note,
                     onValueChange = viewModel::onNoteChange,
                     label = { Text(stringResource(R.string.add_note_label)) },
-                    colors = debtFieldColors(),
+                    colors = fieldColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -319,7 +372,7 @@ fun DebtAdjustmentScreen(
                             }
                         },
                         headlineContent = {
-                            Text(currencySubtitle(currencySymbols[code] ?: code, code))
+                            Text(currencySubtitle(debtDisplaySymbol(code, currencySymbols[code] ?: code), code))
                         },
                         modifier = Modifier.clickable {
                             viewModel.onCurrencySelect(code)

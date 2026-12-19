@@ -11,11 +11,14 @@ import com.expeysi.app.data.db.CurrencyDao
 import com.expeysi.app.data.db.DebtAdjustmentDao
 import com.expeysi.app.data.db.TransactionDao
 import com.expeysi.app.data.sync.SyncEngine
+import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtCurrencySummary
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistoryRow
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtLoanGroups
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOpKind
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.adjustmentOp
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.fold
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.groupLoans
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.transactionOp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +31,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.math.abs
 
 /** Суммарное UI-состояние экрана контрагента. */
 data class CounterpartyUiState(
@@ -41,15 +45,13 @@ data class CounterpartyUiState(
     val firstDate: Long? = null,
     /** Дата полного закрытия долга; null — долг открыт или операций нет. */
     val closingDate: Long? = null,
-)
-
-/**
- * Событие «долг закрыт»: последняя обнулившая остаток операция,
- * которую «Отменить» в снекбаре удаляет, возвращая прежний остаток.
- */
-data class DebtClosedEvent(
-    val opId: String,
-    val isAdjustment: Boolean,
+    /**
+     * Свёртка истории в карточки долгов: карточки, строки вне карточек и
+     * излишки непопавших в долги частей записей ([DebtLoanGroups.residuals]).
+     * Пересчитывается на каждой эмиссии свёртки: чистая функция без состояния,
+     * любое обновление истории или корректировок обновляет её вместе с историей.
+     */
+    val groups: DebtLoanGroups = DebtLoanGroups(emptyList(), emptyList(), emptyList()),
 )
 
 @HiltViewModel
@@ -62,6 +64,8 @@ class CounterpartyViewModel @Inject constructor(
     balanceDao: BalanceDao,
     currencyDao: CurrencyDao,
     private val syncEngine: SyncEngine,
+    private val undoHub: DebtsUndoHub,
+    private val undoApplier: DebtsUndoApplier,
 ) : ViewModel() {
 
     private val counterpartyId: String = checkNotNull(savedStateHandle["counterpartyId"])
@@ -84,11 +88,35 @@ class CounterpartyViewModel @Inject constructor(
     /** Остатки пар в предыдущей свёртке: переход «не ноль → ноль» даёт событие. */
     private var previousBalances: Map<String, Long>? = null
 
-    /** Закрытия, чей снекбар ещё не показан: синк мог обнулить пачку валют. */
-    private val pendingDebtClosed = ArrayDeque<DebtClosedEvent>()
+    /** События со снекбаром «Отменить», ещё не показанные закрытия и результаты форм. */
+    private val pendingDebtEvents = ArrayDeque<DebtUndoEvent>()
 
-    private val _debtClosed = MutableStateFlow<DebtClosedEvent?>(null)
-    val debtClosed: StateFlow<DebtClosedEvent?> = _debtClosed.asStateFlow()
+    private val _debtEvent = MutableStateFlow<DebtUndoEvent?>(null)
+    val debtEvent: StateFlow<DebtUndoEvent?> = _debtEvent.asStateFlow()
+
+    init {
+        // Явные результаты долговых форм (частичное погашение, удаление):
+        // форма публикует после записи в базе, свой контрагент ставит событие
+        // в общую очередь снекбаров. События чужих контрагентов не наши.
+        // Регистрация в хабе: пока ViewModel жива (экран и в стеке, хотя
+        // и отсоединён от композиции под формой), события адресуются только
+        // нам — снекбар хоста их не перехватывает.
+        undoHub.register(counterpartyId)
+        viewModelScope.launch {
+            undoHub.events.collect { event ->
+                if (event.counterpartyId == counterpartyId) {
+                    queueDebtEvents(listOf(event))
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        // Экран покинул стек: события его контрагента снова доступны
+        // единому снекбару хоста.
+        undoHub.unregister(counterpartyId)
+        super.onCleared()
+    }
 
     val uiState: StateFlow<CounterpartyUiState> = combine(
         counterpartyDao.observeAll(),
@@ -116,10 +144,19 @@ class CounterpartyViewModel @Inject constructor(
                     .firstOrNull { it.currencyCode == code }
                     ?.closingOp
                     ?.takeIf { op -> op.kind in closingKinds }
-                    ?.let { DebtClosedEvent(it.id, it.isAdjustment) }
+                    ?.let {
+                        DebtUndoEvent.Closed(
+                            counterpartyId = counterpartyId,
+                            opId = it.id,
+                            isAdjustment = it.isAdjustment,
+                            actionUpdatedAt = it.updatedAt,
+                            amountMinor = abs(it.deltaMinor),
+                            currencyCode = code,
+                        )
+                    }
             }
             .orEmpty()
-        if (closedNow.isNotEmpty()) queueDebtClosed(closedNow)
+        if (closedNow.isNotEmpty()) queueDebtEvents(closedNow)
         previousBalances = newBalances
 
         CounterpartyUiState(
@@ -129,6 +166,7 @@ class CounterpartyViewModel @Inject constructor(
             currencySymbols = currencies.associate { it.code to it.symbol },
             firstDate = fold.firstDate,
             closingDate = fold.closingDate,
+            groups = groupLoans(fold.rows),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -137,39 +175,95 @@ class CounterpartyViewModel @Inject constructor(
     )
 
     /**
-     * Свежие закрытия — в очередь; снекбар показывает их по одному, каждый со
+     * Свежие события — в очередь; снекбар показывает их по одному, каждый со
      * своей «Отменить». Экран отдаёт показанное событие через
-     * [consumeDebtClosed] — она же поднимает следующее из очереди.
+     * [consumeDebtEvent] — она же поднимает следующее из очереди.
+     * Повторное то же событие (хаб мог доставить его дважды) в очередь не
+     * встаёт: дублей снекбаров нет.
      */
-    private fun queueDebtClosed(closures: List<DebtClosedEvent>) {
-        pendingDebtClosed.addAll(closures)
-        if (_debtClosed.value == null) showNextDebtClosure()
+    private fun queueDebtEvents(events: List<DebtUndoEvent>) {
+        val shown = _debtEvent.value
+        events
+            .filter { event -> event != shown && pendingDebtEvents.none { it == event } }
+            .forEach(pendingDebtEvents::add)
+        if (pendingDebtEvents.isNotEmpty() && _debtEvent.value == null) showNextDebtEvent()
     }
 
-    private fun showNextDebtClosure() {
-        _debtClosed.value = pendingDebtClosed.removeFirstOrNull()
+    private fun showNextDebtEvent() {
+        _debtEvent.value = pendingDebtEvents.removeFirstOrNull()
     }
 
-    fun consumeDebtClosed() {
-        // Снекбар предыдущего закрытия завершён — очередь продолжает.
-        showNextDebtClosure()
+    fun consumeDebtEvent() {
+        // Снекбар предыдущего события завершён — очередь продолжает.
+        showNextDebtEvent()
     }
 
-    /** Отмена закрытия: мягкое удаление обнулившей операции через обычный путь. */
-    fun undoDebtClose() {
-        val event = _debtClosed.value ?: return
+    /**
+     * Отмена события: закрытие и погашение удаляются, удаление возвращается.
+     * Само применение — ровно раз и по строгой проверке записи — живёт в
+     * [DebtsUndoApplier]: тем же путём отменяет и снекбар хоста.
+     */
+    fun undoDebtEvent(event: DebtUndoEvent) {
+        viewModelScope.launch { undoApplier.apply(event) }
+    }
+
+    /**
+     * Явная привязка погашения к долгу: в запись пишется только цель долга
+     * debtTargetId — суммы, дата, счёт и остальное не меняются, движения
+     * наличных нет и дублей нет. Ставится только осознанным действием
+     * пользователя из шторки излишка: ни новое погашение, ни существующие
+     * привязки сами никогда не меняются.
+     *
+     * Перед записью элигибельность перепроверяется по свежей истории
+     * ([eligibleDebtTargets]): сторона, валюта, открытый остаток и реальная
+     * смена раскладки проверяются там же — между показом шторки и нажатием
+     * история могла устареть. Дальше те же правила повторяются по записям:
+     * живы, контрагент наш, updatedAt не изменился с момента показа
+     * («тот же человек» проверяется здесь — у истории экрана контрагента
+     * своего поля контрагента нет), а целевой долг — живой TxType своей
+     * стороны.
+     *
+     * Долг, датированный ПОЗЖЕ платежа, разрешён теми же правилами: при его
+     * открытии аллокация гасит его отложенным излишком платежа, не выше
+     * суммы долга ([DebtCalculator.allocate]); излишек сверх долга остаётся
+     * видимым излишком ([CounterpartyDebtHistory.DebtLoanGroups.residuals]).
+     * Меняется только раскладка отображения: нетто-остатки пар и движения
+     * наличных те же.
+     */
+    fun applyToDebt(repaymentId: String, loanId: String) {
         viewModelScope.launch {
-            if (event.isAdjustment) {
-                val adjustment = debtAdjustmentDao.byId(event.opId) ?: return@launch
-                val deleted = adjustment.copy(deleted = true, updatedAt = System.currentTimeMillis())
-                debtAdjustmentDao.upsert(deleted)
-                syncEngine.uploadDebtAdjustment(deleted)
-            } else {
-                val transaction = transactionDao.byId(event.opId) ?: return@launch
-                val deleted = transaction.copy(deleted = true, updatedAt = System.currentTimeMillis())
-                transactionDao.upsert(deleted)
-                syncEngine.uploadTransaction(deleted)
+            // Элигибельность кандидата по свежей истории экрана: сторона,
+            // валюта, открытый остаток и реальная смена раскладки.
+            val rows = uiState.value.history
+            val eligible = eligibleDebtTargets(rows, repaymentId)
+            if (eligible.none { it.op.id == loanId }) return@launch
+            val repaymentOp = rows.firstOrNull { it.op.id == repaymentId }?.op ?: return@launch
+
+            // Погашение по записи: жива ли, тот же контрагент и не устарела ли
+            // с момента показа («тот же человек» проверяется здесь — у истории
+            // экрана контрагента своего поля контрагента нет).
+            val transaction = transactionDao.byId(repaymentId) ?: return@launch
+            if (transaction.deleted || transaction.counterpartyId != counterpartyId) return@launch
+            if (transaction.updatedAt != repaymentOp.updatedAt) return@launch
+            // Цель тоже по записи: живой долг того же контрагента того же вида.
+            val loanKind = when (repaymentOp.kind) {
+                DebtOpKind.REPAY_IN -> DebtOpKind.LEND
+                else -> DebtOpKind.BORROW
             }
+            val loan = transactionDao.byId(loanId) ?: return@launch
+            if (loan.deleted || loan.counterpartyId != counterpartyId) return@launch
+            val expectedType = when (loanKind) {
+                DebtOpKind.LEND -> TxType.DEBT_LEND
+                else -> TxType.DEBT_BORROW
+            }
+            if (TxType.fromWire(loan.type) != expectedType) return@launch
+
+            val linked = transaction.copy(
+                debtTargetId = loanId,
+                updatedAt = System.currentTimeMillis(),
+            )
+            transactionDao.upsert(linked)
+            syncEngine.uploadTransaction(linked)
         }
     }
 

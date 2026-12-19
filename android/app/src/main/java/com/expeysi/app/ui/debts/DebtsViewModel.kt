@@ -27,6 +27,8 @@ import kotlin.math.abs
 private data class DebtLedger(
     val deltas: List<DebtCalculator.Delta>,
     val overdueCounterpartyIds: Set<String>,
+    /** Последняя активность по долгам на каждого контрагента (вкл. корректировки). */
+    val lastActivity: Map<String, DebtsLastActivity>,
 )
 
 @HiltViewModel
@@ -76,6 +78,11 @@ class DebtsViewModel @Inject constructor(
                 todayStartMillis = ProfitAndLoss.todayStartMillis(zone),
                 currencyCodeOfAccount = { accountId -> currencyByAccount[accountId].orEmpty() },
             ),
+            lastActivity = lastDebtsActivity(
+                transactions = transactions,
+                adjustments = adjustments,
+                currencyCodeOfAccount = { accountId -> currencyByAccount[accountId].orEmpty() },
+            ),
         )
     }
 
@@ -96,6 +103,7 @@ class DebtsViewModel @Inject constructor(
                     balances = balancesByCounterparty[counterparty.id].orEmpty()
                         .sortedByDescending { abs(it.balanceMinor) },
                     overdue = counterparty.id in ledger.overdueCounterpartyIds,
+                    lastActivity = ledger.lastActivity[counterparty.id],
                 )
             }
         val active = rows.filterNot { it.counterparty.archived }
@@ -107,6 +115,9 @@ class DebtsViewModel @Inject constructor(
             settled = sortDebtsRows(settled, sort),
             archived = sortDebtsRows(rows.filter { it.counterparty.archived }, sort),
             totals = debtsTotals(rows),
+            // Счётчики вариантов фильтра считаются по открытым строкам до
+            // фильтрации: переключение фильтра не меняет их значения.
+            sideFilterCounts = debtsSideFilterCounts(open),
             currencySymbols = currencySymbols,
             sideFilter = sideFilter,
             sort = sort,

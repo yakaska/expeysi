@@ -34,6 +34,8 @@ import javax.inject.Inject
 data class AnalysisUiState(
     val balanceId: String? = null,
     val type: TxType = TxType.EXPENSE,
+    /** Третий выбор шапки «Долги»: вместо сводки категорий — отчёт по контрагентам. */
+    val isDebts: Boolean = false,
     val period: AnalysisPeriod = AnalysisPeriod(month = YearMonth.now()),
     val accounts: List<AnalysisAccount> = emptyList(),
     /** Применённая фильтрация счетов; null — все счета баланса. */
@@ -99,6 +101,8 @@ class AnalysisViewModel @Inject constructor(
             period = restorePeriod()
                 ?: navSlidingDays?.let(::slidingDaysPeriod)
                 ?: AnalysisPeriod(month = currentMonth),
+            type = restoreType(),
+            isDebts = savedStateHandle.get<Boolean>(KEY_DEBTS) ?: false,
             selectedAccountIds = parseAccountIds(savedStateHandle.get<String>(KEY_ACCOUNTS)),
             expanded = savedStateHandle.get<Boolean>(KEY_EXPANDED) ?: false,
         ),
@@ -114,8 +118,19 @@ class AnalysisViewModel @Inject constructor(
     }
 
     fun selectType(type: TxType) {
-        if (_uiState.value.type == type) return
-        _uiState.update { it.copy(type = type) }
+        val current = _uiState.value
+        if (!current.isDebts && current.type == type) return
+        _uiState.update { it.copy(isDebts = false, type = type) }
+        persistPeriod()
+        reload(showScrim = false)
+    }
+
+    /** Выбор третьей карточки шапки «Долги»: отчёт по контрагентам вместо сводки;
+     * тип расход/доход сохраняется для возврата.
+     */
+    fun selectDebts() {
+        if (_uiState.value.isDebts) return
+        _uiState.update { it.copy(isDebts = true) }
         persistPeriod()
         reload(showScrim = false)
     }
@@ -239,7 +254,8 @@ class AnalysisViewModel @Inject constructor(
         if (initial) {
             _uiState.update { it.copy(isError = false) }
         } else {
-            _uiState.update { it.copy(isRefreshing = showScrim, isError = false) }
+            // Скрим не накрывает режим долгов: его загрузку показывает сам отчёт.
+            _uiState.update { it.copy(isRefreshing = showScrim && !snapshot.isDebts, isError = false) }
         }
         val params = _uiState.value
         val (startMillis, endMillisExclusive) = params.period.bounds(ZonedDateTime.now(zone), zone)
@@ -254,13 +270,20 @@ class AnalysisViewModel @Inject constructor(
                         emptyList()
                     }
                 }
-                val summary = repository.categorySummary(
-                    balanceId = params.balanceId,
-                    type = params.type,
-                    startMillis = startMillis,
-                    endMillisExclusive = endMillisExclusive,
-                    accountIds = params.selectedAccountIds,
-                )
+                // В режиме долгов категорийную сводку не считаем: отчёт по
+                // контрагентам строит DebtReportViewModel, здесь нужны лишь
+                // счета для шторки фильтров и ранняя операция для стрелки.
+                val summary = if (params.isDebts) {
+                    null
+                } else {
+                    repository.categorySummary(
+                        balanceId = params.balanceId,
+                        type = params.type,
+                        startMillis = startMillis,
+                        endMillisExclusive = endMillisExclusive,
+                        accountIds = params.selectedAccountIds,
+                    )
+                }
                 val earliest = repository.earliestOperationMillis(params.balanceId)
                 Triple(accounts, summary, earliest)
             }
@@ -288,6 +311,8 @@ class AnalysisViewModel @Inject constructor(
     private fun persistPeriod() {
         val snapshot = _uiState.value
         savedStateHandle[KEY_TYPE] = snapshot.type.wire
+        // Отдельный сохранённый выбор «Долги»: тип остаётся честным TxType.
+        savedStateHandle[KEY_DEBTS] = snapshot.isDebts
         savedStateHandle[KEY_KIND] = when (snapshot.period.kind) {
             AnalysisPeriodKind.MONTHS -> "months"
             AnalysisPeriodKind.CALENDAR -> "calendar"
@@ -301,9 +326,16 @@ class AnalysisViewModel @Inject constructor(
         savedStateHandle[KEY_ANCHOR] = snapshot.period.anchor.toString()
         val range = snapshot.period.range
         savedStateHandle[KEY_RANGE] = range?.let { "${it.startMillis}:${it.endMillisExclusive}" } ?: ""
-        savedStateHandle[KEY_ACCOUNTS] = snapshot.selectedAccountIds.orEmpty().joinToString(",")
+        // Пустой выбор (ни одного счёта) кодируется маркером, чтобы после
+        // восстановления не слиться с пустой строкой «все счета» (null).
+        savedStateHandle[KEY_ACCOUNTS] = snapshot.selectedAccountIds
+            ?.let { ids -> if (ids.isEmpty()) ACCOUNTS_NONE else ids.joinToString(",") }
+            ?: ""
         savedStateHandle[KEY_EXPANDED] = snapshot.expanded
     }
+
+    /** Восстановление выбранного типа отчёта после смерти процесса; нет или битое значение — расход. */
+    private fun restoreType(): TxType = savedStateHandle.get<String>(KEY_TYPE)?.let { TxType.fromWire(it) } ?: TxType.EXPENSE
 
     private fun restorePeriod(): AnalysisPeriod? {
         val month = savedStateHandle.get<String>(KEY_MONTH)
@@ -340,10 +372,15 @@ class AnalysisViewModel @Inject constructor(
         }
     }
 
-    private fun parseAccountIds(value: String?): Set<String>? = value?.split(',')?.filter { it.isNotBlank() }?.toSet()?.takeIf { it.isNotEmpty() }
+    private fun parseAccountIds(value: String?): Set<String>? = when {
+        value == null -> null
+        value == ACCOUNTS_NONE -> emptySet()
+        else -> value.split(',').filter { it.isNotBlank() }.toSet().takeIf { it.isNotEmpty() }
+    }
 
     private companion object {
         const val KEY_TYPE = "analysis_type"
+        const val KEY_DEBTS = "analysis_debts"
         const val KEY_KIND = "analysis_period_kind"
         const val KEY_SLIDING = "analysis_period_sliding"
         const val KEY_SLIDING_DAYS = "analysis_period_sliding_days"
@@ -353,6 +390,8 @@ class AnalysisViewModel @Inject constructor(
         const val KEY_ANCHOR = "analysis_period_anchor"
         const val KEY_RANGE = "analysis_period_range"
         const val KEY_ACCOUNTS = "analysis_accounts"
+        /** Пустой явный выбор счетов: отличает «ни одного счёта» от «всех счетов» (пустая строка). */
+        const val ACCOUNTS_NONE = "none"
         const val KEY_EXPANDED = "analysis_expanded"
     }
 }

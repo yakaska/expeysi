@@ -19,10 +19,11 @@ import javax.inject.Inject
 class EditCounterpartyViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val counterpartyDao: CounterpartyDao,
+    private val counterpartyIconStore: CounterpartyIconStore,
     private val syncEngine: SyncEngine,
 ) : ViewModel() {
 
-    private val editId: String? = savedStateHandle["counterpartyId"]
+    val editId: String? = savedStateHandle["counterpartyId"]
     val isEdit: Boolean = editId != null
 
     private val _name = MutableStateFlow("")
@@ -33,6 +34,10 @@ class EditCounterpartyViewModel @Inject constructor(
 
     private val _note = MutableStateFlow("")
     val note: StateFlow<String> = _note.asStateFlow()
+
+    /** Черновик локального выбора иконки и цвета; пишется в хранилище при сохранении. */
+    private val _iconPref = MutableStateFlow(CounterpartyIconPref())
+    val iconPref: StateFlow<CounterpartyIconPref> = _iconPref.asStateFlow()
 
     /** Созданный или изменённый контрагент после сохранения: null — ещё не сохранён. */
     private val _savedCounterpartyId = MutableStateFlow<String?>(null)
@@ -45,6 +50,7 @@ class EditCounterpartyViewModel @Inject constructor(
                     _name.value = counterparty.name
                     _type.value = CounterpartyType.fromWire(counterparty.type)
                     _note.value = counterparty.note
+                    _iconPref.value = counterpartyIconStore.prefOf(counterparty.id)
                 }
             }
         }
@@ -62,6 +68,11 @@ class EditCounterpartyViewModel @Inject constructor(
         _note.value = value
     }
 
+    /** Правка локального выбора иконки и цвета до сохранения контрагента. */
+    fun onIconPrefChange(value: CounterpartyIconPref) {
+        _iconPref.value = value
+    }
+
     fun save(nameError: () -> Unit) {
         val trimmed = _name.value.trim()
         if (trimmed.isEmpty()) {
@@ -69,8 +80,9 @@ class EditCounterpartyViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            val id = editId ?: UUID.randomUUID().toString()
             val counterparty = CounterpartyEntity(
-                id = editId ?: UUID.randomUUID().toString(),
+                id = id,
                 name = trimmed,
                 type = _type.value.wire,
                 note = _note.value.trim(),
@@ -79,6 +91,13 @@ class EditCounterpartyViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
             )
             counterpartyDao.upsert(counterparty)
+            // Иконка и цвет — локальные предпочтения устройства, не синхронизируются.
+            val pref = _iconPref.value
+            if (pref == CounterpartyIconPref()) {
+                counterpartyIconStore.reset(id)
+            } else {
+                counterpartyIconStore.update(id, pref)
+            }
             syncEngine.uploadCounterparty(counterparty)
             _savedCounterpartyId.value = counterparty.id
         }

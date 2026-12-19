@@ -3,6 +3,7 @@ package com.expeysi.app.ui.debts
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expeysi.app.R
 import com.expeysi.app.data.db.AccountDao
 import com.expeysi.app.data.db.BalanceDao
 import com.expeysi.app.data.db.CurrencyDao
@@ -56,6 +57,7 @@ class DebtAdjustmentViewModel @Inject constructor(
     accountDao: AccountDao,
     transactionDao: TransactionDao,
     currencyDao: CurrencyDao,
+    private val undoHub: DebtsUndoHub,
     private val syncEngine: SyncEngine,
 ) : ViewModel() {
 
@@ -295,6 +297,41 @@ class DebtAdjustmentViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /**
+     * Почему «Сохранить» не активна: строковый ресурс-причина для подсказки
+     * над кнопкой, тап по ней ставит фокус в поле или открывает выбор валюты.
+     * null — своё сообщение уже на поле (превышение остатка) или сохранять
+     * можно. ВАЖНО: причина всегда решаема в этой форме; пустой контрагент
+     * не показывается — выбрать его здесь негде.
+     */
+    val invalidReason: StateFlow<Int?> = combine(
+        _amountText,
+        _currencyCode,
+        remaining,
+        overLimit,
+    ) { amountText, currencyCode, liveRemaining, overLimit ->
+        when {
+            currencyCode.isEmpty() -> R.string.debts_safe_need_currency
+            overLimit -> null
+            amountInvalid(amountText, liveRemaining) -> R.string.debts_safe_need_amount
+            else -> null
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Сумма не подходит видам корректировки: пустая или нулевая — обеим,
+     * отрицательная — списанию (у начального остатка минус в поле запрещён).
+     * Превышение остатка — отдельный случай: своя ошибка на поле.
+     */
+    private fun amountInvalid(amountText: String, liveRemaining: Long): Boolean {
+        val amount = Money.parseToMinor(amountText) ?: return true
+        return if (writeOff) {
+            amount <= 0L || amount > abs(liveRemaining)
+        } else {
+            amount == 0L
+        }
+    }
+
     fun save(liveRemaining: Long) {
         if (!canSave.value) return
         val parsed = Money.parseToMinor(_amountText.value) ?: return
@@ -335,6 +372,16 @@ class DebtAdjustmentViewModel @Inject constructor(
             val deleted = adjustment.copy(deleted = true, updatedAt = System.currentTimeMillis())
             debtAdjustmentDao.upsert(deleted)
             syncEngine.uploadDebtAdjustment(deleted)
+            // Явный результат удаления: экран контрагента предложит вернуть
+            // корректировку. Отмена сработает, только если запись не правили.
+            undoHub.publish(
+                DebtUndoEvent.Deleted(
+                    counterpartyId = adjustment.counterpartyId,
+                    opId = deleted.id,
+                    isAdjustment = true,
+                    actionUpdatedAt = deleted.updatedAt,
+                ),
+            )
             _saved.value = true
         }
     }

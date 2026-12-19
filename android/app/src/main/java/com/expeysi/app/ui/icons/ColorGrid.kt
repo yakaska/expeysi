@@ -20,14 +20,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Сетка цветов: 6 в ряд; у выбранного галочка контрастного оттенка и обводка. */
+/**
+ * Сетка цветов: 6 в ряд; у выбранного галочка контрастного оттенка и обводка.
+ * Внешне и семантически остальные вызовы не меняются: отдельные подписи ячеек
+ * для скринридера появляются, только если передан [swatchLabel]; у подписанной
+ * ячейки выставляется и selected-состояние.
+ */
 @Composable
 fun ColorGrid(
     colorKeys: List<String>,
     selectedKey: String,
     onSelect: (String) -> Unit,
+    swatchLabel: ((String) -> String)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         colorKeys.chunked(GRID_COLUMNS).forEach { rowKeys ->
@@ -35,12 +44,23 @@ fun ColorGrid(
                 rowKeys.forEach { key ->
                     val color = CategoryPalette.color(key)
                     val selected = key == selectedKey
+                    val label = swatchLabel?.invoke(key)
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable { onSelect(key) },
+                                .clickable { onSelect(key) }
+                                .then(
+                                    if (label.isNullOrEmpty()) {
+                                        Modifier
+                                    } else {
+                                        Modifier.semantics {
+                                            contentDescription = label
+                                            this.selected = selected
+                                        }
+                                    },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
