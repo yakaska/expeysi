@@ -160,28 +160,17 @@ data class DebtsUiState(
 /** Тон строки долга: зелёный — должны мне, красный — должен я, серый — закрыт. */
 enum class DebtsTone { POSITIVE, NEGATIVE, NEUTRAL }
 
-/** Одна валютная часть подписи строки: «Вам должны 1 000 ₽». */
-data class DebtsBalancePart(
-    /** Модуль остатка, всегда больше нуля: нулевые валюты скрываются. */
-    val amountMinor: Long,
-    val currencyCode: String,
-    /** Строка подписи по знаку: «Вам должны» или «Вы должны». */
-    val textRes: Int,
+/** Как показать строку контрагента: тон цвета сумм и признак закрытого остатка. */
+data class DebtsRowDisplay(
+    val tone: DebtsTone,
+    /** Ноль во всех валютах (или операций нет): одна строка «Расчёты закрыты». */
+    val settled: Boolean,
 )
 
-/** Как показать остатки контрагента: непустые валютные части и тон цвета. */
-data class DebtsRowDisplay(
-    val parts: List<DebtsBalancePart>,
-    val tone: DebtsTone,
-) {
-    /** Ноль во всех валютах (или операций нет): одна строка «Расчёты закрыты». */
-    val settled: Boolean get() = parts.isEmpty()
-}
-
 /**
- * Отображение строки по знаковым остаткам: нулевые валюты скрыты, тон — по
- * направлению. Зелёный — контрагент должен в какой-то валюте, красный —
- * должен он; смешанные направления и закрытый остаток — нейтральный серый.
+ * Отображение строки по знаковым остаткам: тон — по направлению. Зелёный —
+ * контрагент должен в какой-то валюте, красный — должен он; смешанные
+ * направления — нейтральный серый, нулевые остатки скрывают свои суммы.
  */
 fun debtsRowDisplay(balances: List<DebtCalculator.Balance>): DebtsRowDisplay {
     val nonZero = balances.filter { it.balanceMinor != 0L }
@@ -193,18 +182,8 @@ fun debtsRowDisplay(balances: List<DebtCalculator.Balance>): DebtsRowDisplay {
         else -> DebtsTone.NEUTRAL
     }
     return DebtsRowDisplay(
-        parts = nonZero.map { balance ->
-            DebtsBalancePart(
-                amountMinor = abs(balance.balanceMinor),
-                currencyCode = balance.currencyCode,
-                textRes = if (balance.balanceMinor > 0L) {
-                    R.string.debts_row_owed_to_me
-                } else {
-                    R.string.debts_row_owed_by_me
-                },
-            )
-        },
         tone = tone,
+        settled = nonZero.isEmpty(),
     )
 }
 

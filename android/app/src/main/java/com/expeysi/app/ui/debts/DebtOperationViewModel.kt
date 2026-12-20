@@ -38,6 +38,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.math.abs
 
 /**
  * Единая форма долговых операций: выдать долг, взять в долг, погасить.
@@ -78,6 +79,13 @@ class DebtOperationViewModel @Inject constructor(
      */
     private val routeAmountMinor: Long =
         savedStateHandle.get<String>("amount").orEmpty().toLongOrNull() ?: 0L
+
+    /**
+     * Переданный остаток только отмечает вход из погашения.
+     * Саму сумму берём из актуального баланса пары.
+     */
+    val fullBalanceMinor: Long =
+        savedStateHandle.get<String>("fullBalance").orEmpty().toLongOrNull() ?: 0L
 
     private val userId: String = authRepository.userId ?: "local"
 
@@ -262,6 +270,19 @@ class DebtOperationViewModel @Inject constructor(
 
     fun onAmountChange(value: String) {
         _amountText.value = Money.formatInput(value)
+    }
+
+    fun canUseFullBalance(balance: Long): Boolean {
+        if (fullBalanceMinor <= 0L || balance == 0L) return false
+        val kind = operationKind(balance)
+        return kind == TxType.DEBT_REPAY_IN || kind == TxType.DEBT_REPAY_OUT
+    }
+
+    fun onFullBalanceClick() {
+        val balance = liveBalance.value
+        if (canUseFullBalance(balance)) {
+            _amountText.value = Money.formatInput(Money.formatAuto(abs(balance)))
+        }
     }
 
     /** Смена направления: счёт, сумма и срок остаются, kind пересчитается. */

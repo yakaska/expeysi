@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -265,6 +266,21 @@ fun DebtOperationScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions.Default,
                 )
+                // Погашение с известным остатком пары: чип подставляет его целиком.
+                // Смена направления на «залезть в долг» прячет чип — он не про заем.
+                if (viewModel.canUseFullBalance(liveBalance)) {
+                    AssistChip(
+                        onClick = viewModel::onFullBalanceClick,
+                        label = {
+                            Text(
+                                stringResource(
+                                    R.string.debts_full_amount,
+                                    AmountFormat.withCurrency(abs(liveBalance), amountSymbol),
+                                ),
+                            )
+                        },
+                    )
+                }
                 if (viewModel.dueDateVisible(liveBalance)) {
                     DueDateRow(
                         dueDate = dueDate,

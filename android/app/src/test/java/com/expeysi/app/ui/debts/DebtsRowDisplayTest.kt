@@ -1,6 +1,5 @@
 package com.expeysi.app.ui.debts
 
-import com.expeysi.app.R
 import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.domain.DebtCalculator
@@ -26,28 +25,20 @@ class DebtsRowDisplayTest {
         overdue = overdue,
     )
 
-    /* --------------------------- Тон и части строки --------------------------- */
+    /* ------------------------------ Тон строки ------------------------------- */
 
     @Test
-    fun `положительный остаток - вам должны - зелёный`() {
+    fun `положительный остаток - зелёный`() {
         val display = debtsRowDisplay(listOf(balance("RUB", 50_000)))
         assertEquals(DebtsTone.POSITIVE, display.tone)
         assertFalse(display.settled)
-        assertEquals(
-            listOf(DebtsBalancePart(50_000, "RUB", R.string.debts_row_owed_to_me)),
-            display.parts,
-        )
     }
 
     @Test
-    fun `отрицательный остаток - вы должны - красный`() {
+    fun `отрицательный остаток - красный`() {
         val display = debtsRowDisplay(listOf(balance("RUB", -30_000)))
         assertEquals(DebtsTone.NEGATIVE, display.tone)
         assertFalse(display.settled)
-        assertEquals(
-            listOf(DebtsBalancePart(30_000, "RUB", R.string.debts_row_owed_by_me)),
-            display.parts,
-        )
     }
 
     @Test
@@ -55,40 +46,24 @@ class DebtsRowDisplayTest {
         val display = debtsRowDisplay(listOf(balance("RUB", 0)))
         assertTrue(display.settled)
         assertEquals(DebtsTone.NEUTRAL, display.tone)
-        assertTrue(display.parts.isEmpty())
     }
 
     @Test
-    fun `смешанные валюты одного направления - зелёный и обе части видны`() {
+    fun `смешанные валюты одного направления - зелёный`() {
         val display = debtsRowDisplay(
             listOf(balance("RUB", 100_000), balance("VND", 50_000)),
         )
         assertEquals(DebtsTone.POSITIVE, display.tone)
         assertFalse(display.settled)
-        assertEquals(2, display.parts.size)
-        assertEquals(
-            listOf(
-                DebtsBalancePart(100_000, "RUB", R.string.debts_row_owed_to_me),
-                DebtsBalancePart(50_000, "VND", R.string.debts_row_owed_to_me),
-            ),
-            display.parts,
-        )
     }
 
     @Test
-    fun `смешанные направления - нейтральный серый, у частей свои строки`() {
+    fun `смешанные направления - нейтральный серый, но расчёты не закрыты`() {
         val display = debtsRowDisplay(
             listOf(balance("RUB", 100_000), balance("VND", -50_000)),
         )
         assertEquals(DebtsTone.NEUTRAL, display.tone)
         assertFalse(display.settled)
-        assertEquals(
-            listOf(
-                DebtsBalancePart(100_000, "RUB", R.string.debts_row_owed_to_me),
-                DebtsBalancePart(50_000, "VND", R.string.debts_row_owed_by_me),
-            ),
-            display.parts,
-        )
     }
 
     @Test
@@ -98,22 +73,15 @@ class DebtsRowDisplayTest {
         )
         assertTrue(display.settled)
         assertEquals(DebtsTone.NEUTRAL, display.tone)
-        assertTrue(display.parts.isEmpty())
     }
 
     @Test
-    fun `нулевые валюты скрываются, порядок ненулевых сохранён`() {
+    fun `нулевые валюты не мешают открытому долгу`() {
         val display = debtsRowDisplay(
             listOf(balance("RUB", 0), balance("VND", 70_000), balance("USD", 10_000)),
         )
         assertEquals(DebtsTone.POSITIVE, display.tone)
-        assertEquals(
-            listOf(
-                DebtsBalancePart(70_000, "VND", R.string.debts_row_owed_to_me),
-                DebtsBalancePart(10_000, "USD", R.string.debts_row_owed_to_me),
-            ),
-            display.parts,
-        )
+        assertFalse(display.settled)
     }
 
     @Test

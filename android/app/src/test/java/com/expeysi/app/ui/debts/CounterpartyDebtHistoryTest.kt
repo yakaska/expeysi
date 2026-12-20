@@ -1,16 +1,22 @@
 package com.expeysi.app.ui.debts
 
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtCurrencySummary
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtDueStatus
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistorySign
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistoryTone
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOp
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOpKind
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtPairDue
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.closedDaysDelta
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.debtRowSemantics
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.dueStatus
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.fold
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.isRunningBalanceVisible
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.repayProgress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -35,6 +41,7 @@ class CounterpartyDebtHistoryTest {
         kind: DebtOpKind,
         deltaMinor: Long,
         currency: String = "RUB",
+        dueDate: Long? = null,
     ) = DebtOp(
         id = id,
         isAdjustment = kind == DebtOpKind.WRITE_OFF || kind == DebtOpKind.OPENING_BALANCE,
@@ -44,34 +51,35 @@ class CounterpartyDebtHistoryTest {
         kind = kind,
         deltaMinor = deltaMinor,
         note = "",
+        dueDate = dueDate,
     )
 
     /* ------------------------------- Тон и знак ------------------------------- */
 
     @Test
-    fun `выданный долг - деньги ушли - минус и красный`() {
+    fun `выданный долг - мне должны растёт - плюс и зелёный`() {
         val semantics = debtRowSemantics(DebtOpKind.LEND, 50_000)
-        assertEquals(DebtHistoryTone.NEGATIVE, semantics.tone)
-        assertEquals(DebtHistorySign.MINUS, semantics.sign)
-    }
-
-    @Test
-    fun `отправленное погашение - деньги ушли - минус и красный`() {
-        val semantics = debtRowSemantics(DebtOpKind.REPAY_OUT, 30_000)
-        assertEquals(DebtHistoryTone.NEGATIVE, semantics.tone)
-        assertEquals(DebtHistorySign.MINUS, semantics.sign)
-    }
-
-    @Test
-    fun `взятый долг - деньги пришли - плюс и зелёный`() {
-        val semantics = debtRowSemantics(DebtOpKind.BORROW, -50_000)
         assertEquals(DebtHistoryTone.POSITIVE, semantics.tone)
         assertEquals(DebtHistorySign.PLUS, semantics.sign)
     }
 
     @Test
-    fun `полученное погашение - деньги пришли - плюс и зелёный`() {
+    fun `полученное погашение - мне должны убывает - минус и красный`() {
         val semantics = debtRowSemantics(DebtOpKind.REPAY_IN, -30_000)
+        assertEquals(DebtHistoryTone.NEGATIVE, semantics.tone)
+        assertEquals(DebtHistorySign.MINUS, semantics.sign)
+    }
+
+    @Test
+    fun `взятый долг - я должен растёт - минус и красный`() {
+        val semantics = debtRowSemantics(DebtOpKind.BORROW, -50_000)
+        assertEquals(DebtHistoryTone.NEGATIVE, semantics.tone)
+        assertEquals(DebtHistorySign.MINUS, semantics.sign)
+    }
+
+    @Test
+    fun `отправленное погашение - я должен убывает - плюс и зелёный`() {
+        val semantics = debtRowSemantics(DebtOpKind.REPAY_OUT, 30_000)
         assertEquals(DebtHistoryTone.POSITIVE, semantics.tone)
         assertEquals(DebtHistorySign.PLUS, semantics.sign)
     }
@@ -99,6 +107,183 @@ class CounterpartyDebtHistoryTest {
         )
     }
 
+    /* ----------------------------- Ход погашения ----------------------------- */
+
+    @Test
+    fun `погашений нет - прогресс скрыт`() {
+        val foldResult = fold(
+            listOf(op("lend", at(0), DebtOpKind.LEND, 100_000)),
+            today,
+            zone,
+        )
+        assertNull(repayProgress(foldResult.summaries.single()))
+    }
+
+    @Test
+    fun `мне должны - прогресс по полученным погашениям`() {
+        val foldResult = fold(
+            listOf(
+                op("repay", at(1), DebtOpKind.REPAY_IN, -30_000),
+                op("lend", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(0.3f, repayProgress(foldResult.summaries.single())!!, 1e-6f)
+    }
+
+    @Test
+    fun `я должен - прогресс по отправленным погашениям`() {
+        val foldResult = fold(
+            listOf(
+                op("repay-out", at(1), DebtOpKind.REPAY_OUT, 40_000),
+                op("borrow", at(0), DebtOpKind.BORROW, -100_000),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(0.4f, repayProgress(foldResult.summaries.single())!!, 1e-6f)
+    }
+
+    @Test
+    fun `списание не идёт в зачёт прогресса`() {
+        val foldResult = fold(
+            listOf(
+                op("write-off", at(1), DebtOpKind.WRITE_OFF, 40_000),
+                op("lend", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+        // Остаток ещё открыт, а погашений деньгами не было: бара нет.
+        assertNull(repayProgress(foldResult.summaries.single()))
+    }
+
+    @Test
+    fun `начальный остаток без погашений - прогресс скрыт`() {
+        val foldResult = fold(
+            listOf(op("opening", at(0), DebtOpKind.OPENING_BALANCE, -80_000)),
+            today,
+            zone,
+        )
+        assertNull(repayProgress(foldResult.summaries.single()))
+    }
+
+    @Test
+    fun `переплата переносит сторону - прогресс считается по новой стороне`() {
+        // Должны мне 50 000, вернули 70 000: остаток — 20 000 моего долга,
+        // погашений «от меня» не было — бара нет.
+        val foldResult = fold(
+            listOf(
+                op("repay", at(1), DebtOpKind.REPAY_IN, -70_000),
+                op("lend", at(0), DebtOpKind.LEND, 50_000),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(-20_000L, foldResult.summaries.single().balanceMinor)
+        assertNull(repayProgress(foldResult.summaries.single()))
+    }
+
+    @Test
+    fun `закрытая пара - прогресс скрыт`() {
+        val foldResult = fold(
+            listOf(
+                op("repay", at(2), DebtOpKind.REPAY_IN, -100_000),
+                op("lend", at(0), DebtOpKind.LEND, 100_000),
+            ),
+            today,
+            zone,
+        )
+        assertNull(repayProgress(foldResult.summaries.single()))
+    }
+
+    @Test
+    fun `доля укладывается в ноль-единицу на непропорциональной сводке`() {
+        // Вручную собранная сводка с переплатой относительно остатка:
+        // доля всё равно остаётся в 0..1.
+        val summary = DebtCurrencySummary(
+            currencyCode = "RUB",
+            balanceMinor = 1L,
+            lentMinor = 0L,
+            repaidInMinor = 100L,
+            borrowedMinor = 0L,
+            repaidOutMinor = 0L,
+            closingOp = null,
+        )
+        assertEquals(100f / 101f, repayProgress(summary)!!, 1e-6f)
+    }
+
+    /* --------------------------- Ближайший срок пары -------------------------- */
+
+    @Test
+    fun `ближайший срок пары - самое раннее открытое`() {
+        val foldResult = fold(
+            listOf(
+                op("lend-2", at(0), DebtOpKind.LEND, 30_000, dueDate = at(10, 0, 0)),
+                op("lend-1", at(-2), DebtOpKind.LEND, 70_000, dueDate = at(5, 0, 0)),
+                op("repay", at(1), DebtOpKind.REPAY_IN, -10_000),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(
+            DebtPairDue(dueDate = at(5, 0, 0), overdueDays = 0),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
+    @Test
+    fun `просроченный срок несёт число дней просрочки`() {
+        val foldResult = fold(
+            listOf(op("lend", at(-6), DebtOpKind.LEND, 100_000, dueDate = at(-4, 0, 0))),
+            today,
+            zone,
+        )
+        assertEquals(
+            DebtPairDue(dueDate = at(-4, 0, 0), overdueDays = 4),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
+    @Test
+    fun `сроков нет - в сводке его нет`() {
+        val foldResult = fold(
+            listOf(op("lend", at(0), DebtOpKind.LEND, 100_000)),
+            today,
+            zone,
+        )
+        assertNull(foldResult.summaries.single().pairDue)
+    }
+
+    @Test
+    fun `закрытая пара - срока в сводке нет`() {
+        val foldResult = fold(
+            listOf(
+                op("repay", at(2), DebtOpKind.REPAY_IN, -100_000),
+                op("lend", at(0), DebtOpKind.LEND, 100_000, dueDate = at(5, 0, 0)),
+            ),
+            today,
+            zone,
+        )
+        assertNull(foldResult.summaries.single().pairDue)
+    }
+
+    @Test
+    fun `сроки погашений в пару не попадают`() {
+        // Срок стоит только у выданного и взятого долга: погашение
+        // даже с датой срока пару не выдвигает.
+        val foldResult = fold(
+            listOf(
+                op("repay", at(1), DebtOpKind.REPAY_IN, -10_000, dueDate = at(-1, 0, 0)),
+                op("lend", at(0), DebtOpKind.LEND, 50_000),
+            ),
+            today,
+            zone,
+        )
+        assertNull(foldResult.summaries.single().pairDue)
+    }
+
     /* ----------------------------- Бегущий остаток ---------------------------- */
 
     @Test
@@ -116,6 +301,23 @@ class CounterpartyDebtHistoryTest {
 
         assertEquals(listOf("repay-2", "repay-1", "lend"), foldResult.rows.map { it.op.id })
         assertEquals(listOf(0L, 50_000L, 100_000L), foldResult.rows.map { it.runningBalanceMinor })
+    }
+
+    @Test
+    fun `частичное и полное погашение двух займов не меняет долг в другой валюте`() {
+        val loans = listOf(
+            op("rub-first", at(-4), DebtOpKind.BORROW, -10_000),
+            op("vnd", at(-3), DebtOpKind.BORROW, -150_000, currency = "VND"),
+            op("rub-second", at(-2), DebtOpKind.BORROW, -5_000),
+        )
+        val partial = loans + op("partial", at(-1), DebtOpKind.REPAY_OUT, 12_000)
+        val full = partial + op("full", at(0), DebtOpKind.REPAY_OUT, 3_000)
+
+        fun balances(ops: List<DebtOp>) = fold(ops, today, zone).summaries.associate { it.currencyCode to it.balanceMinor }
+
+        assertEquals(mapOf("RUB" to -15_000L, "VND" to -150_000L), balances(loans))
+        assertEquals(mapOf("RUB" to -3_000L, "VND" to -150_000L), balances(partial))
+        assertEquals(mapOf("RUB" to 0L, "VND" to -150_000L), balances(full))
     }
 
     @Test
@@ -157,6 +359,32 @@ class CounterpartyDebtHistoryTest {
             listOf(0L, -70_000L, -50_000L),
             foldResult.rows.map { it.runningBalanceMinor },
         )
+    }
+
+    /* ------------------------- Линия бегущего остатка ------------------------- */
+
+    @Test
+    fun `линия остатка скрыта, когда совпадает с суммой строки`() {
+        // Выдача: «+50 000» при остатке 50 000 — первая операция, линия не нужна.
+        assertFalse(isRunningBalanceVisible(DebtHistorySign.PLUS, 50_000, 50_000))
+        assertTrue(isRunningBalanceVisible(DebtHistorySign.PLUS, 50_000, 60_000))
+        // Полученное погашение: «−30 000» при остатке −30 000 — тоже скрыта.
+        assertFalse(isRunningBalanceVisible(DebtHistorySign.MINUS, -30_000, -30_000))
+        assertTrue(isRunningBalanceVisible(DebtHistorySign.MINUS, -30_000, -10_000))
+    }
+
+    @Test
+    fun `линия строки без знака сравнивается по модулю`() {
+        // Списание знака не имеет: сравнение по модулю суммы строки.
+        assertFalse(isRunningBalanceVisible(null, 40_000, 40_000))
+        assertTrue(isRunningBalanceVisible(null, 40_000, 0L))
+    }
+
+    @Test
+    fun `начальный остаток в минус сравнивается со суммой минус`() {
+        // Знак начального остатка отрицательный: сравнение с суммой «−70 000».
+        assertFalse(isRunningBalanceVisible(DebtHistorySign.MINUS, -70_000, -70_000))
+        assertTrue(isRunningBalanceVisible(DebtHistorySign.MINUS, -70_000, -50_000))
     }
 
     /* ------------------------------ Дата закрытия ----------------------------- */

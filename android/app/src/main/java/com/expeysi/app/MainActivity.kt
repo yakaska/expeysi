@@ -345,30 +345,20 @@ private fun AppNavigation() {
                 val counterpartyId = entry.arguments?.getString("counterpartyId").orEmpty()
                 CounterpartyScreen(
                     onBack = { navigateBack() },
-                    onEditClick = { id -> navController.navigate("counterparties/edit/$id") },
                     onOperationClick = { id -> navController.navigate("debts/operation/edit/$id") },
                     onAdjustmentClick = { id -> navController.navigate("debts/adjustment/edit/$id") },
-                    onLendClick = { lend ->
+                    onLendClick = { lend, currency ->
                         navController.navigate(
                             "debts/operation/add?counterpartyId=$counterpartyId&" +
-                                "direction=${if (lend) DebtDirection.OUT.wire else DebtDirection.IN.wire}",
+                                "direction=${if (lend) DebtDirection.OUT.wire else DebtDirection.IN.wire}" +
+                                "&currency=$currency",
                         )
                     },
-                    onRepayClick = { direction, currency, amount ->
+                    onRepayClick = { direction, currency, amount, fullBalance ->
                         navController.navigate(
                             "debts/operation/add?counterpartyId=$counterpartyId&" +
-                                "direction=${direction.wire}&currency=$currency&amount=$amount",
-                        )
-                    },
-                    onWriteOffClick = { currency, remaining ->
-                        navController.navigate(
-                            "debts/adjustment/add?counterpartyId=$counterpartyId&" +
-                                "kind=write_off&currency=$currency&remaining=$remaining",
-                        )
-                    },
-                    onOpeningBalanceClick = {
-                        navController.navigate(
-                            "debts/adjustment/add?counterpartyId=$counterpartyId&kind=opening_balance",
+                                "direction=${direction.wire}&currency=$currency&amount=$amount" +
+                                "&fullBalance=$fullBalance",
                         )
                     },
                 )
@@ -392,7 +382,7 @@ private fun AppNavigation() {
             }
             composable(
                 route = "debts/operation/add?counterpartyId={counterpartyId}&direction={direction}" +
-                    "&currency={currency}&amount={amount}",
+                    "&currency={currency}&amount={amount}&fullBalance={fullBalance}",
                 arguments = listOf(
                     navArgument("counterpartyId") {
                         type = NavType.StringType
@@ -407,6 +397,10 @@ private fun AppNavigation() {
                         defaultValue = ""
                     },
                     navArgument("amount") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("fullBalance") {
                         type = NavType.StringType
                         defaultValue = ""
                     },
