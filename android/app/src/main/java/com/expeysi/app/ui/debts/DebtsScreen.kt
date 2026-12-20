@@ -2,15 +2,12 @@ package com.expeysi.app.ui.debts
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,15 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Handshake
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,12 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +52,6 @@ import com.expeysi.app.R
 import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.domain.CounterpartyType
 import com.expeysi.app.domain.DebtCalculator
-import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.CashFlow
 import com.expeysi.app.ui.common.SegmentedTabsRow
 import com.expeysi.app.ui.common.SubtitleTopBar
@@ -284,200 +272,31 @@ private fun DebtsSideFilter.filterLabelRes(): Int = when (this) {
 private const val SUMMARY_DIM_ALPHA = 0.38f
 
 /**
- * Карточка итогов над таб-рядом: контейнер как на сводке контрагента и
- * «Главной» — стандартная Card с surfaceContainer и формой по умолчанию,
- * без клика и с постоянной тенью. Две ячейки сторон через линию-разделитель;
- * ячейка стороны, противоположной выбранному табу, затемняется; пусто
- * с обеих сторон — галочка над подписью «Нет долгов».
+ * Карточка итогов над таб-рядом: рисует общую [DebtsTotalsCard]; ячейка
+ * стороны, противоположной выбранному табу, затемняется ([SUMMARY_DIM_ALPHA]).
  */
 @Composable
 private fun DebtsSummaryCard(
     state: DebtsUiState,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (state.totals.owedToMe.isEmpty() && state.totals.owedByMe.isEmpty()) {
-                val statusColors = CashFlow.IN.toColors()
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(16.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = statusColors.icon,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .background(statusColors.container, CircleShape)
-                            .padding(10.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.debts_no_debts),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                // Диммирование против выбранного таба: OWED_TO_ME — затемнена
-                // правая ячейка («должен я»), OWED_BY_ME — левая.
-                val toMeAlpha by animateFloatAsState(
-                    targetValue = if (state.sideFilter == DebtsSideFilter.OWED_BY_ME) {
-                        SUMMARY_DIM_ALPHA
-                    } else {
-                        1f
-                    },
-                    label = "summaryToMeAlpha",
-                )
-                val byMeAlpha by animateFloatAsState(
-                    targetValue = if (state.sideFilter == DebtsSideFilter.OWED_TO_ME) {
-                        SUMMARY_DIM_ALPHA
-                    } else {
-                        1f
-                    },
-                    label = "summaryByMeAlpha",
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                ) {
-                    SummaryCell(
-                        label = stringResource(R.string.debts_filter_to_me),
-                        flow = CashFlow.IN,
-                        entries = orderedTotals(state.totals.owedToMe),
-                        currencySymbols = state.currencySymbols,
-                        alpha = toMeAlpha,
-                        modifier = Modifier.weight(1f),
-                    )
-                    VerticalDivider(
-                        modifier = Modifier.fillMaxHeight(),
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    SummaryCell(
-                        label = stringResource(R.string.debts_filter_by_me),
-                        flow = CashFlow.OUT,
-                        entries = orderedTotals(state.totals.owedByMe),
-                        currencySymbols = state.currencySymbols,
-                        alpha = byMeAlpha,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            if (state.archived.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.debts_totals_include_archived),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 4.dp, bottom = 8.dp),
-                )
-            }
-        }
-    }
+    val toMeAlpha by animateFloatAsState(
+        targetValue = if (state.sideFilter == DebtsSideFilter.OWED_BY_ME) SUMMARY_DIM_ALPHA else 1f,
+        label = "summaryToMeAlpha",
+    )
+    val byMeAlpha by animateFloatAsState(
+        targetValue = if (state.sideFilter == DebtsSideFilter.OWED_TO_ME) SUMMARY_DIM_ALPHA else 1f,
+        label = "summaryByMeAlpha",
+    )
+    DebtsTotalsCard(
+        totals = state.totals,
+        currencySymbols = state.currencySymbols,
+        hasArchived = state.archived.isNotEmpty(),
+        toMeAlpha = toMeAlpha,
+        byMeAlpha = byMeAlpha,
+        modifier = modifier,
+    )
 }
-
-/**
- * Ячейка одной стороны: стрелка направления, подпись стороны, суммы (до двух
- * валют, дальше «+N») или прочерк — всё по центру. Пустая сторона показывает
- * прочерк. Семантика слита: ячейка читается как «<подпись>: <сумма1>, <сумма2>».
- */
-@Composable
-private fun SummaryCell(
-    label: String,
-    flow: CashFlow,
-    entries: List<Pair<String, Long>>,
-    currencySymbols: Map<String, String>,
-    alpha: Float,
-    modifier: Modifier = Modifier,
-) {
-    val shown = entries.take(2)
-    val colors = flow.toColors(neutral = entries.isEmpty())
-    val moreCount = entries.size - 2
-    val description = buildString {
-        append(label)
-        append(": ")
-        if (shown.isEmpty()) {
-            append(stringResource(R.string.debts_total_none))
-        } else {
-            shown.joinTo(this, ", ") { (code, minor) ->
-                AmountFormat.withCurrency(abs(minor), currencySymbols[code] ?: code)
-            }
-            if (moreCount > 0) {
-                append(", ")
-                append(stringResource(R.string.debts_more_count, moreCount))
-            }
-        }
-    }
-    Column(
-        modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 14.dp)
-            .alpha(alpha)
-            .clearAndSetSemantics { contentDescription = description },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = flow.icon,
-                contentDescription = null,
-                tint = colors.icon,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        if (shown.isEmpty()) {
-            Text(
-                text = stringResource(R.string.debts_total_none),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            shown.forEach { (code, minor) ->
-                Text(
-                    text = debtAmountText(null, minor, currencySymbols[code] ?: code),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.amount,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (moreCount > 0) {
-                Text(
-                    text = stringResource(R.string.debts_more_count, moreCount),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Валюты ячейки в фиксированном порядке: по модулю суммы по убыванию, как
- * балансы внутри строк списка, — порядок не зависит от перебора контрагентов.
- */
-private fun orderedTotals(totals: Map<String, Long>): List<Pair<String, Long>> = totals
-    .entries
-    .sortedByDescending { abs(it.value) }
-    .map { it.key to it.value }
 
 /* ------------------------------- Строки списка ------------------------------ */
 
@@ -613,37 +432,6 @@ private fun DebtRowDetails(details: @Composable () -> Unit, amounts: @Composable
             amountsBox.placeRelative(
                 constraints.maxWidth - amountsBox.width,
                 if (stacked) height - amountsBox.height else (height - amountsBox.height) / 2,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CounterpartyAvatar(counterparty: CounterpartyEntity) {
-    val colors = MaterialTheme.colorScheme
-    val (container, foreground) = when (Math.floorMod(counterparty.id.hashCode(), 3)) {
-        0 -> colors.primaryContainer to colors.onPrimaryContainer
-        1 -> colors.secondaryContainer to colors.onSecondaryContainer
-        else -> colors.tertiaryContainer to colors.onTertiaryContainer
-    }
-    val initials = counterpartyInitials(counterparty.name)
-    Box(
-        modifier = Modifier.size(avatarSize).background(container, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (initials.isEmpty()) {
-            Icon(
-                Icons.Filled.Person,
-                contentDescription = null,
-                tint = foreground,
-                modifier = Modifier.size(20.dp),
-            )
-        } else {
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.labelLarge,
-                color = foreground,
-                modifier = Modifier.clearAndSetSemantics {},
             )
         }
     }
