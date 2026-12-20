@@ -102,12 +102,19 @@ class DebtsViewModel @Inject constructor(
         val (open, settled) = active.partition { !debtsRowDisplay(it.balances).settled }
         // Фильтр стороны применяется к открытым строкам: секции «Закрытые»
         // и «Архив» остаются как есть. Сортировка — внутри каждой секции.
+        // sideCounts считает те же строки до фильтра: подписи сегментов и
+        // пустое состояние фильтра показывают весь разрез.
         DebtsUiState(
             rows = sortDebtsRows(filterDebtsRows(open, sideFilter), sort),
             settled = sortDebtsRows(settled, sort),
             archived = sortDebtsRows(rows.filter { it.counterparty.archived }, sort),
             totals = debtsTotals(rows),
             currencySymbols = currencySymbols,
+            sideCounts = DebtsSideCounts(
+                all = open.size,
+                owedToMe = open.count { row -> row.balances.any { it.balanceMinor > 0L } },
+                owedByMe = open.count { row -> row.balances.any { it.balanceMinor < 0L } },
+            ),
             sideFilter = sideFilter,
             sort = sort,
         )

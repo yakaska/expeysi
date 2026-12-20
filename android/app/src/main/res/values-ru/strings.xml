@@ -302,21 +302,28 @@
     <string name="debts_operation_edit_title">Правка долговой операции</string>
     <string name="debts_empty_title">Долгов пока нет</string>
     <string name="debts_empty_hint">Нажмите +, чтобы добавить первый долг</string>
-    <string name="debts_total_owed_to_me">Должны мне</string>
-    <string name="debts_total_owed_by_me">Должен я</string>
+    <!-- Фильтр пуст, но на другой стороне или в архиве строки есть. -->
+    <string name="debts_empty_owed_to_me">Никто вам не должен</string>
+    <string name="debts_empty_owed_by_me">Вы никому не должны</string>
+    <!-- Хвост «ещё N валют» в карточке итогов и в строке списка. -->
+    <string name="debts_more_count">+%1$d</string>
+    <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
+    <string name="debts_total_none">—</string>
     <!-- %1$s — сумма с символом валюты. -->
     <string name="debts_row_owed_to_me">Вам должны %1$s</string>
     <string name="debts_row_owed_by_me">Вы должны %1$s</string>
     <string name="debts_row_settled">Расчёты закрыты</string>
     <!-- %1$d — число закрытых контрагентов. -->
     <string name="debts_section_settled">Закрытые (%1$d)</string>
-    <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
-    <string name="debts_total_none">—</string>
     <!-- Сортировка списка долгов. -->
     <string name="debts_sort_name">По имени</string>
     <string name="debts_sort_balance">По остатку</string>
     <string name="debts_sort_overdue">Сначала просроченные</string>
-    <string name="debts_sort_cd">Сортировка долгов</string>
+    <!-- Клик-подзаголовок сортировки в баре: %1$s — текущий вариант из меню. -->
+    <string name="debts_sort_menu_cd">Сортировка: %1$s</string>
+    <!-- Подписи стороны долга: табы фильтра и одноимённые ячейки карточки итогов. -->
+    <string name="debts_filter_to_me">Мне должны</string>
+    <string name="debts_filter_by_me">Я должен</string>
     <!-- Подпись под итогами: закрытые и архивные строки секций скрыты, но в сумме есть. -->
     <string name="debts_totals_include_archived">В итогах учтены закрытые и архивные контрагенты</string>
     <string name="debts_section_archive">Архив</string>

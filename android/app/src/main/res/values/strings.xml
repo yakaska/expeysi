@@ -308,21 +308,28 @@
     <string name="debts_operation_edit_title">Edit debt operation</string>
     <string name="debts_empty_title">No debts yet</string>
     <string name="debts_empty_hint">Tap + to add the first debt</string>
-    <string name="debts_total_owed_to_me">Owed to me</string>
-    <string name="debts_total_owed_by_me">I owe</string>
+    <!-- Фильтр пуст, но на другой стороне или в архиве строки есть. -->
+    <string name="debts_empty_owed_to_me">Nobody owes you</string>
+    <string name="debts_empty_owed_by_me">You owe nobody</string>
+    <!-- Хвост «ещё N валют» в карточке итогов и в строке списка. -->
+    <string name="debts_more_count">+%1$d</string>
+    <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
+    <string name="debts_total_none">—</string>
     <!-- %1$s — сумма с символом валюты. -->
     <string name="debts_row_owed_to_me">Owes you %1$s</string>
     <string name="debts_row_owed_by_me">You owe %1$s</string>
     <string name="debts_row_settled">Settled</string>
     <!-- %1$d — число закрытых контрагентов. -->
     <string name="debts_section_settled">Settled (%1$d)</string>
-    <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
-    <string name="debts_total_none">—</string>
     <!-- Сортировка списка долгов. -->
     <string name="debts_sort_name">By name</string>
     <string name="debts_sort_balance">By balance</string>
     <string name="debts_sort_overdue">Overdue first</string>
-    <string name="debts_sort_cd">Sort debts</string>
+    <!-- Клик-подзаголовок сортировки в баре: %1$s — текущий вариант из меню. -->
+    <string name="debts_sort_menu_cd">Sort by %1$s</string>
+    <!-- Подписи стороны долга: табы фильтра и одноимённые ячейки карточки итогов. -->
+    <string name="debts_filter_to_me">Owed to me</string>
+    <string name="debts_filter_by_me">I owe</string>
     <!-- Подпись под итогами: закрытые и архивные строки секций скрыты, но в сумме есть. -->
     <string name="debts_totals_include_archived">Totals include settled and archived counterparties</string>
     <string name="debts_section_archive">Archive</string>

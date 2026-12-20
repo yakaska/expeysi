@@ -26,7 +26,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -39,11 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -73,6 +67,8 @@ import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TransferFees
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.SegmentedTabsRow
+import com.expeysi.app.ui.common.SubtitleTopBar
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.common.categoryDisplayName
 import com.expeysi.app.ui.debts.DebtIcon
@@ -191,42 +187,12 @@ fun HistoryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    val periodLabel = customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes())
-                    Column {
-                        Text(
-                            text = state.title.asString(),
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable { showPeriodSheet = true },
-                        ) {
-                            Text(
-                                text = periodLabel,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Icon(
-                                Icons.Filled.ArrowDropDown,
-                                contentDescription = stringResource(R.string.period_pick_cd),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
-                },
+            SubtitleTopBar(
+                title = state.title.asString(),
+                subtitle = customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes()),
+                subtitleDescription = stringResource(R.string.period_pick_cd),
+                onSubtitleClick = { showPeriodSheet = true },
+                onBack = onBack,
                 actions = {
                     state.accountId?.let { accountId ->
                         IconButton(onClick = { onEditAccountClick(accountId) }) {
@@ -282,21 +248,14 @@ fun HistoryScreen(
                 .nestedScroll(scrollConnection),
         ) {
             AnimatedVisibility(visible = showChips && state.detail == null && modes.size > 1) {
-                SingleChoiceSegmentedButtonRow(
+                SegmentedTabsRow(
+                    labels = modes.map { stringResource(it.second) },
+                    selectedIndex = modes.indexOfFirst { it.first == selectedMode },
+                    onSelect = { viewModel.selectMode(modes[it].first) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    modes.forEachIndexed { index, (mode, labelRes) ->
-                        SegmentedButton(
-                            selected = mode == selectedMode,
-                            onClick = { viewModel.selectMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                        ) {
-                            Text(stringResource(labelRes))
-                        }
-                    }
-                }
+                )
             }
             when {
                 state.detail != null -> {
