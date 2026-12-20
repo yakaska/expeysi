@@ -130,6 +130,16 @@ fun overdueCounterpartyIds(
         .toSet()
 }
 
+/**
+ * Число открытых строк по сторонам фильтра, до его применения: подписи
+ * сегментов «Должны мне (1)» и условие пустого состояния фильтра.
+ */
+data class DebtsSideCounts(
+    val all: Int = 0,
+    val owedToMe: Int = 0,
+    val owedByMe: Int = 0,
+)
+
 data class DebtsUiState(
     val rows: List<DebtsRow>,
     /** Закрытые контрагенты: ноль во всех валютах, показываются в секции «Закрытые». */
@@ -137,6 +147,8 @@ data class DebtsUiState(
     val archived: List<DebtsRow>,
     val totals: DebtsTotals,
     val currencySymbols: Map<String, String>,
+    /** Открытые строки по сторонам, до фильтра: подписи сегментов и пустые состояния. */
+    val sideCounts: DebtsSideCounts = DebtsSideCounts(),
     /** Фильтр строк по стороне долга: применён к открытым строкам. */
     val sideFilter: DebtsSideFilter = DebtsSideFilter.ALL,
     /** Выбранная сортировка строк. */
