@@ -6,10 +6,14 @@ import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionEntity
+import com.expeysi.app.domain.DebtAdjustmentKind
 import com.expeysi.app.domain.DebtCalculator
+import com.expeysi.app.domain.ProfitAndLoss
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOp
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOpKind
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
 
 /** Строка списка долгов: контрагент и его остатки по валютам. */
@@ -290,3 +294,131 @@ enum class DebtDirection(val wire: String) {
 
 /** Валюта счёта — валюта его баланса; без баланса — валюта самого счёта. */
 fun currencyCodeOfAccount(account: AccountEntity, balances: Map<String, BalanceEntity>): String = balances[account.balanceId]?.currencyCode ?: account.currencyCode
+
+/* ------------------------- Сводные данные по долгам ------------------------- */
+
+/** Род события долга: поток операции или корректировка. */
+enum class DebtEventKind { LEND, BORROW, REPAY_IN, REPAY_OUT, OPENING_BALANCE, WRITE_OFF }
+
+/**
+ * Событие долга для периодных расчётов: знаковый вклад в остаток пары
+ * «контрагент × валюта» в момент [dateMillis] (epoch millis, локальная
+ * дата автора). Знак совпадает с дельтой [DebtCalculator]: плюс — деньги
+ * на счёт при положительном остатке, минус — уменьшают его.
+ */
+data class DebtEvent(
+    val counterpartyId: String,
+    val currencyCode: String,
+    val dateMillis: Long,
+    val deltaMinor: Long,
+    val kind: DebtEventKind,
+)
+
+/** Сводный вклад долгов на текущий момент: дельты операций и дней просрочки. */
+data class DebtLedgerData(
+    val deltas: List<DebtCalculator.Delta>,
+    /**
+     * Те же вклады с датами и родом: периодная аналитика (баланс на момент,
+     * потоки по бакетам) фильтрует и складывает события по времени.
+     */
+    val events: List<DebtEvent>,
+    /** Дней просрочки по id контрагента: есть только у открытых сроков. */
+    val overdueDays: Map<String, Int>,
+)
+
+/**
+ * Вклады всех долговых операций и корректировок в остатки. Валюта
+ * операции резолвится по счёту, корректировка несёт валюту сама; здесь
+ * же считаются идентификаторы просроченных контрагентов — даты возврата
+ * живут на долговых операциях. Дельты выводятся из [DebtEvent], чтобы
+ * знаковое правило существовало в одном месте ([DebtCalculator.transactionDelta]).
+ */
+fun debtLedgerData(
+    transactions: List<TransactionEntity>,
+    adjustments: List<DebtAdjustmentEntity>,
+    accounts: List<AccountEntity>,
+    balances: List<BalanceEntity>,
+    zone: ZoneId,
+): DebtLedgerData {
+    val balancesById = balances.associateBy { it.id }
+    val currencyByAccount = accounts.associate { it.id to currencyCodeOfAccount(it, balancesById) }
+    val transactionEvents = transactions
+        .filterNot { it.deleted }
+        .mapNotNull { transaction ->
+            val type = TxType.fromWire(transaction.type)
+            val delta = DebtCalculator.transactionDelta(type, transaction.amountMinor)
+                ?: return@mapNotNull null
+            val counterpartyId = transaction.counterpartyId
+            if (counterpartyId.isEmpty()) {
+                return@mapNotNull null
+            }
+            val kind = when (type) {
+                TxType.DEBT_LEND -> DebtEventKind.LEND
+                TxType.DEBT_BORROW -> DebtEventKind.BORROW
+                TxType.DEBT_REPAY_IN -> DebtEventKind.REPAY_IN
+                else -> DebtEventKind.REPAY_OUT
+            }
+            DebtEvent(
+                counterpartyId = counterpartyId,
+                currencyCode = currencyByAccount[transaction.accountId].orEmpty(),
+                dateMillis = transaction.date,
+                deltaMinor = delta,
+                kind = kind,
+            )
+        }
+    val adjustmentEvents = adjustments
+        .filterNot { it.deleted }
+        .map { adjustment ->
+            DebtEvent(
+                counterpartyId = adjustment.counterpartyId,
+                currencyCode = adjustment.currencyCode,
+                dateMillis = adjustment.date,
+                deltaMinor = adjustment.amountMinor,
+                kind = when (DebtAdjustmentKind.fromWire(adjustment.kind)) {
+                    DebtAdjustmentKind.OPENING_BALANCE -> DebtEventKind.OPENING_BALANCE
+                    DebtAdjustmentKind.WRITE_OFF -> DebtEventKind.WRITE_OFF
+                },
+            )
+        }
+    val events = transactionEvents + adjustmentEvents
+    val deltas = events.map { DebtCalculator.Delta(it.counterpartyId, it.currencyCode, it.deltaMinor) }
+    val todayStart = ProfitAndLoss.todayStartMillis(zone)
+    val today = Instant.ofEpochMilli(todayStart).atZone(zone).toLocalDate()
+    return DebtLedgerData(
+        deltas = deltas,
+        events = events,
+        overdueDays = overdueDates(
+            transactions = transactions,
+            adjustments = adjustments,
+            balances = DebtCalculator.balances(deltas),
+            todayStartMillis = todayStart,
+            currencyCodeOfAccount = { accountId -> currencyByAccount[accountId].orEmpty() },
+        ).mapValues { (_, dueMillis) ->
+            val due = Instant.ofEpochMilli(dueMillis).atZone(zone).toLocalDate()
+            CounterpartyDebtHistory.closedDaysDelta(today, due)
+        },
+    )
+}
+
+/**
+ * Строки списка долгов по контрагентам: остатки по валютам — по модулю
+ * по убыванию, просрочки приписаны по id. Удалённые контрагенты скрыты,
+ * архивные остаются.
+ */
+fun debtsRows(
+    counterparties: List<CounterpartyEntity>,
+    deltas: List<DebtCalculator.Delta>,
+    overdueDays: Map<String, Int>,
+): List<DebtsRow> {
+    val balancesByCounterparty = DebtCalculator.balances(deltas).groupBy { it.counterpartyId }
+    return counterparties
+        .filterNot { it.deleted }
+        .map { counterparty ->
+            DebtsRow(
+                counterparty = counterparty,
+                balances = balancesByCounterparty[counterparty.id].orEmpty()
+                    .sortedByDescending { abs(it.balanceMinor) },
+                overdueDays = overdueDays[counterparty.id],
+            )
+        }
+}
