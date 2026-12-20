@@ -73,9 +73,36 @@ Expeysi — Android-приложение совместного учёта до�
 
 - `./gradlew :app:assembleDebug` — собрать debug APK
 - `./gradlew :app:testDebugUnitTest --tests "*<TestClass>*"` — точечные JVM-тесты без screenshot-тестов
-- `adb -s <serial> install -r <apk>` — установка на конкретный запущенный эмулятор
 
 SDK находится через `android/local.properties` (`sdk.dir=...`), файл в `.gitignore`.
+
+### Android CLI (`android`)
+
+Главный инструмент для работы с эмуляторами, устройствами, APK и Android-документацией —
+CLI `android` (инструкции и полный список команд — в скилле `android-cli`). Он быстрее
+и выразительнее adb; adb оставляем только для того, чего в CLI нет (например,
+`pidof`, `force-stop`). Если CLI не в PATH — установить по инструкции скилла.
+
+- `android emulator list` / `android emulator start <avd>` / `android emulator stop <avd>` —
+  управление AVD (запуск новых эмуляторов по-прежнему только по явной просьбе пользователя).
+- `android install --device=<serial> android/app/build/outputs/apk/debug/app-debug.apk` —
+  установка APK (быстрее `adb install -r`).
+- `android run --device=<serial> ...` — установи и запусти приложение одним действием.
+- `android layout --device=<serial> --pretty` — JSON-дерево UI: самопроверка экрана без
+  скриншотов (что показалось, какие тексты/элементы кликабельны). `--full` — все элементы,
+  `--flat` — плоский список.
+- `android screen capture --device=<serial> -o <file>` — скриншот экрана (это не
+  screenshot-тесты, запрет ниже их не касается); `--annotate` — разметка для тапов.
+- `android input tap/text/scroll/swipe/key --device=<serial> ...` — тапы, ввод текста,
+  скроллы и нажатия клавиш.
+- `android preview render` — рендер Compose `@Preview` в PNG без эмулятора и IDE.
+- `android analyze <apk|aab>` — разбор артефакта: разрешения, оптимизация, размер.
+- `android docs search "<keywords>"` — поиск по официальной документации Android,
+  всегда актуальнее знаний модели.
+
+С несколькими подключёнными устройствами всегда указывай `--device=<serial>`
+(серийники — `adb devices`); без флага device выбирается автоматически, только
+когда устройство одно.
 
 ## Проверка изменений
 
@@ -98,7 +125,9 @@ SDK находится через `android/local.properties` (`sdk.dir=...`), ф
 - При изменениях UI перед показом пользователю, а при остальных изменениях
   Android-приложения после успешных проверок автоматически устанавливай
   свежую debug-сборку на все уже запущенные эмуляторы через
-  `adb -s <serial> install -r <apk>`. Проверь результат на каждом эмуляторе.
+  `android install --device=<serial> <apk>` (Android CLI, см. «Команды»).
+  Проверь результат на каждом эмуляторе: приложение запущено и нужный экран
+  показался — `android layout` / `android screen capture`.
   Не устанавливай на физические устройства и не стирай данные приложения.
   Если запущенных эмуляторов нет, сообщи об этом.
 - Если одна проверка упала 2 раза подряд: остановись, покажи ошибку и
