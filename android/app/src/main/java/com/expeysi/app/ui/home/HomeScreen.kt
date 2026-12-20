@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
@@ -71,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,20 +86,19 @@ import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.domain.CategoryShares
-import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.domain.WindowSums
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.FeedDebtBalance
+import com.expeysi.app.ui.common.FeedTransactionContent
 import com.expeysi.app.ui.common.categoriesLabel
 import com.expeysi.app.ui.common.categoryDisplayName
 import com.expeysi.app.ui.common.operationsLabel
-import com.expeysi.app.ui.debts.DebtIcon
 import com.expeysi.app.ui.debts.debtKindLabelRes
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
-import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
@@ -160,6 +159,7 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HomeContent(
         state = state,
+        feedDebts = viewModel.feedDebts.collectAsStateWithLifecycle().value,
         actions = HomeActions(
             onMenuClick = onMenuClick,
             onAddClick = onAddClick,
@@ -184,6 +184,7 @@ fun HomeScreen(
 fun HomeContent(
     state: HomeUiState,
     actions: HomeActions,
+    feedDebts: Map<String, FeedDebtBalance> = emptyMap(),
 ) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -260,8 +261,9 @@ fun HomeContent(
                     }
                     IconButton(onClick = actions.onDebtsClick) {
                         Icon(
-                            Icons.Filled.Handshake,
+                            painter = painterResource(R.drawable.ic_money_bag),
                             contentDescription = stringResource(R.string.debts_title),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
@@ -414,22 +416,6 @@ fun HomeContent(
                     transactions.forEachIndexed { index, item ->
                         item(key = item.transaction.id) {
                             val txType = TxType.fromWire(item.transaction.type)
-                            // Одиночная нога зачисления показывается как доход,
-                            // списание — как расход. Долговая операция — знак
-                            // движения денег счёта, но нейтральный цвет: долг
-                            // не доход и не расход (см. ProfitAndLoss).
-                            val legIsIncome = txType == TxType.INCOME ||
-                                item.isTransfer &&
-                                !item.isTransferPair &&
-                                txType == TxType.TRANSFER_IN ||
-                                txType.isDebt &&
-                                !DebtCalculator.isOutgoing(txType)
-                            // Псевдо-строка учтённого списания — часть P&L: у неё
-                            // обычная раскраска знака. Долговые потоки денег и
-                            // свёрнутые пары нейтральны.
-                            val neutralAmount = item.isTransferPair ||
-                                txType.isDebt &&
-                                !item.isWriteOffEntry
                             val debtLabel = debtKindLabelRes(txType)
                             Column(modifier = Modifier.animateItem()) {
                                 if (index > 0) {
@@ -452,80 +438,52 @@ fun HomeContent(
                                         .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (item.isWriteOffEntry) {
-                                        CategoryIcon(item.categoryIconKey, item.categoryColorKey)
-                                    } else if (txType.isDebt) {
-                                        DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
-                                    } else {
-                                        CategoryIcon(
-                                            if (item.isTransfer) IconCatalog.TRANSFER_KEY else item.categoryIconKey,
-                                            item.categoryColorKey,
-                                        )
-                                    }
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(horizontal = 16.dp),
-                                    ) {
-                                        Text(
-                                            when {
-                                                item.isWriteOffEntry -> stringResource(R.string.debts_write_off_category)
-                                                item.isTransfer -> stringResource(R.string.transfer_title)
-                                                debtLabel != null -> stringResource(debtLabel)
-                                                else -> item.categoryName.ifBlank { stringResource(R.string.report_uncategorized) }
-                                            },
-                                            style = MaterialTheme.typography.bodyLarge,
-                                        )
-                                        Text(
-                                            listOfNotNull(
-                                                item.counterpartyName.ifBlank { null },
-                                                // Долг закрыт списанием: денег в ленте
-                                                // за ним не придёт, показываем это.
-                                                if (item.isDebtWrittenOff) {
-                                                    stringResource(R.string.debts_feed_written_off)
-                                                } else {
-                                                    null
+                                    FeedTransactionContent(item, txType, feedDebts[item.transaction.id]) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(horizontal = 16.dp),
+                                        ) {
+                                            Text(
+                                                when {
+                                                    item.isWriteOffEntry -> stringResource(R.string.debts_write_off_category)
+                                                    item.isTransfer -> stringResource(R.string.transfer_title)
+                                                    debtLabel != null -> stringResource(debtLabel)
+                                                    else -> item.categoryName.ifBlank { stringResource(R.string.report_uncategorized) }
                                                 },
-                                                if (item.isTransfer) {
-                                                    Transfers.directionLabel(
-                                                        item.transaction,
-                                                        item.accountName,
-                                                        item.counterpartAccountName,
-                                                    ).ifBlank { null }
-                                                } else if (showAccountName) {
-                                                    item.accountName.ifBlank { null }
-                                                } else {
-                                                    null
-                                                },
-                                                Instant.ofEpochMilli(item.transaction.date)
-                                                    .atZone(zone)
-                                                    .format(timeFormatter),
-                                                item.transaction.note.ifBlank { null },
-                                            ).joinToString(" · "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                                style = MaterialTheme.typography.bodyLarge,
+                                            )
+                                            Text(
+                                                listOfNotNull(
+                                                    item.counterpartyName.ifBlank { null },
+                                                    // Долг закрыт списанием: денег в ленте
+                                                    // за ним не придёт, показываем это.
+                                                    if (item.isDebtWrittenOff) {
+                                                        stringResource(R.string.debts_feed_written_off)
+                                                    } else {
+                                                        null
+                                                    },
+                                                    if (item.isTransfer) {
+                                                        Transfers.directionLabel(
+                                                            item.transaction,
+                                                            item.accountName,
+                                                            item.counterpartAccountName,
+                                                        ).ifBlank { null }
+                                                    } else if (showAccountName) {
+                                                        item.accountName.ifBlank { null }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    Instant.ofEpochMilli(item.transaction.date)
+                                                        .atZone(zone)
+                                                        .format(timeFormatter),
+                                                    item.transaction.note.ifBlank { null },
+                                                ).joinToString(" · "),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = when {
-                                            // Свёрнутая пара нейтральна: это перемещение,
-                                            // а не доход и не расход.
-                                            item.isTransferPair ->
-                                                "${Money.formatAuto(item.transaction.amountMinor)} ${item.currencySymbol}"
-                                            // Одиночная нога и долговая операция показывают движение
-                                            // денег счёта: зачисление — плюс, списание — минус.
-                                            else -> (if (legIsIncome) "+" else "−") +
-                                                "${Money.formatAuto(item.transaction.amountMinor)} ${item.currencySymbol}"
-                                        },
-                                        style = MaterialTheme.typography.titleMedium,
-                                        // Долговые потоки нейтральны по цвету, но со своим
-                                        // знаком; учтённые списания — обычная раскраска P&L.
-                                        color = if (!neutralAmount && legIsIncome) {
-                                            LocalFinanceColors.current.income
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                    )
                                 }
                             }
                         }

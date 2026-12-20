@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -71,6 +72,7 @@ import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.add.CalculatorDialog
 import com.expeysi.app.ui.add.accountSheetGroups
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.debtSecondaryAmountText
 import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
 import java.time.LocalDate
@@ -265,6 +267,21 @@ fun DebtOperationScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions.Default,
                 )
+                // Погашение с известным остатком пары: чип подставляет его целиком.
+                // Смена направления на «залезть в долг» прячет чип — он не про заем.
+                if (viewModel.canUseFullBalance(liveBalance)) {
+                    AssistChip(
+                        onClick = viewModel::onFullBalanceClick,
+                        label = {
+                            Text(
+                                stringResource(
+                                    R.string.debts_full_amount,
+                                    debtSecondaryAmountText(abs(liveBalance), selectedCode, amountSymbol),
+                                ),
+                            )
+                        },
+                    )
+                }
                 if (viewModel.dueDateVisible(liveBalance)) {
                     DueDateRow(
                         dueDate = dueDate,
@@ -493,8 +510,8 @@ fun DebtOperationScreen(
     }
 
     flipWarning?.let { preview ->
-        val beforeText = signedAmountText(preview.before, amountSymbol)
-        val afterText = signedAmountText(preview.after, amountSymbol)
+        val beforeText = debtSecondaryAmountText(preview.before, selectedCode, amountSymbol)
+        val afterText = debtSecondaryAmountText(preview.after, selectedCode, amountSymbol)
         AlertDialog(
             onDismissRequest = viewModel::dismissFlip,
             title = { Text(stringResource(R.string.debts_flip_title)) },
@@ -507,13 +524,6 @@ fun DebtOperationScreen(
             },
         )
     }
-}
-
-/** Остаток со знаком: минус у отрицательного, плюс опускается. */
-private fun signedAmountText(minor: Long, symbol: String): String = if (minor >= 0) {
-    AmountFormat.withCurrency(minor, symbol)
-} else {
-    "\u2212" + AmountFormat.withCurrency(abs(minor), symbol)
 }
 
 /** Дата и время операции: два центральных кликабельных столбца. */

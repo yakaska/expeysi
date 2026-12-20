@@ -29,6 +29,7 @@ import com.expeysi.app.domain.TransferFees
 import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.UiText
+import com.expeysi.app.ui.common.observeFeedDebts
 import com.expeysi.app.ui.debts.currencyCodeOfAccount
 import com.expeysi.app.ui.home.FeedEntries
 import com.expeysi.app.ui.home.TransactionItem
@@ -107,6 +108,8 @@ class HistoryViewModel @Inject constructor(
     debtAdjustmentDao: DebtAdjustmentDao,
     transactionDao: TransactionDao,
 ) : ViewModel() {
+    internal val feedDebts = observeFeedDebts(transactionDao, debtAdjustmentDao, accountDao, balanceDao)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val balanceId: String? = savedStateHandle["balanceId"]
     private val accountId: String? = savedStateHandle["accountId"]

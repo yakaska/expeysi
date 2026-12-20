@@ -149,43 +149,4 @@ class CounterpartyViewModel @Inject constructor(
             }
         }
     }
-
-    private val _deleteState = MutableStateFlow<DeleteRequest?>(null)
-    val deleteState: StateFlow<DeleteRequest?> = _deleteState.asStateFlow()
-
-    /** Клик по «Удалить»: сначала проверка — история или остаток запрещают. */
-    fun requestDelete() {
-        viewModelScope.launch {
-            val blocked = transactionDao.hasActiveForCounterparty(counterpartyId) ||
-                debtAdjustmentDao.hasActiveForCounterparty(counterpartyId) ||
-                uiState.value.summaries.any { it.balanceMinor != 0L }
-            _deleteState.value = DeleteRequest(blocked = blocked)
-        }
-    }
-
-    data class DeleteRequest(val blocked: Boolean)
-
-    fun dismissDelete() {
-        _deleteState.value = null
-    }
-
-    /** Удаление разрешено: мягкое удаление контрагента и синхронизация. */
-    fun confirmDelete() {
-        _deleteState.value = null
-        viewModelScope.launch {
-            val current = uiState.value.counterparty ?: return@launch
-            val deleted = current.copy(deleted = true, updatedAt = System.currentTimeMillis())
-            counterpartyDao.upsert(deleted)
-            syncEngine.uploadCounterparty(deleted)
-        }
-    }
-
-    fun toggleArchive() {
-        viewModelScope.launch {
-            val current = uiState.value.counterparty ?: return@launch
-            val updated = current.copy(archived = !current.archived, updatedAt = System.currentTimeMillis())
-            counterpartyDao.upsert(updated)
-            syncEngine.uploadCounterparty(updated)
-        }
-    }
 }

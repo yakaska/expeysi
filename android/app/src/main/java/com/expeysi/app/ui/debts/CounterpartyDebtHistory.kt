@@ -13,73 +13,25 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
-/**
- * Чистая логика истории контрагента: вид операции, тон и знак строки
- * (направление наличных, а не остаток долга), бегущий остаток после каждой
- * операции, сводки по валютам и статус срока возврата. Здесь нет Compose:
- * расчёт живёт в ViewModel, экран только отображает готовые значения.
- */
+/** Per-currency debt history and running balances. */
 object CounterpartyDebtHistory {
 
     /** Вид долговой операции: транзакции дают первые четыре, корректировки — последние два. */
-    enum class DebtOpKind {
-        LEND,
-        BORROW,
-        REPAY_IN,
-        REPAY_OUT,
+    enum class DebtOpKind(val transactionType: TxType? = null) {
+        LEND(TxType.DEBT_LEND),
+        BORROW(TxType.DEBT_BORROW),
+        REPAY_IN(TxType.DEBT_REPAY_IN),
+        REPAY_OUT(TxType.DEBT_REPAY_OUT),
         WRITE_OFF,
         OPENING_BALANCE,
     }
 
-    /** Из долгового типа транзакции: null — тип не долговая операция. */
-    fun debtKindOf(type: TxType): DebtOpKind? = when (type) {
-        TxType.DEBT_LEND -> DebtOpKind.LEND
-        TxType.DEBT_BORROW -> DebtOpKind.BORROW
-        TxType.DEBT_REPAY_IN -> DebtOpKind.REPAY_IN
-        TxType.DEBT_REPAY_OUT -> DebtOpKind.REPAY_OUT
-        else -> null
-    }
+    fun debtKindOf(type: TxType): DebtOpKind? = DebtOpKind.entries.firstOrNull { it.transactionType == type }
 
     /** Из вида корректировки. */
     fun debtKindOf(kind: DebtAdjustmentKind): DebtOpKind = when (kind) {
         DebtAdjustmentKind.OPENING_BALANCE -> DebtOpKind.OPENING_BALANCE
         DebtAdjustmentKind.WRITE_OFF -> DebtOpKind.WRITE_OFF
-    }
-
-    /** Направление наличных строки: зелёное «пришли», красное «ушли» или нейтральное. */
-    enum class DebtHistoryTone { POSITIVE, NEGATIVE, NEUTRAL }
-
-    /** Знак суммы строки: «+», «−» или null — суммы без знака (наличных нет). */
-    enum class DebtHistorySign { PLUS, MINUS }
-
-    /**
-     * Семантика строки истории: цвет суммы с иконкой и знак. Карта одна
-     * на весь экран: тон идёт от потока наличных.
-     */
-    data class DebtRowSemantics(val tone: DebtHistoryTone, val sign: DebtHistorySign?)
-
-    /**
-     * Тон и знак по виду операции и вкладу в остаток:
-     * - выданный долг и отправленное погашение — деньги ушли: минус, красный;
-     * - взятый долг и полученное погашение — деньги пришли: плюс, зелёный;
-     * - списание — наличных нет: нейтрально и без знака;
-     * - начальный остаток — наличных нет: нейтрально, знак по вкладу
-     *   (плюс — контрагент должен, минус — должен я).
-     */
-    fun debtRowSemantics(kind: DebtOpKind, deltaMinor: Long): DebtRowSemantics = when (kind) {
-        DebtOpKind.LEND, DebtOpKind.REPAY_OUT -> DebtRowSemantics(
-            tone = DebtHistoryTone.NEGATIVE,
-            sign = DebtHistorySign.MINUS,
-        )
-        DebtOpKind.BORROW, DebtOpKind.REPAY_IN -> DebtRowSemantics(
-            tone = DebtHistoryTone.POSITIVE,
-            sign = DebtHistorySign.PLUS,
-        )
-        DebtOpKind.WRITE_OFF -> DebtRowSemantics(tone = DebtHistoryTone.NEUTRAL, sign = null)
-        DebtOpKind.OPENING_BALANCE -> DebtRowSemantics(
-            tone = DebtHistoryTone.NEUTRAL,
-            sign = if (deltaMinor >= 0) DebtHistorySign.PLUS else DebtHistorySign.MINUS,
-        )
     }
 
     /** Подпись вида операции: «Долг выдан», «Погашение получено»… */
@@ -181,7 +133,11 @@ object CounterpartyDebtHistory {
         val dueStatus: DebtDueStatus?,
     )
 
-    /** Сводка пары «контрагент × валюта»: остаток и итоги потоков наличных. */
+    /**
+     * Сводка пары «контрагент × валюта»: остаток и итоги потоков наличных.
+     * Производные [repaidProgress] и [pairDue] заполняет свёртка — расчёт
+     * живёт здесь же, в чистой логике, экран только отображает.
+     */
     data class DebtCurrencySummary(
         val currencyCode: String,
         val balanceMinor: Long,
@@ -195,11 +151,40 @@ object CounterpartyDebtHistory {
         val repaidOutMinor: Long,
         /** Последняя операция, обнулившая остаток; null — долг не закрыт. */
         val closingOp: DebtOp?,
+        /** Ход погашения: доля 0..1; null — бара не будет. */
+        val repaidProgress: Float? = null,
+        /** Ближайший неоплаченный срок пары; null — его нет или долг закрыт. */
+        val pairDue: DebtPairDue? = null,
     ) {
         val isSettled: Boolean get() = balanceMinor == 0L
 
         /** Дата закрытия долга: у закрытого пары — дата последней обнулившей операции. */
         val closingDate: Long? get() = closingOp?.date
+    }
+
+    /** Ближайший неоплаченный срок пары «контрагент × валюта». */
+    data class DebtPairDue(
+        /** Дата срока в millis. */
+        val dueDate: Long,
+        /** Просрочка в днях: 0 — срок ещё не прошёл. */
+        val overdueDays: Int,
+    )
+
+    /**
+     * Ход погашения по паре «контрагент × валюта»: доля погашенного,
+     * repaid / (repaid + |остаток|) — repaidIn для «мне должны», repaidOut
+     * для «я должен». null — погашений ещё нет или пара закрыта: бара нет.
+     */
+    fun repayProgress(summary: DebtCurrencySummary): Float? = when {
+        summary.isSettled -> null
+        summary.balanceMinor > 0L -> repayFraction(summary.repaidInMinor, summary.balanceMinor)
+        else -> repayFraction(summary.repaidOutMinor, -summary.balanceMinor)
+    }
+
+    /** Доля погашения: знаменатель не нулевой при repaid > 0, результат в 0..1. */
+    private fun repayFraction(repaidMinor: Long, remainingMinor: Long): Float? = when {
+        repaidMinor <= 0L -> null
+        else -> (repaidMinor.toFloat() / (repaidMinor + remainingMinor).toFloat()).coerceIn(0f, 1f)
     }
 
     /** Результат свёртки истории контрагента. */
@@ -239,7 +224,7 @@ object CounterpartyDebtHistory {
 
         val summaries = accumulators
             .map { (code, acc) ->
-                DebtCurrencySummary(
+                val summary = DebtCurrencySummary(
                     currencyCode = code,
                     balanceMinor = acc.balance,
                     lentMinor = acc.lent,
@@ -247,6 +232,18 @@ object CounterpartyDebtHistory {
                     borrowedMinor = acc.borrowed,
                     repaidOutMinor = acc.repaidOut,
                     closingOp = closingOpByCurrency[code],
+                )
+                // Производные сводки считаются в той же чистой логике.
+                val closingLocal = summary.closingDate
+                    ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+                summary.copy(
+                    repaidProgress = repayProgress(summary),
+                    pairDue = pairDue(
+                        ordered.filter { it.currencyCode == code },
+                        closingLocal,
+                        today,
+                        zone,
+                    ),
                 )
             }
             .sortedByDescending { abs(it.balanceMinor) }
@@ -272,6 +269,31 @@ object CounterpartyDebtHistory {
                 ?.maxOf { it.closingDate ?: 0L },
         )
     }
+
+    /**
+     * Ближайший неоплаченный срок пары: самый ранний срок среди операций
+     * «выдан/взят» этой валюты, пока пара не закрыта (у закрытой все
+     * статусы уже Closed). null — сроков нет или долг закрыт.
+     */
+    private fun pairDue(
+        currencyOps: List<DebtOp>,
+        closingDate: LocalDate?,
+        today: LocalDate,
+        zone: ZoneId,
+    ): DebtPairDue? = currencyOps
+        .asSequence()
+        .filter { it.kind == DebtOpKind.LEND || it.kind == DebtOpKind.BORROW }
+        .mapNotNull { op ->
+            val date = op.dueDate ?: return@mapNotNull null
+            val status = dueStatus(
+                Instant.ofEpochMilli(date).atZone(zone).toLocalDate(),
+                closingDate,
+                today,
+            )
+            (status as? DebtDueStatus.Open)?.let { date to it.overdueDays }
+        }
+        .minByOrNull { (date, _) -> date }
+        ?.let { (date, overdueDays) -> DebtPairDue(dueDate = date, overdueDays = overdueDays) }
 
     /** Накопитель одной пары «контрагент × валюта» внутри свёртки. */
     private class Accumulator {

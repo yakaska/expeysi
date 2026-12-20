@@ -38,6 +38,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.math.abs
 
 /**
  * Единая форма долговых операций: выдать долг, взять в долг, погасить.
@@ -78,6 +79,13 @@ class DebtOperationViewModel @Inject constructor(
      */
     private val routeAmountMinor: Long =
         savedStateHandle.get<String>("amount").orEmpty().toLongOrNull() ?: 0L
+
+    /**
+     * Переданный остаток только отмечает вход из погашения.
+     * Саму сумму берём из актуального баланса пары.
+     */
+    val fullBalanceMinor: Long =
+        savedStateHandle.get<String>("fullBalance").orEmpty().toLongOrNull() ?: 0L
 
     private val userId: String = authRepository.userId ?: "local"
 
@@ -242,6 +250,12 @@ class DebtOperationViewModel @Inject constructor(
                 _selectedAccountId.value = lastUsed?.id ?: candidates.firstOrNull()?.id
             }
         }
+        viewModelScope.launch {
+            restoreLastCounterparty(isEdit, routeCounterpartyId, _counterpartyId) {
+                val lastId = selectionStore.counterpartyId(userId) ?: return@restoreLastCounterparty null
+                restorableCounterpartyId(lastId, counterpartyDao.byId(lastId))
+            }
+        }
     }
 
     /** Счета для шторки: валюта фиксирована — остаются только её счета. */
@@ -262,6 +276,19 @@ class DebtOperationViewModel @Inject constructor(
 
     fun onAmountChange(value: String) {
         _amountText.value = Money.formatInput(value)
+    }
+
+    fun canUseFullBalance(balance: Long): Boolean {
+        if (fullBalanceMinor <= 0L || balance == 0L) return false
+        val kind = operationKind(balance)
+        return kind == TxType.DEBT_REPAY_IN || kind == TxType.DEBT_REPAY_OUT
+    }
+
+    fun onFullBalanceClick() {
+        val balance = liveBalance.value
+        if (canUseFullBalance(balance)) {
+            _amountText.value = Money.formatInput(Money.formatAuto(abs(balance)))
+        }
     }
 
     /** Смена направления: счёт, сумма и срок остаются, kind пересчитается. */
@@ -395,6 +422,7 @@ class DebtOperationViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
             )
             transactionDao.upsert(transaction)
+            if (!isEdit) selectionStore.selectCounterparty(userId, counterpartyId)
             syncEngine.uploadTransaction(transaction)
             _saved.value = true
         }
@@ -414,4 +442,20 @@ class DebtOperationViewModel @Inject constructor(
             _saved.value = true
         }
     }
+}
+
+internal fun restorableCounterpartyId(lastId: String?, candidate: CounterpartyEntity?): String? = candidate
+    ?.takeIf { it.id.isNotBlank() && it.id == lastId && !it.archived && !it.deleted }
+    ?.id
+
+internal suspend fun restoreLastCounterparty(
+    isEdit: Boolean,
+    routeId: String,
+    selection: MutableStateFlow<String?>,
+    load: suspend () -> String?,
+) {
+    if (isEdit || routeId.isNotEmpty() || selection.value != null) return
+    val restored = load() ?: return
+    // Пока Room читала запись, пользователь мог выбрать или создать контрагента.
+    selection.compareAndSet(null, restored)
 }

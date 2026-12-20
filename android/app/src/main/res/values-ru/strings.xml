@@ -297,6 +297,7 @@
     <string name="common_edit">Редактировать</string>
     <string name="debts_title">Долги</string>
     <string name="debts_add_cd">Добавить долговую операцию</string>
+    <string name="debts_close_actions">Закрыть меню долговых операций</string>
     <!-- Заголовки формы долговой операции (вместо общих add_title_*). -->
     <string name="debts_operation_add_title">Новая долговая операция</string>
     <string name="debts_operation_edit_title">Правка долговой операции</string>
@@ -309,12 +310,9 @@
     <string name="debts_more_count">+%1$d</string>
     <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
     <string name="debts_total_none">—</string>
-    <!-- %1$s — сумма с символом валюты. -->
-    <string name="debts_row_owed_to_me">Вам должны %1$s</string>
-    <string name="debts_row_owed_by_me">Вы должны %1$s</string>
     <string name="debts_row_settled">Расчёты закрыты</string>
-    <!-- %1$d — число закрытых контрагентов. -->
-    <string name="debts_section_settled">Закрытые (%1$d)</string>
+    <string name="debts_no_debts">Нет долгов</string>
+    <string name="debts_mutual">Взаимные долги</string>
     <!-- Сортировка списка долгов. -->
     <string name="debts_sort_name">По имени</string>
     <string name="debts_sort_balance">По остатку</string>
@@ -324,12 +322,8 @@
     <!-- Подписи стороны долга: табы фильтра и одноимённые ячейки карточки итогов. -->
     <string name="debts_filter_to_me">Мне должны</string>
     <string name="debts_filter_by_me">Я должен</string>
-    <!-- Подпись под итогами: закрытые и архивные строки секций скрыты, но в сумме есть. -->
-    <string name="debts_totals_include_archived">В итогах учтены закрытые и архивные контрагенты</string>
+    <string name="debts_totals_include_archived">В итогах учтены архивные контрагенты</string>
     <string name="debts_section_archive">Архив</string>
-    <string name="debts_overdue">Просрочено</string>
-    <!-- %1$s — дата возврата долга. -->
-    <string name="debts_due_label">Срок: %1$s</string>
     <string name="debts_action_lend">Дать</string>
     <string name="debts_action_borrow">Взять</string>
     <string name="debts_action_repay">Погасить</string>
@@ -343,12 +337,16 @@
     <string name="debts_due_date">Срок возврата</string>
     <string name="debts_due_empty">Не задан</string>
     <string name="debts_due_clear_cd">Убрать срок</string>
+    <!-- Чип repay-флоу: подставить остаток пары целиком. -->
+    <string name="debts_full_amount">Весь остаток · %1$s</string>
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">Срок уже прошёл</string>
     <string name="debts_no_counterparties">Пока нет контрагентов. Сначала добавьте человека или компанию.</string>
     <string name="debts_kind_lend">Долг выдан</string>
     <string name="debts_kind_borrow">Долг взят</string>
     <string name="debts_kind_repay_in">Погашение получено</string>
+    <string name="debts_money_received_cd">Деньги получены, %1$s</string>
+    <string name="debts_money_sent_cd">Деньги отправлены, %1$s</string>
     <string name="debts_kind_repay_out">Погашение отправлено</string>
     <string name="debts_kind_write_off">Списание</string>
     <!-- Пометка долговой операции в лентах операций: её долг закрыт списанием. -->
@@ -367,16 +365,9 @@
     <string name="counterparty_edit_title">Изменить контрагента</string>
     <string name="counterparty_type_person">Человек</string>
     <string name="counterparty_type_company">Компания</string>
-    <string name="counterparty_menu_archive">Архивировать</string>
-    <string name="counterparty_menu_unarchive">Разархивировать</string>
-    <string name="counterparty_menu_cd">Ещё</string>
+    <string name="counterparty_action_receive">Получить</string>
     <string name="counterparty_archived_hint">Контрагент заархивирован и скрыт из списка долгов.</string>
-    <string name="counterparty_history_title">История</string>
     <string name="counterparty_history_empty">Долговых операций пока нет.</string>
-    <string name="counterparty_delete_title">Удалить контрагента?</string>
-    <string name="counterparty_delete_text">Контрагент исчезнет из списка.</string>
-    <string name="counterparty_delete_blocked_text">Удалить нельзя: у контрагента остаток или история. Вместо удаления его можно заархивировать.</string>
-    <string name="counterparty_settled_paid">Расчёты закрыты, долг полностью возвращён</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Закрыт %1$s</string>
     <string name="counterparty_closed_on_time">Закрыт вовремя</string>
@@ -401,19 +392,22 @@
         <item quantity="many">Просрочено на %1$d дней</item>
         <item quantity="other">Просрочено на %1$d дня</item>
     </plurals>
-    <!-- %1$s и %2$s — суммы с символом валюты: выдано и получено погашений. -->
-    <string name="counterparty_summary_given_repaid">Выдано %1$s · Погашено %2$s</string>
-    <!-- %1$s и %2$s — суммы с символом валюты: взято и отправлено погашений. -->
-    <string name="counterparty_summary_taken_repaid">Взято %1$s · Погашено %2$s</string>
-    <!-- %1$s и %2$s — суммы с символом валюты: выдано и возвращено. -->
-    <string name="counterparty_summary_given_returned">Выдано %1$s · Возвращено %2$s</string>
-    <!-- %1$s — бегущий остаток долга после операции. -->
-    <string name="counterparty_balance_label">Остаток: %1$s</string>
+    <!-- %1$s и %2$s — суммы с символом валюты: уже погашено и всего по стороне долга. -->
     <!-- %1$s — дата первой долговой операции. -->
     <string name="counterparty_subtitle_since">Долг с %1$s</string>
-    <!-- %1$s — дата первой операции, %2$s — дата закрытия долга. -->
-    <string name="counterparty_subtitle_closed">Долг с %1$s, закрыт %2$s</string>
     <string name="counterparty_debt_closed">Долг закрыт</string>
+    <!-- Текст расшаривания остатка: шапка, обе стороны и союз. -->
+    <!-- Строка валюты в карточке: срок пары и бегущий остаток в истории. -->
+    <string name="counterparty_due_date">Вернуть до %1$s</string>
+    <!-- %1$s — бегущий остаток долга после операции. -->
+    <string name="counterparty_row_balance">= %1$s</string>
+    <!-- Свёрнутая и развёрнутая карточка больше трёх валют. -->
+    <string name="counterparty_more_currencies">Ещё %1$d</string>
+    <string name="counterparty_show_less">Свернуть</string>
+    <!-- Активный фильтр истории над списком: выбранная валюта и снятие. -->
+    <string name="counterparty_showing">Показано: %1$s</string>
+    <string name="counterparty_filter_by_currency">Фильтр истории по %1$s</string>
+    <string name="counterparty_filter_clear_cd">Сбросить фильтр по валюте</string>
     <plurals name="common_operations">
         <item quantity="one">%1$d операция</item>
         <item quantity="few">%1$d операции</item>
