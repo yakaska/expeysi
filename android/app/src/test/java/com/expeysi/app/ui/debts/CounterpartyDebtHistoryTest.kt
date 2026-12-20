@@ -1,22 +1,20 @@
 package com.expeysi.app.ui.debts
 
+import com.expeysi.app.domain.TxType
+import com.expeysi.app.ui.common.CashFlow
+import com.expeysi.app.ui.common.cashFlow
+import com.expeysi.app.ui.common.debtSecondaryMagnitude
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtCurrencySummary
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtDueStatus
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistorySign
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistoryTone
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOp
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOpKind
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtPairDue
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.closedDaysDelta
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.debtRowSemantics
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.dueStatus
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.fold
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.isRunningBalanceVisible
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.repayProgress
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -54,57 +52,25 @@ class CounterpartyDebtHistoryTest {
         dueDate = dueDate,
     )
 
-    /* ------------------------------- Тон и знак ------------------------------- */
-
     @Test
-    fun `выданный долг - мне должны растёт - плюс и зелёный`() {
-        val semantics = debtRowSemantics(DebtOpKind.LEND, 50_000)
-        assertEquals(DebtHistoryTone.POSITIVE, semantics.tone)
-        assertEquals(DebtHistorySign.PLUS, semantics.sign)
-    }
-
-    @Test
-    fun `полученное погашение - мне должны убывает - минус и красный`() {
-        val semantics = debtRowSemantics(DebtOpKind.REPAY_IN, -30_000)
-        assertEquals(DebtHistoryTone.NEGATIVE, semantics.tone)
-        assertEquals(DebtHistorySign.MINUS, semantics.sign)
-    }
-
-    @Test
-    fun `взятый долг - я должен растёт - минус и красный`() {
-        val semantics = debtRowSemantics(DebtOpKind.BORROW, -50_000)
-        assertEquals(DebtHistoryTone.NEGATIVE, semantics.tone)
-        assertEquals(DebtHistorySign.MINUS, semantics.sign)
-    }
-
-    @Test
-    fun `отправленное погашение - я должен убывает - плюс и зелёный`() {
-        val semantics = debtRowSemantics(DebtOpKind.REPAY_OUT, 30_000)
-        assertEquals(DebtHistoryTone.POSITIVE, semantics.tone)
-        assertEquals(DebtHistorySign.PLUS, semantics.sign)
-    }
-
-    @Test
-    fun `списание - наличных нет - нейтрально и без знака`() {
-        val semantics = debtRowSemantics(DebtOpKind.WRITE_OFF, 50_000)
-        assertEquals(DebtHistoryTone.NEUTRAL, semantics.tone)
-        assertNull(semantics.sign)
-    }
-
-    @Test
-    fun `начальный остаток - наличных нет - нейтрально, знак по вкладу`() {
-        assertEquals(
-            DebtHistorySign.PLUS,
-            debtRowSemantics(DebtOpKind.OPENING_BALANCE, 50_000).sign,
+    fun `денежные операции сохраняют тип и направление потока по счёту`() {
+        val cases = listOf(
+            Triple(DebtOpKind.LEND, TxType.DEBT_LEND, CashFlow.OUT),
+            Triple(DebtOpKind.BORROW, TxType.DEBT_BORROW, CashFlow.IN),
+            Triple(DebtOpKind.REPAY_IN, TxType.DEBT_REPAY_IN, CashFlow.IN),
+            Triple(DebtOpKind.REPAY_OUT, TxType.DEBT_REPAY_OUT, CashFlow.OUT),
         )
-        assertEquals(
-            DebtHistorySign.MINUS,
-            debtRowSemantics(DebtOpKind.OPENING_BALANCE, -50_000).sign,
-        )
-        assertEquals(
-            DebtHistoryTone.NEUTRAL,
-            debtRowSemantics(DebtOpKind.OPENING_BALANCE, 50_000).tone,
-        )
+        for ((kind, type, flow) in cases) {
+            assertEquals(kind, CounterpartyDebtHistory.debtKindOf(type))
+            assertEquals(type, kind.transactionType)
+            assertEquals(flow, kind.transactionType?.cashFlow())
+        }
+    }
+
+    @Test
+    fun `списание и начальный остаток не двигают деньги`() {
+        assertNull(DebtOpKind.WRITE_OFF.transactionType)
+        assertNull(DebtOpKind.OPENING_BALANCE.transactionType)
     }
 
     /* ----------------------------- Ход погашения ----------------------------- */
@@ -364,27 +330,32 @@ class CounterpartyDebtHistoryTest {
     /* ------------------------- Линия бегущего остатка ------------------------- */
 
     @Test
-    fun `линия остатка скрыта, когда совпадает с суммой строки`() {
-        // Выдача: «+50 000» при остатке 50 000 — первая операция, линия не нужна.
-        assertFalse(isRunningBalanceVisible(DebtHistorySign.PLUS, 50_000, 50_000))
-        assertTrue(isRunningBalanceVisible(DebtHistorySign.PLUS, 50_000, 60_000))
-        // Полученное погашение: «−30 000» при остатке −30 000 — тоже скрыта.
-        assertFalse(isRunningBalanceVisible(DebtHistorySign.MINUS, -30_000, -30_000))
-        assertTrue(isRunningBalanceVisible(DebtHistorySign.MINUS, -30_000, -10_000))
+    fun `остаток выдачи положительный без плюса при исходящем потоке`() {
+        val row = fold(listOf(op("lend", at(0), DebtOpKind.LEND, 50_000)), today, zone).rows.single()
+        assertEquals(CashFlow.OUT, row.op.kind.transactionType?.cashFlow())
+        assertEquals(50_000L, row.runningBalanceMinor)
+        assertEquals("500\u00A0VND", debtSecondaryMagnitude(row.runningBalanceMinor, "VND", "₫"))
     }
 
     @Test
-    fun `линия строки без знака сравнивается по модулю`() {
-        // Списание знака не имеет: сравнение по модулю суммы строки.
-        assertFalse(isRunningBalanceVisible(null, 40_000, 40_000))
-        assertTrue(isRunningBalanceVisible(null, 40_000, 0L))
-    }
-
-    @Test
-    fun `начальный остаток в минус сравнивается со суммой минус`() {
-        // Знак начального остатка отрицательный: сравнение с суммой «−70 000».
-        assertFalse(isRunningBalanceVisible(DebtHistorySign.MINUS, -70_000, -70_000))
-        assertTrue(isRunningBalanceVisible(DebtHistorySign.MINUS, -70_000, -50_000))
+    fun `погашение обнуляет долг и сохраняет знаки обоих потоков`() {
+        val result = fold(
+            listOf(
+                op("borrow", at(-1), DebtOpKind.BORROW, -50_000),
+                op("repay", at(0), DebtOpKind.REPAY_OUT, 50_000),
+            ),
+            today,
+            zone,
+        )
+        val rows = result.rows.associateBy { it.op.id }
+        val borrow = rows.getValue("borrow")
+        val repay = rows.getValue("repay")
+        assertEquals(CashFlow.IN, borrow.op.kind.transactionType?.cashFlow())
+        assertEquals(-50_000L, borrow.runningBalanceMinor)
+        assertEquals("500\u00A0₽", debtSecondaryMagnitude(borrow.runningBalanceMinor, "RUB", "₽"))
+        assertEquals(CashFlow.OUT, repay.op.kind.transactionType?.cashFlow())
+        assertEquals(0L, repay.runningBalanceMinor)
+        assertEquals("0\u00A0₽", debtSecondaryMagnitude(repay.runningBalanceMinor, "RUB", "₽"))
     }
 
     /* ------------------------------ Дата закрытия ----------------------------- */

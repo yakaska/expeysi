@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.abs
@@ -26,7 +27,7 @@ import kotlin.math.abs
  */
 private data class DebtLedger(
     val deltas: List<DebtCalculator.Delta>,
-    val overdueCounterpartyIds: Set<String>,
+    val overdueDays: Map<String, Int>,
 )
 
 @HiltViewModel
@@ -68,14 +69,20 @@ class DebtsViewModel @Inject constructor(
         val currencyByAccount = accounts.associate { it.id to currencyCodeOfAccount(it, balancesById) }
         val deltas = DebtCalculator.transactionDeltas(transactions, { currencyByAccount[it].orEmpty() }) +
             DebtCalculator.adjustmentDeltas(adjustments)
+        val todayStart = ProfitAndLoss.todayStartMillis(zone)
+        val today = Instant.ofEpochMilli(todayStart).atZone(zone).toLocalDate()
         DebtLedger(
             deltas = deltas,
-            overdueCounterpartyIds = overdueCounterpartyIds(
+            overdueDays = overdueDates(
                 transactions = transactions,
+                adjustments = adjustments,
                 balances = DebtCalculator.balances(deltas),
-                todayStartMillis = ProfitAndLoss.todayStartMillis(zone),
+                todayStartMillis = todayStart,
                 currencyCodeOfAccount = { accountId -> currencyByAccount[accountId].orEmpty() },
-            ),
+            ).mapValues { (_, dueMillis) ->
+                val due = Instant.ofEpochMilli(dueMillis).atZone(zone).toLocalDate()
+                CounterpartyDebtHistory.closedDaysDelta(today, due)
+            },
         )
     }
 
@@ -95,35 +102,15 @@ class DebtsViewModel @Inject constructor(
                     counterparty = counterparty,
                     balances = balancesByCounterparty[counterparty.id].orEmpty()
                         .sortedByDescending { abs(it.balanceMinor) },
-                    overdue = counterparty.id in ledger.overdueCounterpartyIds,
+                    overdueDays = ledger.overdueDays[counterparty.id],
                 )
             }
-        val active = rows.filterNot { it.counterparty.archived }
-        val (open, settled) = active.partition { !debtsRowDisplay(it.balances).settled }
-        // Фильтр стороны применяется к открытым строкам: секции «Закрытые»
-        // и «Архив» остаются как есть. Сортировка — внутри каждой секции.
-        // sideCounts считает те же строки до фильтра: подписи сегментов и
-        // пустое состояние фильтра показывают весь разрез.
-        DebtsUiState(
-            rows = sortDebtsRows(filterDebtsRows(open, sideFilter), sort),
-            settled = sortDebtsRows(settled, sort),
-            archived = sortDebtsRows(rows.filter { it.counterparty.archived }, sort),
-            totals = debtsTotals(rows),
-            currencySymbols = currencySymbols,
-            sideCounts = DebtsSideCounts(
-                all = open.size,
-                owedToMe = open.count { row -> row.balances.any { it.balanceMinor > 0L } },
-                owedByMe = open.count { row -> row.balances.any { it.balanceMinor < 0L } },
-            ),
-            sideFilter = sideFilter,
-            sort = sort,
-        )
+        debtsUiState(rows, currencySymbols, sort, sideFilter)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = DebtsUiState(
             rows = emptyList(),
-            settled = emptyList(),
             archived = emptyList(),
             totals = DebtsTotals(emptyMap(), emptyMap()),
             currencySymbols = emptyMap(),

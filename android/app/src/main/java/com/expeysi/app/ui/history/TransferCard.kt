@@ -41,6 +41,9 @@ import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.RateQuote
 import com.expeysi.app.domain.TxType
+import com.expeysi.app.ui.common.CashFlow
+import com.expeysi.app.ui.common.cashFlow
+import com.expeysi.app.ui.common.signedAmountText
 import com.expeysi.app.ui.home.TransactionItem
 import com.expeysi.app.ui.home.TransferAccount
 import com.expeysi.app.ui.home.TransferCard
@@ -48,7 +51,7 @@ import com.expeysi.app.ui.home.TransferSide
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.ExpeysiTheme
-import com.expeysi.app.ui.theme.LocalFinanceColors
+import com.expeysi.app.ui.theme.toColors
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -90,18 +93,18 @@ internal fun TransferCardRow(
     signed: Boolean,
     onClick: () -> Unit,
 ) {
-    val incoming = card.ownSide == TransferSide.DESTINATION
+    val flow = when {
+        !signed -> null
+        card.ownSide == TransferSide.DESTINATION -> TxType.TRANSFER_IN.cashFlow()
+        else -> TxType.TRANSFER_OUT.cashFlow()
+    }
     val conversion = isConversion(
         sourceCode = card.sourceCurrencyCode,
         receivedCode = card.receivedCurrencyCode,
         sourceSymbol = card.sourceCurrencySymbol,
         receivedSymbol = card.receivedCurrencySymbol,
     )
-    val amountColor = when {
-        !signed -> MaterialTheme.colorScheme.onSurface
-        incoming -> LocalFinanceColors.current.income
-        else -> LocalFinanceColors.current.expense
-    }
+    val amountColor = flow?.toColors()?.amount ?: MaterialTheme.colorScheme.onSurface
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -132,8 +135,7 @@ internal fun TransferCardRow(
                         Text(
                             text = conversionAmountLine(
                                 card = card,
-                                signed = signed,
-                                incoming = incoming,
+                                flow = flow,
                                 arrowColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                             style = MaterialTheme.typography.bodyLarge,
@@ -143,7 +145,7 @@ internal fun TransferCardRow(
                         )
                     } else {
                         Text(
-                            text = singleAmountLine(card, signed, incoming),
+                            text = singleAmountLine(card, flow),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = amountColor,
@@ -326,51 +328,49 @@ private fun rateQuoteOrNull(card: TransferCard): RateQuote? {
 }
 
 /** Conversion amount: sent semi-bold, received regular, muted arrow between them. */
+@Composable
 private fun conversionAmountLine(
     card: TransferCard,
-    signed: Boolean,
-    incoming: Boolean,
+    flow: CashFlow?,
     arrowColor: Color,
 ): AnnotatedString {
-    val sentPrefix = if (signed && !incoming) "−" else ""
-    val receivedPrefix = if (signed && incoming) "+" else ""
+    val sentText = card.sentMinor?.let {
+        signedAmountText(flow?.takeIf { it == CashFlow.OUT }, legAmountText(it, card.sourceCurrencyCode, card.sourceCurrencySymbol))
+    }
+    val receivedText = card.receivedMinor?.let {
+        signedAmountText(flow?.takeIf { it == CashFlow.IN }, legAmountText(it, card.receivedCurrencyCode, card.receivedCurrencySymbol))
+    }
     return buildAnnotatedString {
-        card.sentMinor?.let { sent ->
+        sentText?.let { sent ->
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                append(sentPrefix + legAmountText(sent, card.sourceCurrencyCode, card.sourceCurrencySymbol))
+                append(sent)
             }
             withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = arrowColor)) {
                 append(" → ")
             }
         }
-        card.receivedMinor?.let { received ->
+        receivedText?.let { received ->
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) {
-                append(
-                    receivedPrefix + legAmountText(
-                        received,
-                        card.receivedCurrencyCode,
-                        card.receivedCurrencySymbol,
-                    ),
-                )
+                append(received)
             }
         }
     }
 }
 
 /** Same-currency amount: one number, neutral unless shown in an account history. */
+@Composable
 private fun singleAmountLine(
     card: TransferCard,
-    signed: Boolean,
-    incoming: Boolean,
+    flow: CashFlow?,
 ): String {
     val sent = card.sentMinor
         ?.let { legAmountText(it, card.sourceCurrencyCode, card.sourceCurrencySymbol) }
     val received = card.receivedMinor
         ?.let { legAmountText(it, card.receivedCurrencyCode, card.receivedCurrencySymbol) }
-    return when {
-        signed && !incoming -> sent?.let { "−$it" } ?: received.orEmpty()
-        signed -> received?.let { "+$it" } ?: sent.orEmpty()
-        else -> sent ?: received.orEmpty()
+    return when (flow) {
+        CashFlow.OUT -> sent?.let { signedAmountText(flow, it) } ?: received.orEmpty()
+        CashFlow.IN -> received?.let { signedAmountText(flow, it) } ?: sent.orEmpty()
+        null -> sent ?: received.orEmpty()
     }
 }
 

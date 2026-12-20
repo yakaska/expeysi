@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -61,17 +60,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.DebtWriteOffs
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TransferFees
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.FeedDebtBalance
+import com.expeysi.app.ui.common.FeedTransactionContent
 import com.expeysi.app.ui.common.SegmentedTabsRow
 import com.expeysi.app.ui.common.SubtitleTopBar
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.common.categoryDisplayName
-import com.expeysi.app.ui.debts.DebtIcon
 import com.expeysi.app.ui.debts.debtKindLabelRes
 import com.expeysi.app.ui.home.FeedEntries
 import com.expeysi.app.ui.home.TransactionItem
@@ -97,6 +96,7 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val feedDebts by viewModel.feedDebts.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
     val customRange by viewModel.customRange.collectAsStateWithLifecycle()
     val selectedTypes by viewModel.selectedTypes.collectAsStateWithLifecycle()
@@ -278,6 +278,7 @@ fun HistoryScreen(
                         state.items,
                         onItemClick,
                         detailListState,
+                        feedDebts = feedDebts,
                         accountId = state.accountId,
                     )
                 }
@@ -302,6 +303,7 @@ fun HistoryScreen(
                             state.items,
                             onItemClick,
                             historyListState,
+                            feedDebts = feedDebts,
                             transferOnly = state.isTransferOnly,
                             accountId = state.accountId,
                         )
@@ -327,6 +329,7 @@ private fun TransactionList(
     items: List<TransactionItem>,
     onItemClick: (id: String, isDebt: Boolean) -> Unit,
     listState: LazyListState,
+    feedDebts: Map<String, FeedDebtBalance>,
     /** Отчёт переводов: все операции — переводы, дата видна из стик-заголовка дня. */
     transferOnly: Boolean = false,
     /**
@@ -405,6 +408,7 @@ private fun TransactionList(
                             }
                             HistoryRow(
                                 item = entry.item,
+                                debt = feedDebts[entry.item.transaction.id],
                                 accountId = accountId,
                                 // Псевдо-строка учтённого списания не кликабельна:
                                 // записи в БД за ней нет, а маршрут правки
@@ -451,6 +455,7 @@ private fun TransactionList(
                                         TransferGroupChildRow {
                                             HistoryRow(
                                                 item = member,
+                                                debt = null,
                                                 accountId = accountId,
                                                 onClick = {
                                                     // Члены серии — только переводы, долгом быть не может.
@@ -472,6 +477,7 @@ private fun TransactionList(
 @Composable
 private fun HistoryRow(
     item: TransactionItem,
+    debt: FeedDebtBalance?,
     accountId: String?,
     onClick: (() -> Unit)?,
 ) {
@@ -492,17 +498,6 @@ private fun HistoryRow(
         }
     }
     val txType = TxType.fromWire(item.transaction.type)
-    // Счётная сторона: доход — приход; долговая операция сохраняет знак
-    // движения денег счёта (+/−), но цвет у неё нейтральный: долг не доход
-    // и не расход (см. ProfitAndLoss). Псевдо-строка учтённого списания —
-    // часть P&L с обычной раскраской знака.
-    val isIncome = txType == TxType.INCOME ||
-        txType.isDebt &&
-        !DebtCalculator.isOutgoing(txType)
-    // Долговые потоки денег и свёрнутые пары нейтральны по цвету.
-    val neutralAmount = item.isTransferPair ||
-        txType.isDebt &&
-        !item.isWriteOffEntry
     val debtLabel = debtKindLabelRes(txType)
     Row(
         modifier = Modifier
@@ -518,55 +513,39 @@ private fun HistoryRow(
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (txType.isDebt) {
-            DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
-        } else {
-            // У псевдо-строки списания ключ иконки — DebtWriteOffs.ICON_KEY.
-            CategoryIcon(item.categoryIconKey, item.categoryColorKey)
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 16.dp),
-        ) {
-            Text(
-                when {
-                    item.isWriteOffEntry -> stringResource(R.string.debts_write_off_category)
-                    debtLabel != null -> stringResource(debtLabel)
-                    else -> item.categoryName.ifBlank { stringResource(R.string.report_uncategorized) }
-                },
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                listOfNotNull(
-                    item.counterpartyName.ifBlank { null },
-                    // Долг закрыт списанием: денег в ленте за ним не
-                    // придёт, показываем это.
-                    if (item.isDebtWrittenOff) {
-                        stringResource(R.string.debts_feed_written_off)
-                    } else {
-                        null
+        FeedTransactionContent(item, txType, debt) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    when {
+                        item.isWriteOffEntry -> stringResource(R.string.debts_write_off_category)
+                        debtLabel != null -> stringResource(debtLabel)
+                        else -> item.categoryName.ifBlank { stringResource(R.string.report_uncategorized) }
                     },
-                    item.accountName.ifBlank { null },
-                    dateTextOf(item.transaction.date),
-                    item.transaction.note.ifBlank { null },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    listOfNotNull(
+                        item.counterpartyName.ifBlank { null },
+                        // Долг закрыт списанием: денег в ленте за ним не
+                        // придёт, показываем это.
+                        if (item.isDebtWrittenOff) {
+                            stringResource(R.string.debts_feed_written_off)
+                        } else {
+                            null
+                        },
+                        item.accountName.ifBlank { null },
+                        dateTextOf(item.transaction.date),
+                        item.transaction.note.ifBlank { null },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        Text(
-            text = (if (isIncome) "+" else "−") +
-                "${Money.formatAuto(item.transaction.amountMinor)} ${item.currencySymbol}",
-            style = MaterialTheme.typography.titleMedium,
-            // Долговые потоки нейтральны по цвету, но со своим знаком;
-            // учтённые списания — обычная раскраска P&L.
-            color = if (!neutralAmount && isIncome) {
-                LocalFinanceColors.current.income
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
     }
 }
 

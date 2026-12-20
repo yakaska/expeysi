@@ -24,3 +24,14 @@ firebase-debug.log
 
 # Локальные тестовые выгрузки
 docs/*.csv
+
+# OpenCode: коммитятся конфиги (opencode.json, agents/, plugins/),
+# runtime-артефакты (сессии, логи, снапшоты) — не коммитим
+.opencode/sessions/
+.opencode/log/
+.opencode/logs/
+.opencode/snapshots/
+.opencode/state/
+.opencode/shell-snapshots/
+.opencode/temp/
+

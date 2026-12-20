@@ -36,6 +36,7 @@ import com.expeysi.app.domain.TxSum
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.domain.WindowSums
 import com.expeysi.app.ui.common.UiText
+import com.expeysi.app.ui.common.observeFeedDebts
 import com.expeysi.app.ui.debts.currencyCodeOfAccount
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -205,6 +206,8 @@ class HomeViewModel @Inject constructor(
     private val analysisRepository: AnalysisRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+    internal val feedDebts = observeFeedDebts(transactionDao, debtAdjustmentDao, accountDao, balanceDao)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val zone: ZoneId = ZoneId.systemDefault()
     private val _importState = MutableStateFlow(ImportUiState())

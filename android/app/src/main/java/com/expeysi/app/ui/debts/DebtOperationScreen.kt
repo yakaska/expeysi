@@ -72,6 +72,7 @@ import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.add.CalculatorDialog
 import com.expeysi.app.ui.add.accountSheetGroups
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.debtSecondaryAmountText
 import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
 import java.time.LocalDate
@@ -275,7 +276,7 @@ fun DebtOperationScreen(
                             Text(
                                 stringResource(
                                     R.string.debts_full_amount,
-                                    AmountFormat.withCurrency(abs(liveBalance), amountSymbol),
+                                    debtSecondaryAmountText(abs(liveBalance), selectedCode, amountSymbol),
                                 ),
                             )
                         },
@@ -509,8 +510,8 @@ fun DebtOperationScreen(
     }
 
     flipWarning?.let { preview ->
-        val beforeText = signedAmountText(preview.before, amountSymbol)
-        val afterText = signedAmountText(preview.after, amountSymbol)
+        val beforeText = debtSecondaryAmountText(preview.before, selectedCode, amountSymbol)
+        val afterText = debtSecondaryAmountText(preview.after, selectedCode, amountSymbol)
         AlertDialog(
             onDismissRequest = viewModel::dismissFlip,
             title = { Text(stringResource(R.string.debts_flip_title)) },
@@ -523,13 +524,6 @@ fun DebtOperationScreen(
             },
         )
     }
-}
-
-/** Остаток со знаком: минус у отрицательного, плюс опускается. */
-private fun signedAmountText(minor: Long, symbol: String): String = if (minor >= 0) {
-    AmountFormat.withCurrency(minor, symbol)
-} else {
-    "\u2212" + AmountFormat.withCurrency(abs(minor), symbol)
 }
 
 /** Дата и время операции: два центральных кликабельных столбца. */

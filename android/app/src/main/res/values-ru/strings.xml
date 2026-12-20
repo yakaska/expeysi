@@ -311,8 +311,8 @@
     <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
     <string name="debts_total_none">—</string>
     <string name="debts_row_settled">Расчёты закрыты</string>
-    <!-- %1$d — число закрытых контрагентов. -->
-    <string name="debts_section_settled">Закрытые (%1$d)</string>
+    <string name="debts_no_debts">Нет долгов</string>
+    <string name="debts_mutual">Взаимные долги</string>
     <!-- Сортировка списка долгов. -->
     <string name="debts_sort_name">По имени</string>
     <string name="debts_sort_balance">По остатку</string>
@@ -322,10 +322,8 @@
     <!-- Подписи стороны долга: табы фильтра и одноимённые ячейки карточки итогов. -->
     <string name="debts_filter_to_me">Мне должны</string>
     <string name="debts_filter_by_me">Я должен</string>
-    <!-- Подпись под итогами: закрытые и архивные строки секций скрыты, но в сумме есть. -->
-    <string name="debts_totals_include_archived">В итогах учтены закрытые и архивные контрагенты</string>
+    <string name="debts_totals_include_archived">В итогах учтены архивные контрагенты</string>
     <string name="debts_section_archive">Архив</string>
-    <string name="debts_overdue">Просрочено</string>
     <string name="debts_action_lend">Дать</string>
     <string name="debts_action_borrow">Взять</string>
     <string name="debts_action_repay">Погасить</string>
@@ -347,6 +345,8 @@
     <string name="debts_kind_lend">Долг выдан</string>
     <string name="debts_kind_borrow">Долг взят</string>
     <string name="debts_kind_repay_in">Погашение получено</string>
+    <string name="debts_money_received_cd">Деньги получены, %1$s</string>
+    <string name="debts_money_sent_cd">Деньги отправлены, %1$s</string>
     <string name="debts_kind_repay_out">Погашение отправлено</string>
     <string name="debts_kind_write_off">Списание</string>
     <!-- Пометка долговой операции в лентах операций: её долг закрыт списанием. -->

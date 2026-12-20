@@ -250,6 +250,12 @@ class DebtOperationViewModel @Inject constructor(
                 _selectedAccountId.value = lastUsed?.id ?: candidates.firstOrNull()?.id
             }
         }
+        viewModelScope.launch {
+            restoreLastCounterparty(isEdit, routeCounterpartyId, _counterpartyId) {
+                val lastId = selectionStore.counterpartyId(userId) ?: return@restoreLastCounterparty null
+                restorableCounterpartyId(lastId, counterpartyDao.byId(lastId))
+            }
+        }
     }
 
     /** Счета для шторки: валюта фиксирована — остаются только её счета. */
@@ -416,6 +422,7 @@ class DebtOperationViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
             )
             transactionDao.upsert(transaction)
+            if (!isEdit) selectionStore.selectCounterparty(userId, counterpartyId)
             syncEngine.uploadTransaction(transaction)
             _saved.value = true
         }
@@ -435,4 +442,20 @@ class DebtOperationViewModel @Inject constructor(
             _saved.value = true
         }
     }
+}
+
+internal fun restorableCounterpartyId(lastId: String?, candidate: CounterpartyEntity?): String? = candidate
+    ?.takeIf { it.id.isNotBlank() && it.id == lastId && !it.archived && !it.deleted }
+    ?.id
+
+internal suspend fun restoreLastCounterparty(
+    isEdit: Boolean,
+    routeId: String,
+    selection: MutableStateFlow<String?>,
+    load: suspend () -> String?,
+) {
+    if (isEdit || routeId.isNotEmpty() || selection.value != null) return
+    val restored = load() ?: return
+    // Пока Room читала запись, пользователь мог выбрать или создать контрагента.
+    selection.compareAndSet(null, restored)
 }

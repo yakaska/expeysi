@@ -1,13 +1,5 @@
 package com.expeysi.app.ui.debts
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,41 +8,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.CallMade
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -67,17 +48,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -88,21 +67,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.CashFlow
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.cashFlow
+import com.expeysi.app.ui.common.cashFlowIcon
+import com.expeysi.app.ui.common.debtAmountText
+import com.expeysi.app.ui.common.debtBalanceText
+import com.expeysi.app.ui.common.debtIconDescription
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtCurrencySummary
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtDueStatus
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistoryRow
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistorySign
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtHistoryTone
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOp
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOpKind
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.debtKindLabelRes
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.debtRowSemantics
 import com.expeysi.app.ui.debts.CounterpartyDebtHistory.fold
-import com.expeysi.app.ui.debts.CounterpartyDebtHistory.isRunningBalanceVisible
 import com.expeysi.app.ui.theme.ExpeysiTheme
-import com.expeysi.app.ui.theme.FinanceColors
-import com.expeysi.app.ui.theme.LocalFinanceColors
+import com.expeysi.app.ui.theme.toColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -168,7 +148,6 @@ private fun CounterpartyContent(
     onRepayClick: (direction: DebtDirection, currency: String, amount: Long, fullBalance: Long) -> Unit,
     initialCurrencyFilter: String = "",
 ) {
-    val financeColors = LocalFinanceColors.current
     val counterparty = state.counterparty
     val repay: (DebtCurrencySummary) -> Unit = { target ->
         onRepayClick(
@@ -182,16 +161,10 @@ private fun CounterpartyContent(
     var currencyFilter by rememberSaveable { mutableStateOf(initialCurrencyFilter) }
 
     DebtScaffold(
-        state = state,
-        onBack = onBack,
-        snackbarHostState = snackbarHostState,
-        actions = { dismiss ->
-            DebtActions(
-                currencyFilter = currencyFilter,
-                onDismiss = dismiss,
-                onLendClick = onLendClick,
-            )
-        },
+        topBar = { CounterpartyTopBar(state = state, onBack = onBack) },
+        onLendClick = { lend -> onLendClick(lend, currencyFilter) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        showActions = counterparty != null,
     ) { innerPadding ->
         if (counterparty == null) {
             // Контрагент удалён на другом устройстве: экран пуст сразу после синка.
@@ -232,7 +205,6 @@ private fun CounterpartyContent(
                     item(key = "summary") {
                         SummaryCard(
                             state = state,
-                            financeColors = financeColors,
                             selectedCurrency = currencyFilter,
                             onSelectCurrency = { code -> currencyFilter = if (currencyFilter == code) "" else code },
                             onRepay = repay,
@@ -281,7 +253,7 @@ private fun CounterpartyContent(
                                 HistoryRow(
                                     row = row,
                                     currencySymbols = state.currencySymbols,
-                                    financeColors = financeColors,
+                                    settled = state.summaries.any { it.currencyCode == row.op.currencyCode && it.isSettled },
                                     onClick = {
                                         if (row.op.isAdjustment) {
                                             onAdjustmentClick(row.op.id)
@@ -367,7 +339,6 @@ private fun CounterpartyTopBar(
 @Composable
 private fun SummaryCard(
     state: CounterpartyUiState,
-    financeColors: FinanceColors,
     selectedCurrency: String,
     onSelectCurrency: (String) -> Unit,
     onRepay: (DebtCurrencySummary) -> Unit,
@@ -419,7 +390,6 @@ private fun SummaryCard(
                     CurrencyRow(
                         summary = summary,
                         currencySymbols = state.currencySymbols,
-                        financeColors = financeColors,
                         // Одна валюта — фильтра нет, строка не кликабельна.
                         selectable = state.summaries.size >= 2,
                         selected = selectedCurrency == summary.currencyCode,
@@ -449,7 +419,6 @@ private fun SummaryCard(
 private fun CurrencyRow(
     summary: DebtCurrencySummary,
     currencySymbols: Map<String, String>,
-    financeColors: FinanceColors,
     selectable: Boolean,
     selected: Boolean,
     showSideLabel: Boolean,
@@ -459,7 +428,7 @@ private fun CurrencyRow(
     val symbol = currencySymbols[summary.currencyCode] ?: summary.currencyCode
     val filterCd = stringResource(R.string.counterparty_filter_by_currency, summary.currencyCode)
     val owesYou = summary.balanceMinor > 0L
-    val sideColor = if (owesYou) financeColors.income else financeColors.expense
+    val sideColor = (if (owesYou) CashFlow.IN else CashFlow.OUT).toColors(neutral = summary.isSettled).amount
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -573,108 +542,6 @@ private fun CurrencyRow(
     }
 }
 
-@Composable
-private fun DebtScaffold(
-    state: CounterpartyUiState,
-    onBack: () -> Unit,
-    snackbarHostState: SnackbarHostState,
-    actions: @Composable (dismiss: () -> Boolean) -> Unit,
-    content: @Composable (PaddingValues) -> Unit,
-) {
-    var expanded by rememberSaveable(state.counterparty?.id) { mutableStateOf(false) }
-    val visibility = remember(state.counterparty?.id) { MutableTransitionState(expanded) }
-    visibility.targetState = expanded
-    val menuActive = expanded || visibility.currentState || !visibility.isIdle
-    val rotation by animateFloatAsState(if (expanded) 45f else 0f, label = "fabRotation")
-    BackHandler(enabled = menuActive) { expanded = false }
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = if (menuActive) Modifier.clearAndSetSemantics {} else Modifier,
-            topBar = { CounterpartyTopBar(state = state, onBack = onBack) },
-            // Резервируем место над кнопкой для Snackbar.
-            floatingActionButton = { Spacer(Modifier.size(56.dp)) },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            content = content,
-        )
-        if (state.counterparty == null) return@Box
-        if (menuActive) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .clearAndSetSemantics {}
-                    .clickable(interactionSource = null, indication = null) { expanded = false },
-            )
-        }
-        Box(
-            modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(16.dp),
-            contentAlignment = Alignment.BottomEnd,
-        ) {
-            AnimatedVisibility(
-                visibleState = visibility,
-                modifier = Modifier.padding(bottom = 68.dp),
-                enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
-            ) {
-                actions {
-                    val wasOpen = expanded
-                    expanded = false
-                    wasOpen
-                }
-            }
-            FloatingActionButton(
-                onClick = { if (expanded || visibility.isIdle) expanded = !expanded },
-                shape = CircleShape,
-            ) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = stringResource(if (expanded) R.string.debts_close_actions else R.string.debts_add_cd),
-                    modifier = Modifier.rotate(rotation),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DebtActionButton(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        shape = CircleShape,
-        modifier = Modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Text(label, modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
-@Composable
-private fun DebtActions(
-    currencyFilter: String,
-    onDismiss: () -> Boolean,
-    onLendClick: (lend: Boolean, currency: String) -> Unit,
-) {
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        DebtActionButton(Icons.AutoMirrored.Filled.CallMade, stringResource(R.string.debts_action_lend)) {
-            if (!onDismiss()) return@DebtActionButton
-            onLendClick(true, currencyFilter)
-        }
-        DebtActionButton(Icons.Filled.CallReceived, stringResource(R.string.debts_action_borrow)) {
-            if (!onDismiss()) return@DebtActionButton
-            onLendClick(false, currencyFilter)
-        }
-    }
-}
-
 /** Чип активного фильтра валют: «Показано: ₽ ×»; крестик снимает фильтр. */
 @Composable
 private fun ActiveFilterChip(
@@ -699,24 +566,24 @@ private fun ActiveFilterChip(
 }
 
 /**
- * Строка истории: смысловая иконка по виду операции, под названием время,
- * заметка и отметка срока; справа знаковая сумма, а ниже — бегущий остаток,
- * когда он отличается от суммы строки. Знак и цвет — по вкладу в остаток.
+ * Цвет суммы и иконки идут от потока наличных; остаток ниже — свой знак.
+ * У начального остатка наличных нет: знак суммы читается по вкладу в остаток,
+ * цвет остаётся нейтральным.
  */
 @Composable
-private fun HistoryRow(
+internal fun HistoryRow(
     row: DebtHistoryRow,
     currencySymbols: Map<String, String>,
-    financeColors: FinanceColors,
+    settled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val semantics = debtRowSemantics(row.op.kind, row.op.deltaMinor)
-    val color = when (semantics.tone) {
-        DebtHistoryTone.POSITIVE -> financeColors.income
-        DebtHistoryTone.NEGATIVE -> financeColors.expense
-        DebtHistoryTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val type = row.op.kind.transactionType
+    val flow = type?.cashFlow()
+    val colors = flow?.toColors(neutral = settled)
+    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
+    val currency = row.op.currencyCode
+    val symbol = currencySymbols[currency] ?: currency
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -724,7 +591,18 @@ private fun HistoryRow(
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
     ) {
-        DebtIcon(icon = historyIcon(row.op.kind), tint = color)
+        Icon(
+            imageVector = type?.cashFlowIcon ?: when (row.op.kind) {
+                DebtOpKind.WRITE_OFF -> Icons.Filled.Block
+                else -> Icons.Filled.Flag
+            },
+            contentDescription = flow?.debtIconDescription(row.op.deltaMinor, currency),
+            tint = colors?.icon ?: neutral,
+            modifier = Modifier
+                .size(40.dp)
+                .background(colors?.container ?: neutral.copy(alpha = 0.08f), CircleShape)
+                .padding(10.dp),
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -743,19 +621,20 @@ private fun HistoryRow(
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            val symbol = currencySymbols[row.op.currencyCode] ?: row.op.currencyCode
             Text(
-                text = amountText(semantics.sign, abs(row.op.deltaMinor), symbol),
+                text = debtAmountText(
+                    flow,
+                    row.op.deltaMinor,
+                    symbol,
+                    signFromDelta = row.op.kind == DebtOpKind.OPENING_BALANCE,
+                ),
                 style = MaterialTheme.typography.titleMedium,
-                color = color,
+                fontWeight = if (flow != null) FontWeight.SemiBold else null,
+                color = colors?.amount ?: neutral,
             )
-            // Первая операция не повторяет себя: остаток равен её сумме.
-            if (isRunningBalanceVisible(semantics.sign, row.op.deltaMinor, row.runningBalanceMinor)) {
+            if (flow != null || row.runningBalanceMinor != abs(row.op.deltaMinor)) {
                 Text(
-                    text = stringResource(
-                        R.string.counterparty_row_balance,
-                        balanceText(row.runningBalanceMinor, symbol),
-                    ),
+                    text = debtBalanceText(row.runningBalanceMinor, currency, symbol),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -799,28 +678,6 @@ private fun rowSubtitle(row: DebtHistoryRow) = buildAnnotatedString {
         }
         null -> Unit
     }
-}
-
-private fun historyIcon(kind: DebtOpKind): ImageVector = when (kind) {
-    DebtOpKind.WRITE_OFF -> Icons.Filled.Block
-    DebtOpKind.OPENING_BALANCE -> Icons.Filled.Flag
-    DebtOpKind.REPAY_IN -> Icons.Filled.CallReceived
-    DebtOpKind.REPAY_OUT -> Icons.AutoMirrored.Filled.CallMade
-    DebtOpKind.LEND, DebtOpKind.BORROW -> Icons.Filled.Handshake
-}
-
-/** Знаковая сумма: «+», «−» или без знака, когда наличных нет. */
-private fun amountText(sign: DebtHistorySign?, minor: Long, symbol: String): String = when (sign) {
-    DebtHistorySign.PLUS -> "+"
-    DebtHistorySign.MINUS -> "\u2212"
-    null -> ""
-} + AmountFormat.withCurrency(minor, symbol)
-
-/** Бегущий остаток с символом валюты: минус у долга «я должен», плюс опускается. */
-private fun balanceText(minor: Long, symbol: String): String = if (minor < 0) {
-    "\u2212" + AmountFormat.withCurrency(abs(minor), symbol)
-} else {
-    AmountFormat.withCurrency(minor, symbol)
 }
 
 /* --------------------------------- Previews --------------------------------- */

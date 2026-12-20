@@ -4,9 +4,12 @@ import com.expeysi.app.R
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CounterpartyEntity
+import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.TxType
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOp
+import com.expeysi.app.ui.debts.CounterpartyDebtHistory.DebtOpKind
 import kotlin.math.abs
 
 /** Строка списка долгов: контрагент и его остатки по валютам. */
@@ -18,7 +21,8 @@ data class DebtsRow(
      * У контрагента просроченный срок: долг с датой возврата раньше сегодня,
      * чья пара «контрагент × валюта» ещё не закрыта (см. [overdueCounterpartyIds]).
      */
-    val overdue: Boolean = false,
+    val overdueDays: Int? = null,
+    val overdue: Boolean = overdueDays != null,
 )
 
 /** Сортировка строк списка долгов; по умолчанию — по имени, как в БД. */
@@ -88,15 +92,13 @@ fun sortDebtsRows(rows: List<DebtsRow>, sort: DebtsSort): List<DebtsRow> = when 
 private fun maxBalanceMagnitude(row: DebtsRow): Long = row.balances
     .maxOfOrNull { abs(it.balanceMinor) } ?: 0L
 
-/**
- * Фильтр строк по стороне долга: строка проходит OWED_TO_ME, если хотя бы
- * в одной валюте контрагент должен, OWED_BY_ME — если должен он.
- */
-fun filterDebtsRows(rows: List<DebtsRow>, side: DebtsSideFilter): List<DebtsRow> = when (side) {
-    DebtsSideFilter.ALL -> rows
-    DebtsSideFilter.OWED_TO_ME -> rows.filter { row -> row.balances.any { it.balanceMinor > 0 } }
-    DebtsSideFilter.OWED_BY_ME -> rows.filter { row -> row.balances.any { it.balanceMinor < 0 } }
+private fun DebtsRow.matches(side: DebtsSideFilter): Boolean = when (side) {
+    DebtsSideFilter.ALL -> true
+    DebtsSideFilter.OWED_TO_ME -> balances.any { it.balanceMinor > 0L }
+    DebtsSideFilter.OWED_BY_ME -> balances.any { it.balanceMinor < 0L }
 }
+
+fun filterDebtsRows(rows: List<DebtsRow>, side: DebtsSideFilter): List<DebtsRow> = if (side == DebtsSideFilter.ALL) rows else rows.filter { it.matches(side) }
 
 /**
  * Идентификаторы контрагентов с просроченным сроком: долг с датой возврата
@@ -113,27 +115,57 @@ fun overdueCounterpartyIds(
     balances: List<DebtCalculator.Balance>,
     todayStartMillis: Long,
     currencyCodeOfAccount: (String) -> String,
-): Set<String> {
+): Set<String> = overdueDates(transactions, balances, todayStartMillis, currencyCodeOfAccount).keys
+
+internal fun overdueDates(
+    transactions: List<TransactionEntity>,
+    balances: List<DebtCalculator.Balance>,
+    todayStartMillis: Long,
+    currencyCodeOfAccount: (String) -> String,
+    adjustments: List<DebtAdjustmentEntity> = emptyList(),
+): Map<String, Long> {
     val openPairs = balances
         .filter { it.balanceMinor != 0L }
         .map { it.counterpartyId to it.currencyCode }
         .toSet()
-    return transactions
-        .filter { TxType.fromWire(it.type).isDebt && it.counterpartyId.isNotEmpty() }
-        .mapNotNull { tx ->
-            val dueDate = tx.dueDate ?: return@mapNotNull null
-            if (!DebtCalculator.isOverdue(dueDate, todayStartMillis)) return@mapNotNull null
-            tx.counterpartyId to currencyCodeOfAccount(tx.accountId)
+    val histories = mutableMapOf<Pair<String, String>, MutableList<DebtOp>>()
+    for (tx in transactions) {
+        if (tx.deleted || tx.counterpartyId.isEmpty()) continue
+        val pair = tx.counterpartyId to currencyCodeOfAccount(tx.accountId)
+        if (pair !in openPairs) continue
+        val op = CounterpartyDebtHistory.transactionOp(tx, pair.second) ?: continue
+        histories.getOrPut(pair) { mutableListOf() }.add(op)
+    }
+    for (adjustment in adjustments) {
+        if (adjustment.deleted) continue
+        val pair = adjustment.counterpartyId to adjustment.currencyCode
+        histories[pair]?.add(CounterpartyDebtHistory.adjustmentOp(adjustment))
+    }
+    val dates = mutableMapOf<String, Long>()
+    for ((pair, ops) in histories) {
+        if (ops.none { it.dueDate != null }) continue
+        var balance = 0L
+        var earliest: Long? = null
+        // Порядок совпадает с историей контрагента, включая операции в одну миллисекунду.
+        ops.sortWith(compareBy({ it.date }, { it.updatedAt }, { it.id }))
+        for (op in ops) {
+            val before = balance
+            balance += op.deltaMinor
+            if (balance == 0L || DebtCalculator.flipsSign(before, balance)) earliest = null
+            val due = op.dueDate ?: continue
+            if (op.kind != DebtOpKind.LEND && op.kind != DebtOpKind.BORROW) continue
+            if (balance == 0L || (balance > 0L) != (op.deltaMinor > 0L)) continue
+            if (DebtCalculator.isOverdue(due, todayStartMillis) && (earliest == null || due < earliest)) {
+                earliest = due
+            }
         }
-        .filter { it in openPairs }
-        .map { it.first }
-        .toSet()
+        val due = earliest ?: continue
+        dates[pair.first] = minOf(dates[pair.first] ?: due, due)
+    }
+    return dates
 }
 
-/**
- * Число открытых строк по сторонам фильтра, до его применения: подписи
- * сегментов «Должны мне (1)» и условие пустого состояния фильтра.
- */
+/** «Все» включает и контрагентов без долгов. Смешанные долги учитываются в обоих направлениях. */
 data class DebtsSideCounts(
     val all: Int = 0,
     val owedToMe: Int = 0,
@@ -142,18 +174,38 @@ data class DebtsSideCounts(
 
 data class DebtsUiState(
     val rows: List<DebtsRow>,
-    /** Закрытые контрагенты: ноль во всех валютах, показываются в секции «Закрытые». */
-    val settled: List<DebtsRow>,
     val archived: List<DebtsRow>,
     val totals: DebtsTotals,
     val currencySymbols: Map<String, String>,
-    /** Открытые строки по сторонам, до фильтра: подписи сегментов и пустые состояния. */
+    /** Неархивные строки по сторонам, до фильтра: подписи сегментов и пустые состояния. */
     val sideCounts: DebtsSideCounts = DebtsSideCounts(),
-    /** Фильтр строк по стороне долга: применён к открытым строкам. */
+    /** Фильтр строк по стороне долга: применён к неархивным строкам. */
     val sideFilter: DebtsSideFilter = DebtsSideFilter.ALL,
     /** Выбранная сортировка строк. */
     val sort: DebtsSort = DebtsSort.NAME,
 )
+
+internal fun debtsUiState(
+    rows: List<DebtsRow>,
+    currencySymbols: Map<String, String>,
+    sort: DebtsSort,
+    sideFilter: DebtsSideFilter,
+): DebtsUiState {
+    val (archived, active) = rows.partition { it.counterparty.archived }
+    return DebtsUiState(
+        rows = sortDebtsRows(filterDebtsRows(active, sideFilter), sort),
+        archived = sortDebtsRows(archived, sort),
+        totals = debtsTotals(rows),
+        currencySymbols = currencySymbols,
+        sideCounts = DebtsSideCounts(
+            all = active.size,
+            owedToMe = active.count { it.matches(DebtsSideFilter.OWED_TO_ME) },
+            owedByMe = active.count { it.matches(DebtsSideFilter.OWED_BY_ME) },
+        ),
+        sideFilter = sideFilter,
+        sort = sort,
+    )
+}
 
 /* ----------------------- Отображение остатков строки ----------------------- */
 
@@ -163,9 +215,17 @@ enum class DebtsTone { POSITIVE, NEGATIVE, NEUTRAL }
 /** Как показать строку контрагента: тон цвета сумм и признак закрытого остатка. */
 data class DebtsRowDisplay(
     val tone: DebtsTone,
-    /** Ноль во всех валютах (или операций нет): одна строка «Расчёты закрыты». */
-    val settled: Boolean,
-)
+    val nonZeroBalances: List<DebtCalculator.Balance>,
+) {
+    val settled: Boolean get() = nonZeroBalances.isEmpty()
+    val statusRes: Int
+        get() = when {
+            settled -> R.string.debts_no_debts
+            tone == DebtsTone.POSITIVE -> R.string.debts_filter_to_me
+            tone == DebtsTone.NEGATIVE -> R.string.debts_filter_by_me
+            else -> R.string.debts_mutual
+        }
+}
 
 /**
  * Отображение строки по знаковым остаткам: тон — по направлению. Зелёный —
@@ -183,7 +243,7 @@ fun debtsRowDisplay(balances: List<DebtCalculator.Balance>): DebtsRowDisplay {
     }
     return DebtsRowDisplay(
         tone = tone,
-        settled = nonZero.isEmpty(),
+        nonZeroBalances = nonZero,
     )
 }
 
@@ -191,7 +251,7 @@ fun debtsRowDisplay(balances: List<DebtCalculator.Balance>): DebtsRowDisplay {
 fun counterpartyInitials(name: String): String = name
     .trim()
     .split(Regex("\\s+"))
-    .mapNotNull { word -> word.firstOrNull(Char::isLetter)?.uppercase() }
+    .mapNotNull { word -> word.firstOrNull(Char::isLetterOrDigit)?.uppercase() }
     .take(2)
     .joinToString("")
 

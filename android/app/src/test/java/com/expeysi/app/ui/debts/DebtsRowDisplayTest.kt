@@ -25,6 +25,33 @@ class DebtsRowDisplayTest {
         overdue = overdue,
     )
 
+    @Test
+    fun `все включает новых и погашенных в общей сортировке без архива`() {
+        val fresh = row("1", "Анна")
+        val settled = row("2", "Вера", "RUB" to 0L)
+        val open = row("3", "Борис", "RUB" to 300L)
+        val old = row("4", "Глеб", "RUB" to -100L)
+        val archived = old.copy(counterparty = old.counterparty.copy(archived = true))
+        val state = debtsUiState(listOf(settled, archived, open, fresh), emptyMap(), DebtsSort.NAME, DebtsSideFilter.ALL)
+
+        assertEquals(listOf(fresh, open, settled), state.rows)
+        assertEquals(listOf(archived), state.archived)
+        assertEquals(DebtsSideCounts(all = 3, owedToMe = 1, owedByMe = 0), state.sideCounts)
+        assertEquals(mapOf("RUB" to 100L), state.totals.owedByMe)
+    }
+
+    @Test
+    fun `фильтры направлений исключают пустые и нулевые остатки и сохраняют общие счётчики`() {
+        val mixed = row("1", "Анна", "RUB" to -100L, "USD" to 200L)
+        val rows = listOf(mixed, row("2", "Вера"), row("3", "Борис", "RUB" to 0L))
+
+        for (side in listOf(DebtsSideFilter.OWED_BY_ME, DebtsSideFilter.OWED_TO_ME)) {
+            val state = debtsUiState(rows, emptyMap(), DebtsSort.NAME, side)
+            assertEquals(listOf(mixed), state.rows)
+            assertEquals(DebtsSideCounts(all = 3, owedToMe = 1, owedByMe = 1), state.sideCounts)
+        }
+    }
+
     /* ------------------------------ Тон строки ------------------------------- */
 
     @Test

@@ -13,77 +13,25 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
-/**
- * Чистая логика истории контрагента: вид операции, тон и знак строки по
- * вкладу в остаток долга (как в списке долгов), бегущий остаток после
- * каждой операции, сводки по валютам с ходом погашения и сроком пары,
- * статус срока строк и текст «поделиться балансом». Здесь нет Compose:
- * расчёт живёт в ViewModel, экран только отображает готовые значения.
- */
+/** Per-currency debt history and running balances. */
 object CounterpartyDebtHistory {
 
     /** Вид долговой операции: транзакции дают первые четыре, корректировки — последние два. */
-    enum class DebtOpKind {
-        LEND,
-        BORROW,
-        REPAY_IN,
-        REPAY_OUT,
+    enum class DebtOpKind(val transactionType: TxType? = null) {
+        LEND(TxType.DEBT_LEND),
+        BORROW(TxType.DEBT_BORROW),
+        REPAY_IN(TxType.DEBT_REPAY_IN),
+        REPAY_OUT(TxType.DEBT_REPAY_OUT),
         WRITE_OFF,
         OPENING_BALANCE,
     }
 
-    /** Из долгового типа транзакции: null — тип не долговая операция. */
-    fun debtKindOf(type: TxType): DebtOpKind? = when (type) {
-        TxType.DEBT_LEND -> DebtOpKind.LEND
-        TxType.DEBT_BORROW -> DebtOpKind.BORROW
-        TxType.DEBT_REPAY_IN -> DebtOpKind.REPAY_IN
-        TxType.DEBT_REPAY_OUT -> DebtOpKind.REPAY_OUT
-        else -> null
-    }
+    fun debtKindOf(type: TxType): DebtOpKind? = DebtOpKind.entries.firstOrNull { it.transactionType == type }
 
     /** Из вида корректировки. */
     fun debtKindOf(kind: DebtAdjustmentKind): DebtOpKind = when (kind) {
         DebtAdjustmentKind.OPENING_BALANCE -> DebtOpKind.OPENING_BALANCE
         DebtAdjustmentKind.WRITE_OFF -> DebtOpKind.WRITE_OFF
-    }
-
-    /** Тон строки, идущий от эффекта на остаток долга: доходный, расходный или нейтральный. */
-    enum class DebtHistoryTone { POSITIVE, NEGATIVE, NEUTRAL }
-
-    /** Знак суммы строки: «+», «−» или null — суммы без знака (наличных нет). */
-    enum class DebtHistorySign { PLUS, MINUS }
-
-    /**
-     * Семантика строки истории: цвет суммы с иконкой и знак. Карта одна
-     * на весь экран: тон идёт от эффекта на остаток долга, как в списке долгов.
-     */
-    data class DebtRowSemantics(val tone: DebtHistoryTone, val sign: DebtHistorySign?)
-
-    /**
-     * Тон и знак по виду операции и вкладу в остаток — по вкладу в долг,
-     * а не по потоку наличных (как и в списке долгов):
-     * - выданный долг — «мне должны» растёт: плюс, доходный цвет;
-     * - полученное погашение — «мне должны» убывает: минус, расходный;
-     * - взятый долг — «я должен» растёт: минус, расходный;
-     * - отправленное погашение — «я должен» убывает: плюс, доходный;
-     * - списание — наличных нет: нейтрально и без знака;
-     * - начальный остаток — наличных нет: нейтрально, знак по вкладу
-     *   (плюс — контрагент должен, минус — должен я).
-     */
-    fun debtRowSemantics(kind: DebtOpKind, deltaMinor: Long): DebtRowSemantics = when (kind) {
-        DebtOpKind.LEND, DebtOpKind.REPAY_OUT -> DebtRowSemantics(
-            tone = DebtHistoryTone.POSITIVE,
-            sign = DebtHistorySign.PLUS,
-        )
-        DebtOpKind.BORROW, DebtOpKind.REPAY_IN -> DebtRowSemantics(
-            tone = DebtHistoryTone.NEGATIVE,
-            sign = DebtHistorySign.MINUS,
-        )
-        DebtOpKind.WRITE_OFF -> DebtRowSemantics(tone = DebtHistoryTone.NEUTRAL, sign = null)
-        DebtOpKind.OPENING_BALANCE -> DebtRowSemantics(
-            tone = DebtHistoryTone.NEUTRAL,
-            sign = if (deltaMinor >= 0) DebtHistorySign.PLUS else DebtHistorySign.MINUS,
-        )
     }
 
     /** Подпись вида операции: «Долг выдан», «Погашение получено»… */
@@ -346,21 +294,6 @@ object CounterpartyDebtHistory {
         }
         .minByOrNull { (date, _) -> date }
         ?.let { (date, overdueDays) -> DebtPairDue(dueDate = date, overdueDays = overdueDays) }
-
-    /**
-     * Линия «= остаток» у строки истории: скрыта, когда бегущий остаток
-     * совпадает с самой суммой строки — первая операция не повторяет себя.
-     * У сумм без знака сравнение по модулю.
-     */
-    fun isRunningBalanceVisible(
-        sign: DebtHistorySign?,
-        deltaMinor: Long,
-        runningBalanceMinor: Long,
-    ): Boolean = runningBalanceMinor != when (sign) {
-        DebtHistorySign.PLUS -> abs(deltaMinor)
-        DebtHistorySign.MINUS -> -abs(deltaMinor)
-        null -> abs(deltaMinor)
-    }
 
     /** Накопитель одной пары «контрагент × валюта» внутри свёртки. */
     private class Accumulator {

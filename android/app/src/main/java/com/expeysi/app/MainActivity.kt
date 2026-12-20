@@ -335,7 +335,9 @@ private fun AppNavigation() {
                     onBack = { navigateBack() },
                     onCounterpartyClick = { id -> navController.navigate("debts/counterparty/$id") },
                     onEditCounterpartyClick = { id -> navController.navigate("counterparties/edit/$id") },
-                    onAddOperationClick = { navController.navigate("debts/operation/add") },
+                    onAddOperationClick = { direction ->
+                        navController.navigate("debts/operation/add?direction=${direction.wire}")
+                    },
                 )
             }
             composable(
