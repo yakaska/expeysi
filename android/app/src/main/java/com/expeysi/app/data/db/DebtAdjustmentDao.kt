@@ -24,6 +24,14 @@ interface DebtAdjustmentDao {
     fun observeAll(): Flow<List<DebtAdjustmentEntity>>
 
     /**
+     * Дата самой ранней живой корректировки — начало диапазона данных отчёта.
+     * Счётчик в отчётах здесь ни при чём: это про данные, а не про строки.
+     * Пустая таблица — null, как и у транзакций (MIN в SQLite).
+     */
+    @Query("SELECT MIN(date) FROM debt_adjustments WHERE deleted = 0")
+    suspend fun earliestMillis(): Long?
+
+    /**
      * Списания «в отчётах» за отчётный период в одной валюте: разрезки и
      * «Анализ финансов» берут их одним списком, знак — минус/плюс.
      */

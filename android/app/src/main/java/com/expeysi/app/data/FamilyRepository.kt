@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import javax.inject.Inject
@@ -22,16 +23,29 @@ class FamilyRepository @Inject constructor(
     suspend fun createFamily() {
         val uid = checkSignedIn()
         val family = firestore.collection("families").document()
-        firestore.runBatch { batch ->
-            batch.set(
-                family,
-                mapOf(
-                    "name" to "Семья",
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "createdBy" to uid,
-                ),
-            )
-            batch.set(family.collection("members").document(uid), memberData(uid))
+        try {
+            withTimeout(MEMBER_CREATE_TIMEOUT_MILLIS) {
+                firestore.runBatch { batch ->
+                    batch.set(
+                        family,
+                        mapOf(
+                            "name" to "Семья",
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "createdBy" to uid,
+                        ),
+                    )
+                    batch.set(family.collection("members").document(uid), memberData(uid))
+                }.await()
+            }
+        } catch (e: TimeoutCancellationException) {
+            // Подтверждение не дождались — это не повод оставлять пользователя
+            // без семьи: мутация в офлайн-очереди Firestore применится сама,
+            // как и при выходе из семьи (таймаут не отменяет локальный успех).
+            Log.w(TAG, "family create not acknowledged", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw FamilyCodeCheckException(e)
         }
         familyStore.select(family.id)
     }
@@ -57,9 +71,23 @@ class FamilyRepository @Inject constructor(
             throw FamilyCodeCheckException(e)
         }
         if (!family.exists()) throw FamilyNotFoundException()
-        firestore.collection("families").document(familyId)
-            .collection("members").document(uid)
-            .set(memberData(uid))
+        // Подтверждение записи членства обязательно: селектить семью можно только
+        // когда сервер уже знает члена, — слушатели синхронизации стартуют сразу
+        // после select и без этого гаснут по PERMISSION_DENIED и не перезапускаются.
+        try {
+            withTimeout(MEMBER_CREATE_TIMEOUT_MILLIS) {
+                firestore.collection("families").document(familyId)
+                    .collection("members").document(uid)
+                    .set(memberData(uid))
+                    .await()
+            }
+        } catch (e: TimeoutCancellationException) {
+            throw FamilyCodeCheckException(e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw FamilyCodeCheckException(e)
+        }
         database.withTransaction {
             database.transactionDao().clear()
             database.accountDao().clear()
@@ -121,6 +149,12 @@ private const val TAG = "ExpeysiFamily"
 /** Ожидание подтверждения удаления членства, после которого выход идёт локально. */
 private const val MEMBER_DELETE_TIMEOUT_MILLIS = 10_000L
 
+/**
+ * Ожидание подтверждения записи членства (создание семьи, присоединение): без
+ * подтверждённого членства слушатели синхронизации гаснут по PERMISSION_DENIED.
+ */
+private const val MEMBER_CREATE_TIMEOUT_MILLIS = 10_000L
+
 /** Вызован вход в семью с пустым кодом; текст показа резолвится в UI-слое. */
 class FamilyCodeEmptyException : Exception()
 
@@ -128,8 +162,9 @@ class FamilyCodeEmptyException : Exception()
 class FamilyNotFoundException : Exception()
 
 /**
- * Сам запрос проверки семьи не удался (правила не дают get, проблемы сервера);
- * причина внутри для разбора в UI-слое. Не путать с FamilyNotFoundException:
- * это «не удалось проверить», а не «код не найден».
+ * Проверка семьи или запись членства не удались (правила не дают доступа,
+ * проблемы сервера); причина внутри для разбора в UI-слое. Не путать с
+ * FamilyNotFoundException: это «не удалось проверить или присоединиться»,
+ * а не «код не найден».
  */
 class FamilyCodeCheckException(cause: Throwable) : Exception(cause)

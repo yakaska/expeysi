@@ -32,13 +32,26 @@ data class BudgetTransaction(
     val transferLinkId: String? = null,
     // Комиссия перевода у ноги списания; 0 — колонки нет или она пустая.
     val feeMinor: Long = 0,
+    // Контрагент и долговые поля; null — колонки нет или она пустая.
+    val counterpartyName: String? = null,
+    /** Wire типа контрагента, как записан в файле; разбор — на импорте. */
+    val counterpartyType: String? = null,
+    val counterpartyNote: String? = null,
+    /** «Архив контрагента» = «1»; null — колонки нет или она пустая. */
+    val counterpartyArchived: Boolean? = null,
+    /** Валидный wire долгового вида («debt_lend»…); иное значение — null. */
+    val debtKind: TxType? = null,
+    /** «Срок» в формате yyyy-MM-dd; не разобрался — null. */
+    val dueDate: Long? = null,
+    /** «В отчётов» = «1» либо «0»; null — колонки нет или она пустая. */
+    val countInStats: Boolean? = null,
 )
 
 class BudgetCsvParser @Inject constructor() {
     private val zone: ZoneId = ZoneId.systemDefault()
 
     fun parse(input: InputStream): List<BudgetTransaction> = parseText(
-        input.bufferedReader(Charsets.UTF_8).use { it.readText() },
+        input.bufferedReader(Charsets.UTF_8).use { it.readText() }.removePrefix("\uFEFF"),
     )
 
     fun parseText(text: String): List<BudgetTransaction> {
@@ -57,45 +70,46 @@ class BudgetCsvParser @Inject constructor() {
             if (row.values.size <= lastColumn) {
                 throw BudgetImportException(BudgetImportError.TOO_FEW_COLUMNS, line = row.line)
             }
-            parseTransaction(row.values, columns, optionalColumns, row.line)
+            parseTransaction(row, columns, optionalColumns)
         }.also {
             if (it.isEmpty()) throw BudgetImportException(BudgetImportError.NO_TRANSACTIONS)
         }
     }
 
     private fun parseTransaction(
-        values: List<String>,
+        row: CsvRow,
         columns: Map<String, Int>,
         optionalColumns: Map<String, Int>,
-        line: Int,
     ): BudgetTransaction {
-        fun value(column: String) = values[columns.getValue(column)].trim()
+        // Кавыченное поле вербатим (пробелы по краям осмысленны), обычное — без
+        // внешних пробелов; см. [CsvRow.cell].
+        fun value(column: String) = row.cell(columns.getValue(column))
 
         // Колонки могут отсутствовать; строка может быть короче заявленных колонок.
         fun optionalValue(column: String): String? = optionalColumns[column]
-            ?.let { values.getOrNull(it) }
-            ?.trim()
+            ?.takeIf { it < row.values.size }
+            ?.let { row.cell(it) }
             ?.takeIf { it.isNotEmpty() }
 
         val accountName = value("account")
         val categoryName = value("category")
         val currencyCode = value("currency").uppercase()
-        if (accountName.isEmpty()) throw BudgetImportException(BudgetImportError.EMPTY_ACCOUNT, line = line)
-        if (categoryName.isEmpty()) throw BudgetImportException(BudgetImportError.EMPTY_CATEGORY, line = line)
+        if (accountName.isEmpty()) throw BudgetImportException(BudgetImportError.EMPTY_ACCOUNT, line = row.line)
+        if (categoryName.isEmpty()) throw BudgetImportException(BudgetImportError.EMPTY_CATEGORY, line = row.line)
         if (!CURRENCY_REGEX.matches(currencyCode)) {
-            throw BudgetImportException(BudgetImportError.BAD_CURRENCY, line = line)
+            throw BudgetImportException(BudgetImportError.BAD_CURRENCY, line = row.line)
         }
 
         val amount = try {
             BigDecimal(value("amount"))
         } catch (_: NumberFormatException) {
-            throw BudgetImportException(BudgetImportError.BAD_AMOUNT, line = line)
+            throw BudgetImportException(BudgetImportError.BAD_AMOUNT, line = row.line)
         }
-        if (amount.signum() == 0) throw BudgetImportException(BudgetImportError.ZERO_AMOUNT, line = line)
+        if (amount.signum() == 0) throw BudgetImportException(BudgetImportError.ZERO_AMOUNT, line = row.line)
         val amountMinor = try {
             amount.abs().movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact()
         } catch (_: ArithmeticException) {
-            throw BudgetImportException(BudgetImportError.AMOUNT_TOO_LARGE, line = line)
+            throw BudgetImportException(BudgetImportError.AMOUNT_TOO_LARGE, line = row.line)
         }
 
         val date = try {
@@ -104,7 +118,7 @@ class BudgetCsvParser @Inject constructor() {
                 LocalTime.parse(value("time")),
             ).atZone(zone).toInstant().toEpochMilli()
         } catch (_: DateTimeParseException) {
-            throw BudgetImportException(BudgetImportError.BAD_DATE, line = line)
+            throw BudgetImportException(BudgetImportError.BAD_DATE, line = row.line)
         }
 
         // Колонка комиссии: число без знака тем же форматом, что и «Сумма».
@@ -115,17 +129,33 @@ class BudgetCsvParser @Inject constructor() {
                 try {
                     BigDecimal(feeText)
                 } catch (_: NumberFormatException) {
-                    throw BudgetImportException(BudgetImportError.BAD_AMOUNT, line = line)
+                    throw BudgetImportException(BudgetImportError.BAD_AMOUNT, line = row.line)
                 }
             }
             ?.let { fee ->
                 try {
                     fee.abs().movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact()
                 } catch (_: ArithmeticException) {
-                    throw BudgetImportException(BudgetImportError.AMOUNT_TOO_LARGE, line = line)
+                    throw BudgetImportException(BudgetImportError.AMOUNT_TOO_LARGE, line = row.line)
                 }
             }
             ?: 0L
+
+        // «Вид долга»: только валидные wire долговых операций; мусор и «чужие»
+        // wires не разбираются — строка останется обычной операцией.
+        val debtKind = optionalValue(CsvFormat.DEBT_KIND_COLUMN)?.let { wire ->
+            TxType.entries.firstOrNull { it.wire == wire }?.takeIf(TxType::isDebt)
+        }
+
+        // «Срок»: дата без разбора времени (срок возврата не привязан к часу);
+        // не разобрался — поле пустое, ошибкой не оборачивается.
+        val dueDate = optionalValue(CsvFormat.DUE_DATE_COLUMN)?.let { text ->
+            try {
+                LocalDate.parse(text).atStartOfDay(zone).toInstant().toEpochMilli()
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        }
 
         return BudgetTransaction(
             accountName = accountName,
@@ -144,6 +174,20 @@ class BudgetCsvParser @Inject constructor() {
             balanceColorKey = optionalValue(CsvFormat.BALANCE_COLOR_COLUMN),
             transferLinkId = optionalValue(CsvFormat.TRANSFER_LINK_COLUMN),
             feeMinor = feeMinor,
+            counterpartyName = optionalValue(CsvFormat.COUNTERPARTY_COLUMN),
+            counterpartyType = optionalValue(CsvFormat.COUNTERPARTY_TYPE_COLUMN),
+            counterpartyNote = optionalValue(CsvFormat.COUNTERPARTY_NOTE_COLUMN),
+            counterpartyArchived = when (optionalValue(CsvFormat.COUNTERPARTY_ARCHIVED_COLUMN)) {
+                "1" -> true
+                else -> null
+            },
+            debtKind = debtKind,
+            dueDate = dueDate,
+            countInStats = when (optionalValue(CsvFormat.COUNT_IN_STATS_COLUMN)) {
+                "1" -> true
+                "0" -> false
+                else -> null
+            },
         )
     }
 
@@ -168,6 +212,13 @@ class BudgetCsvParser @Inject constructor() {
             CsvFormat.BALANCE_COLOR_COLUMN,
             CsvFormat.TRANSFER_LINK_COLUMN,
             CsvFormat.FEE_COLUMN,
+            CsvFormat.COUNTERPARTY_COLUMN,
+            CsvFormat.COUNTERPARTY_TYPE_COLUMN,
+            CsvFormat.COUNTERPARTY_NOTE_COLUMN,
+            CsvFormat.COUNTERPARTY_ARCHIVED_COLUMN,
+            CsvFormat.DEBT_KIND_COLUMN,
+            CsvFormat.DUE_DATE_COLUMN,
+            CsvFormat.COUNT_IN_STATS_COLUMN,
         )
     }
 }

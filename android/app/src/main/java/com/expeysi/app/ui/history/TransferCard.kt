@@ -41,6 +41,7 @@ import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.RateQuote
 import com.expeysi.app.domain.TxType
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.home.TransactionItem
 import com.expeysi.app.ui.home.TransferAccount
 import com.expeysi.app.ui.home.TransferCard
@@ -49,17 +50,8 @@ import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.LocalFinanceColors
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-/** HH:mm only: the day is already shown by the sticky date header above the list. */
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-private fun timeTextOf(millis: Long): String = Instant.ofEpochMilli(millis)
-    .atZone(ZoneId.systemDefault())
-    .format(timeFormatter)
 
 /* Geometry shared by the card and the group row. */
 internal val TRANSFER_ICON_SIZE = 36.dp
@@ -183,7 +175,8 @@ internal fun TransferCardRow(
                             )
                         }
                         Text(
-                            text = timeTextOf(card.date),
+                            // Только время: день уже показывает стик-заголовок даты сверху.
+                            text = LocalizedDates.time(card.date, ZoneId.systemDefault()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

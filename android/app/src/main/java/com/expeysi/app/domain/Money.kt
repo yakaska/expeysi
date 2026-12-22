@@ -19,7 +19,18 @@ object Money {
     /** Числовая часть и порядок компактной записи; суффикс порядка резолвится в UI-слое. */
     data class CompactAmount(val digits: String, val scale: Scale)
 
-    /** "123,45" или "123.45" → 12345. Мусор → null. */
+    /**
+     * Верхняя граница суммы, принимаемой формами: 999 999 999 999,99 — целая
+     * часть не длиннее 12 цифр. Всё длиннее — уже не сумма, а мусор и источник
+     * переполнения парсинга: граница оставляет много порядков запаса до
+     * предела Long для любых вычислений с записями.
+     */
+    const val MAX_INPUT_MINOR = 99_999_999_999_999L
+
+    /**
+     * "123,45" или "123.45" → 12345. Мусор → null. Сверхдлинная целая часть —
+     * тоже мусор: граница в [MAX_INPUT_MINOR], парсинг без исключений.
+     */
     fun parseToMinor(text: String): Long? {
         val cleaned = compact(text).replace(',', '.')
         if (!Regex("""^-?\d+(\.\d{1,2})?$""").matches(cleaned)) return null
@@ -28,7 +39,14 @@ object Money {
         val dot = absText.indexOf('.')
         val rubles = if (dot == -1) absText else absText.substring(0, dot)
         val kopecks = if (dot == -1) "0" else absText.substring(dot + 1)
-        val minor = rubles.toLong() * 100 + kopecks.padEnd(2, '0').toLong()
+        /*
+         * toLongOrNull: сколь угодно длинный ввод — не NumberFormatException
+         * в любой форме, а обычный null. Граница проверяется до умножения —
+         * дальше с копейками гарантированно влезает в [MAX_INPUT_MINOR].
+         */
+        val major = rubles.toLongOrNull() ?: return null
+        if (major > MAX_INPUT_MINOR / 100) return null
+        val minor = major * 100 + kopecks.padEnd(2, '0').toLong()
         return if (negative) -minor else minor
     }
 

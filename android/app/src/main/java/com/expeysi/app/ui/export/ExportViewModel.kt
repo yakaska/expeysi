@@ -32,23 +32,25 @@ data class AccountOption(
 )
 
 /**
- * Состояние экспорта: [includeIncome]/[includeExpense]/[includeTransfers] — типы
- * операций, [incomeCount]/[expenseCount]/[transferCount] — числа операций с учётом
- * фильтров [dateFrom]/[dateTo] и [selectedAccountIds] (список [accounts] показывается
- * в «Дополнительно»), [delimiter] и [writeBom] — оформление CSV-файла,
- * [message] — разовый текст для снекбара (null — показан), [exportSucceeded] —
- * успех последнего экспорта.
+ * Состояние экспорта: [includeIncome]/[includeExpense]/[includeTransfers]/[includeDebts] —
+ * типы операций, [incomeCount]/[expenseCount]/[transferCount]/[debtsCount] — числа
+ * операций с учётом фильтров [dateFrom]/[dateTo] и [selectedAccountIds] (список
+ * [accounts] показывается в «Дополнительно»), [delimiter] и [writeBom] — оформление
+ * CSV-файла, [message] — разовый текст для снекбара (null — показан),
+ * [exportSucceeded] — успех последнего экспорта.
  */
 data class ExportUiState(
     val includeIncome: Boolean = true,
     val includeExpense: Boolean = true,
     val includeTransfers: Boolean = true,
+    val includeDebts: Boolean = true,
     val inProgress: Boolean = false,
     val message: UiText? = null,
     val exportSucceeded: Boolean = false,
     val incomeCount: Int = 0,
     val expenseCount: Int = 0,
     val transferCount: Int = 0,
+    val debtsCount: Int = 0,
     val accounts: List<AccountOption> = emptyList(),
     val selectedAccountIds: Set<String> = emptySet(),
     val accountSelectionInitialized: Boolean = false,
@@ -57,6 +59,27 @@ data class ExportUiState(
     val delimiter: Char = ';',
     val writeBom: Boolean = true,
 )
+
+/** Выбранные для выгрузки типы операций: долг — все четыре вида сразу. */
+internal fun exportTypes(
+    includeIncome: Boolean,
+    includeExpense: Boolean,
+    includeTransfers: Boolean,
+    includeDebts: Boolean,
+): Set<TxType> = buildSet {
+    if (includeIncome) add(TxType.INCOME)
+    if (includeExpense) add(TxType.EXPENSE)
+    if (includeTransfers) {
+        add(TxType.TRANSFER_OUT)
+        add(TxType.TRANSFER_IN)
+    }
+    if (includeDebts) {
+        add(TxType.DEBT_LEND)
+        add(TxType.DEBT_BORROW)
+        add(TxType.DEBT_REPAY_IN)
+        add(TxType.DEBT_REPAY_OUT)
+    }
+}
 
 @HiltViewModel
 class ExportViewModel @Inject constructor(
@@ -123,6 +146,7 @@ class ExportViewModel @Inject constructor(
                         incomeCount = visible.count { tx -> TxType.fromWire(tx.type) == TxType.INCOME },
                         expenseCount = visible.count { tx -> TxType.fromWire(tx.type) == TxType.EXPENSE },
                         transferCount = visible.count { tx -> TxType.fromWire(tx.type).isTransfer },
+                        debtsCount = visible.count { tx -> TxType.fromWire(tx.type).isDebt },
                     )
                 }
             }
@@ -135,6 +159,9 @@ class ExportViewModel @Inject constructor(
     fun onExpenseChange(include: Boolean) = _state.update { it.copy(includeExpense = include) }
 
     fun onTransfersChange(include: Boolean) = _state.update { it.copy(includeTransfers = include) }
+
+    /** Включение долгов: операции, контрагенты и их корректировки в выгрузке. */
+    fun onDebtsChange(include: Boolean) = _state.update { it.copy(includeDebts = include) }
 
     /** Выбор счетов в «Дополнительно». */
     fun onAccountToggle(accountId: String, selected: Boolean) = _state.update {
@@ -164,14 +191,12 @@ class ExportViewModel @Inject constructor(
             return
         }
         val state = _state.value
-        val types = buildSet {
-            if (state.includeIncome) add(TxType.INCOME)
-            if (state.includeExpense) add(TxType.EXPENSE)
-            if (state.includeTransfers) {
-                add(TxType.TRANSFER_OUT)
-                add(TxType.TRANSFER_IN)
-            }
-        }
+        val types = exportTypes(
+            includeIncome = state.includeIncome,
+            includeExpense = state.includeExpense,
+            includeTransfers = state.includeTransfers,
+            includeDebts = state.includeDebts,
+        )
         if (types.isEmpty()) return
         viewModelScope.launch {
             _state.update { it.copy(inProgress = true, message = null, exportSucceeded = false) }

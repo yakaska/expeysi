@@ -4,13 +4,10 @@ import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,7 +41,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -57,17 +53,14 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonColors
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
@@ -99,12 +92,15 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.FormCard
+import com.expeysi.app.ui.common.fieldColors
+import com.expeysi.app.ui.common.selectedTabColors
+import com.expeysi.app.ui.common.DateTimeRow
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.domain.Currency
 import com.expeysi.app.domain.TransferCalc
@@ -115,16 +111,6 @@ import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-// Повышенный контраст полей в тёмной теме вместо стандартных 0xFF949496/0xFF8E8E93.
-private val DarkFieldBorder = Color(0xFFB5B5BA)
-private val DarkFieldLabel = Color(0xFFA6A6AB)
 
 // Резерв прокрутки под контентом: высота панели «Сохранить» (56dp + 12dp × 2) плюс 16dp.
 private val SaveBarScrollPadding = 96.dp
@@ -971,26 +957,6 @@ fun AddTransactionScreen(
     }
 }
 
-/** Карточка формы: общая рамка и внутренний отступ 16dp; карточки между собой разносит внешний Column. */
-@Composable
-private fun FormCard(
-    verticalSpacing: Dp = 12.dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-        ) {
-            content()
-        }
-    }
-}
-
 /**
  * Строка выбора (счёт, категория, нога перевода) в карточках формы: пока
  * ничего не выбрано — подпись поля и подсказка «Выбрать…», когда выбрано —
@@ -1158,52 +1124,6 @@ private fun Modifier.bringIntoViewOnFocus(
     }
     .bringIntoViewRequester(requester)
 
-/** Дата и время операции: два центральных кликабельных столбца, общий для всех вкладок. */
-@Composable
-private fun DateTimeRow(
-    date: LocalDate,
-    time: LocalTime,
-    onDateClick: () -> Unit,
-    onTimeClick: () -> Unit,
-) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onDateClick() }
-                .padding(vertical = 10.dp),
-        ) {
-            Text(
-                stringResource(R.string.add_date),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                date.format(dateFormatter),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onTimeClick() }
-                .padding(vertical = 10.dp),
-        ) {
-            Text(
-                stringResource(R.string.add_time),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                time.format(timeFormatter),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-    }
-}
-
 /** Комментарий с подсказками из истории; вынесен, потому что показывается в обоих режимах. */
 @Composable
 private fun NoteField(
@@ -1248,18 +1168,3 @@ private fun NoteField(
         }
     }
 }
-
-/** Выбранная вкладка — залитая и контрастная вместо тёмно-синего контейнера на почти чёрном фоне. */
-@Composable
-private fun selectedTabColors(): SegmentedButtonColors = SegmentedButtonDefaults.colors(
-    activeContainerColor = MaterialTheme.colorScheme.secondary,
-    activeContentColor = MaterialTheme.colorScheme.onSecondary,
-    activeBorderColor = MaterialTheme.colorScheme.secondary,
-)
-
-/** Рамка и подпись-плейсхолдер полей: в тёмной теме заметнее стандартных. */
-@Composable
-private fun fieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    unfocusedBorderColor = if (isSystemInDarkTheme()) DarkFieldBorder else MaterialTheme.colorScheme.outline,
-    unfocusedLabelColor = if (isSystemInDarkTheme()) DarkFieldLabel else MaterialTheme.colorScheme.onSurfaceVariant,
-)

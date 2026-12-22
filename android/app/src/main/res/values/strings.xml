@@ -127,6 +127,33 @@
     <string name="common_name_error">Enter a name</string>
     <string name="common_icon">Icon</string>
     <string name="common_color">Color</string>
+    <!-- Названия цветов CategoryPalette: индивидуальные подписи ячеек сетки
+         выбора цвета для скринридера; palette_color_ordinal — запасная
+         подпись цвета без собственного названия. -->
+    <string name="palette_color_orange">Orange</string>
+    <string name="palette_color_deep_orange">Deep orange</string>
+    <string name="palette_color_red">Red</string>
+    <string name="palette_color_wine">Wine</string>
+    <string name="palette_color_pink">Pink</string>
+    <string name="palette_color_berry">Berry</string>
+    <string name="palette_color_pink_light">Light pink</string>
+    <string name="palette_color_purple">Purple</string>
+    <string name="palette_color_deep_purple">Deep purple</string>
+    <string name="palette_color_lavender">Lavender</string>
+    <string name="palette_color_indigo">Indigo</string>
+    <string name="palette_color_navy">Navy</string>
+    <string name="palette_color_blue">Blue</string>
+    <string name="palette_color_ocean">Ocean</string>
+    <string name="palette_color_cyan">Cyan</string>
+    <string name="palette_color_teal">Teal</string>
+    <string name="palette_color_mint">Mint</string>
+    <string name="palette_color_green">Green</string>
+    <string name="palette_color_light_green">Light green</string>
+    <string name="palette_color_lime">Lime</string>
+    <string name="palette_color_brown">Brown</string>
+    <string name="palette_color_amber">Amber</string>
+    <string name="palette_color_graphite">Graphite</string>
+    <string name="palette_color_ordinal">Color %1$d</string>
     <string name="common_account">Account</string>
     <string name="common_select">Select…</string>
     <string name="categoryops_subtitle">%1$s · %2$s</string>
@@ -200,6 +227,7 @@
     <string name="export_type_income">Income (%1$d)</string>
     <string name="export_type_expense">Expense (%1$d)</string>
     <string name="export_type_transfers">Transfers (%1$d)</string>
+    <string name="export_type_debts">Debts (%1$d)</string>
     <string name="export_advanced">Advanced</string>
     <string name="export_date_range">Date range</string>
     <string name="export_date_not_set">Not set</string>
@@ -302,10 +330,8 @@
     <string name="categoryreport_edit_categories_cd">Edit categories</string>
     <string name="common_edit">Edit</string>
     <string name="debts_title">Debts</string>
-    <string name="debts_add_cd">Add debt operation</string>
     <!-- Заголовки формы долговой операции (вместо общих add_title_*). -->
     <string name="debts_operation_add_title">New debt operation</string>
-    <string name="debts_operation_edit_title">Edit debt operation</string>
     <string name="debts_empty_title">No debts yet</string>
     <string name="debts_empty_hint">Tap + to add the first debt</string>
     <string name="debts_total_owed_to_me">Owed to me</string>
@@ -323,38 +349,114 @@
     <string name="debts_sort_balance">By balance</string>
     <string name="debts_sort_overdue">Overdue first</string>
     <string name="debts_sort_cd">Sort debts</string>
+    <!-- Фильтр сторон в шторке: названия вариантов и тупик фильтра. -->
+    <string name="debts_filter_extra_owed_to_me">Owed to me</string>
+    <string name="debts_filter_extra_owed_by_me">I owe</string>
+    <string name="debts_filter_extra_empty">Nothing matches the filter</string>
+    <!-- %1$d — сколько контрагентов проходит вариант фильтра. -->
+    <plurals name="debts_filter_extra_counterparties">
+        <item quantity="one">%1$d counterparty</item>
+        <item quantity="other">%1$d counterparties</item>
+    </plurals>
     <!-- Подпись под итогами: закрытые и архивные строки секций скрыты, но в сумме есть. -->
     <string name="debts_totals_include_archived">Totals include settled and archived counterparties</string>
     <string name="debts_section_archive">Archive</string>
     <string name="debts_overdue">Overdue</string>
     <!-- %1$s — дата возврата долга. -->
     <string name="debts_due_label">Due %1$s</string>
-    <string name="debts_action_lend">Lend</string>
-    <string name="debts_action_borrow">Borrow</string>
     <string name="debts_action_repay">Repay</string>
     <string name="debts_action_write_off">Write off</string>
     <string name="debts_action_opening_balance">Opening balance</string>
     <!-- %1$s — символ валюты. -->
     <string name="debts_opening_amount_label">Opening balance, %1$s</string>
     <string name="debts_counterparty_label">Counterparty</string>
-    <string name="debts_direction_out">Paying out</string>
-    <string name="debts_direction_in">Receiving</string>
+    <!-- Начальный остаток: сегмент направления знака (у долговых операций — «Отдаю/Получаю»). -->
+    <string name="debts_direction_they_owe">They owe</string>
+    <string name="debts_direction_i_owe">I owe</string>
+    <string name="debts_op_direction_lend">Lend money</string>
+    <string name="debts_op_direction_borrow">Borrow money</string>
     <string name="debts_due_date">Repayment due</string>
-    <string name="debts_due_empty">Not set</string>
     <string name="debts_due_clear_cd">Clear due date</string>
     <!-- Не-блокирующее предупреждение на форме: срок уже в прошлом. -->
     <string name="debts_due_past_warning">This due date is already in the past</string>
     <string name="debts_no_counterparties">No counterparties yet. Add a person or company first.</string>
+    <!-- Шторка выбора счёта: валютный дед-энд «Погасить» без живых счетов. -->
+    <string name="debts_no_accounts">No accounts available</string>
     <string name="debts_kind_lend">Debt issued</string>
     <string name="debts_kind_borrow">Debt taken</string>
     <string name="debts_kind_repay_in">Repayment received</string>
     <string name="debts_kind_repay_out">Repayment sent</string>
     <string name="debts_kind_write_off">Write-off</string>
+    <!-- Погашение строки истории: пометка полного погашения и хвост остатка. -->
+    <string name="debts_op_repaid">Repaid</string>
+    <!-- %1$s — оставшаяся непогашенная сумма операции. -->
+    <string name="debts_op_remaining">Left: %1$s</string>
+    <!-- Группированная история контрагента: доля записи внутри карточки долга. -->
+    <!-- %1$s — сколько из этой записи погашения или списания пришлось на данный долг. -->
+    <string name="debts_group_allocated_share">Toward this debt: %1$s</string>
+    <!-- %1$s — какая часть долга закрыта этой записью списания. -->
+    <string name="debts_group_write_off">Written off: %1$s</string>
+    <!-- Дата со временем вложенной записи: %1$s — средняя дата, %2$s — время.
+         Долг того же дня записывает только время. -->
+    <string name="debts_compact_entry_date_time">%1$s, %2$s</string>
+    <!-- Дата и время операции одной строкой: %1$s — дата (с годом прошлого года),
+         %2$s — время. Сегодняшняя запись показывает только время. Общий формат
+         долговых экранов (`DebtFormat.kt`). -->
+    <string name="debts_format_datetime">%1$s, %2$s</string>
+    <!-- Статусные шапки сгруппированной истории: единое начертание без
+         подложки, flush с краем карточек по экранному отступу 16dp. -->
+    <!-- %1$d — число активных долгов (остаток после аллокации ненулевой). -->
+    <string name="debts_status_active">Active (%1$d)</string>
+    <!-- %1$d — число записей без доли ни в одном долге и число излишков
+         частей записей с долями: обе группы показывает эта секция. -->
+    <string name="debts_status_unallocated">Unallocated (%1$d)</string>
+    <!-- %1$d — число полностью закрытых долгов. -->
+    <string name="debts_status_closed">Closed (%1$d)</string>
+    <!-- Пустая активная секция: вместо карточек. -->
+    <string name="debts_status_no_active">No active debts</string>
+    <!-- Карточка излишка погашения сверх долгов пары: короткое пояснение. -->
+    <string name="debts_apply_card_hint">Part of the payment beyond all debts of this currency</string>
+    <!-- Действие карточки излишка: открывает шторку выбора долга. -->
+    <string name="debts_apply_action">Apply to a debt</string>
+    <!-- Шторка применения излишка: заголовок. -->
+    <string name="debts_apply_title">Apply to a debt</string>
+    <!-- Шторка применения излишка: пояснение.
+         %1$s — сумма излишка с символом валюты. -->
+    <string name="debts_apply_sheet_hint">%1$s of this payment was not applied to any debt. Choose a debt to apply it to.</string>
+    <!-- Шторка применения излишка: кнопка подтверждения по выбранному долгу. -->
+    <string name="debts_apply_confirm">Apply</string>
+    <!-- Шторка применения излишка: подходящих долгов нет — объяснение и нейтральная правка записи. -->
+    <string name="debts_apply_no_targets">There are no open debts this payment can be applied to. You can edit the payment instead.</string>
+    <!-- Шторка применения излишка: пометка долга, датированного позже платежа, — применение отложится до его открытия. -->
+    <string name="debts_apply_target_later">Opened after the payment</string>
+    <!-- Короткие подписи записей в раскрытой карточке: время, метка, сумма. -->
+    <string name="debts_flat_entry_received">Received</string>
+    <string name="debts_flat_entry_sent">Sent</string>
+    <!-- Нейтральное действие шторки записи: переход к существующему
+         подтверждению отмены платежа — с предупреждением о долях других долгов. -->
+    <string name="debts_flat_sheet_cancel_repayment">Cancel repayment</string>
+    <!-- Состояние раскрытия карточки для озвучки TalkBack. -->
+    <string name="debts_flat_state_expanded">Expanded</string>
+    <string name="debts_flat_state_collapsed">Collapsed</string>
+    <!-- Подтверждение отмены погашения: сумма платежа названа числом.
+         %1$s — сумма погашения с символом валюты. -->
+    <string name="debts_delete_repayment_amount">Repayment %1$s.</string>
+    <!-- Заголовок раздела погашения: оно гасило не только этот долг.
+         %1$d — число долгов с ненулевой долей платежа. -->
+    <plurals name="debts_delete_repayment_covers">
+        <item quantity="one">It paid toward %1$d debt:</item>
+        <item quantity="other">It paid toward %1$d debts:</item>
+    </plurals>
+    <!-- Строка раздела: %1$s — вид долга, %2$s — его дата, %3$s — доля
+         платежа с символом валюты. -->
+    <string name="debts_delete_repayment_cover_item">%1$s (%2$s): %3$s</string>
+    <!-- Подтверждение обычного цельного погашения: предупреждение только
+         здесь — весь платёж отменяется, долг возвращается целиком. Число
+         не повторяем: сумма названа строкой выше, баланс до и после ниже. -->
+    <string name="debts_confirm_repayment_whole">This cancels the entire payment. Other payments will stay in place.</string>
     <!-- Пометка долговой операции в лентах операций: её долг закрыт списанием. -->
     <string name="debts_feed_written_off">Debt written off</string>
-    <!-- %1$s и %2$s — остатки до и после операции, %3$s — символ валюты. -->
     <string name="debts_flip_title">The balance will change direction</string>
-    <string name="debts_flip_text">The balance changes direction: %1$s will become %2$s. Save anyway?</string>
     <string name="debts_write_off_title">Write off debt</string>
     <!-- %1$s — остаток этой валюты. -->
     <string name="debts_write_off_remaining">Remaining: %1$s</string>
@@ -362,20 +464,35 @@
     <string name="debts_write_off_count_in_stats">Count in reports</string>
     <!-- Списание «в отчётах»: деньги никуда не идут, остаток не меняется. -->
     <string name="debts_write_off_count_hint">No money moves and the balance stays the same. Positive write-off appears as income in reports, negative as expense.</string>
+    <!-- Явный результат долговых форм: снекбар с «Отменить» у экрана контрагента. -->
+    <string name="debts_safe_repayment_saved">Repayment saved</string>
+    <string name="debts_safe_entry_deleted">Entry deleted</string>
+    <!-- Списание «в отчётах»: сторона списываемого долга задаёт статью отчёта. -->
+    <string name="debts_safe_count_hint_their_debt">A debt owed to you is written off. Counting it adds an expense to reports.</string>
+    <string name="debts_safe_count_hint_my_debt">A debt you owe is written off. Counting it adds income to reports.</string>
+    <!-- Причина отключённой кнопки «Сохранить»; тап по причине исправляет. -->
+    <string name="debts_safe_need_amount">Enter an amount to save</string>
+    <string name="debts_safe_need_currency">Select a currency to save</string>
     <string name="counterparty_add_title">New counterparty</string>
     <string name="counterparty_edit_title">Edit counterparty</string>
     <string name="counterparty_type_person">Person</string>
     <string name="counterparty_type_company">Company</string>
+    <!-- Иконка и цвет контрагента — локальные предпочтения устройства, не синхронизируются. -->
+    <string name="counterparty_icon_local_hint">Saved on this device only, not synced</string>
+    <string name="counterparty_icon_default">Default</string>
     <string name="counterparty_menu_archive">Archive</string>
     <string name="counterparty_menu_unarchive">Unarchive</string>
     <string name="counterparty_menu_cd">More options</string>
+    <!-- Явный пункт меню «Ещё»: полное удаление. -->
+    <string name="counterparty_menu_delete">Delete counterparty</string>
     <string name="counterparty_archived_hint">Archived — hidden from the debts list.</string>
-    <string name="counterparty_history_title">History</string>
     <string name="counterparty_history_empty">No debt operations yet.</string>
     <string name="counterparty_delete_title">Delete counterparty?</string>
     <string name="counterparty_delete_text">The counterparty will be removed from the list.</string>
     <string name="counterparty_delete_blocked_text">Can’t delete: the counterparty has a non-zero balance or history. You can archive it instead.</string>
-    <string name="counterparty_settled_paid">Settlements closed, debt fully repaid</string>
+    <!-- Контрагент удалён на другом устройстве: заглушка вместо пустого экрана. -->
+    <string name="counterparty_deleted_title">Counterparty deleted</string>
+    <string name="counterparty_deleted_hint">Deleted on another device</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Closed %1$s</string>
     <string name="counterparty_closed_on_time">Closed on time</string>
@@ -400,13 +517,26 @@
     <string name="counterparty_summary_taken_repaid">Taken %1$s · Repaid %2$s</string>
     <!-- %1$s и %2$s — суммы с символом валюты: выдано и возвращено. -->
     <string name="counterparty_summary_given_returned">Given %1$s · Returned %2$s</string>
-    <!-- %1$s — бегущий остаток долга после операции. -->
-    <string name="counterparty_balance_label">Balance: %1$s</string>
     <!-- %1$s — дата первой долговой операции. -->
     <string name="counterparty_subtitle_since">Debt since %1$s</string>
-    <!-- %1$s — дата первой операции, %2$s — дата закрытия долга. -->
-    <string name="counterparty_subtitle_closed">Debt since %1$s, closed %2$s</string>
-    <string name="counterparty_debt_closed">Debt closed</string>
+    <!-- %1$s — сумма со знаком валюты из закрывшей долг операции. -->
+    <string name="debts_closed_message">Debt of %1$s closed</string>
+    <!-- Сегментный контрол вида истории в шапке контрагента: группировка и таймлайн. -->
+    <string name="debts_top_mode_grouped">By debt</string>
+    <string name="debts_top_mode_timeline">Timeline</string>
+    <!-- Иконка «info» в карточке: открыть детали по всем валютам. -->
+    <string name="debts_balance2_info_cd">Balance details</string>
+    <!-- Компактная карточка баланса контрагента: короткие действия и подписи перечней. -->
+    <!-- Короткое действие строки «должны мне»: деньги приходят от контрагента. -->
+    <string name="debts_overview_action_collect">Collect</string>
+    <!-- Подпись при двух и больше активных валютах: суммы между валютами не складываются. -->
+    <string name="debts_overview_caption_multi">Currencies are tracked separately.</string>
+    <!-- %1$s — перечень кодов закрытых валют, соединённый разделителем. -->
+    <string name="debts_overview_settled_list">Settled: %1$s</string>
+    <!-- Разделитель перечней в статусе шапки и списке закрытых валют; не переводится. -->
+    <string name="debts_overview_subtitle_separator" translatable="false">" · "</string>
+    <!-- %1$s и %2$s — суммы дня со знаком (узкие неразрывные пробелы): пришли и ушли со счёта. -->
+    <string name="debts_view_day_flow">Received %1$s · Sent %2$s</string>
     <plurals name="common_operations">
         <item quantity="one">%1$d operation</item>
         <item quantity="other">%1$d operations</item>
@@ -422,5 +552,134 @@
     <plurals name="history_transfer_group_count">
         <item quantity="one">%1$d transfer</item>
         <item quantity="other">%1$d transfers</item>
+    </plurals>
+    <!-- Summary table column: net (owed to me minus I owe) per currency. -->
+    <string name="debts_list_net">Net</string>
+    <!-- Круговой speed dial: описание кнопки-плюса в свёрнутом и раскрытом состоянии. -->
+    <string name="debts_dial_open_cd">Show debt actions</string>
+    <string name="debts_dial_close_cd">Hide debt actions</string>
+    <!-- Круговой speed dial: явные подписи действий в пилюлях меню. -->
+    <string name="debts_dial2_lend">I lent</string>
+    <string name="debts_dial2_borrow">I borrowed</string>
+    <string name="debts_dial2_repay">Repay debt</string>
+    <!-- All debts settled state (shown instead of zero summary). -->
+    <string name="debts_list_all_settled_title">All debts are settled</string>
+    <string name="debts_list_all_settled_hint">Nothing is owed in either direction</string>
+    <!-- Строка закрытого контрагента: %1$s — локальная дата последней активности, %2$s — сумма в валюте той записи (включая корректировки); валюты не суммируются. -->
+    <string name="debts_list_extra_settled_last_activity">Last activity %1$s · %2$s</string>
+    <!-- Главные действия контрагента: погашение по направлению остатка. -->
+    <!-- Кнопка погашения, когда долг на контрагенте: деньги приходят от него. -->
+    <string name="debts_detail_action_receive">Receive repayment</string>
+    <!-- Сводка: направление крупного остатка без суммы (сумма отдельной строкой). -->
+    <string name="debts_detail_owed_to_me_label">Owes you</string>
+    <string name="debts_detail_owed_by_me_label">You owe</string>
+    <!-- Direction chips of the debt operation form: labels for the repayment kinds;
+         lend and borrow reuse debts_op_direction_lend/borrow. -->
+    <string name="debts_form_direction_repay_out">Send repayment</string>
+    <string name="debts_form_direction_repay_in">Receive repayment</string>
+    <!-- Form title and pinned save button: the actual action with the amount. -->
+    <!-- %1$s — amount with the currency symbol. -->
+    <string name="debts_form_title_lend">Lend %1$s</string>
+    <string name="debts_form_title_borrow">Borrow %1$s</string>
+    <string name="debts_form_title_repay_out">Repay %1$s</string>
+    <string name="debts_form_title_repay_in">Receive repayment %1$s</string>
+    <string name="debts_form_save_changes">Save changes</string>
+    <!-- Amount field placeholder: a digit, not a word — same in every locale. -->
+    <!-- Live balance line in words: who owes whom in a person × currency pair. -->
+    <!-- %1$s — counterparty name, %2$s — amount with the currency symbol. -->
+    <string name="debts_form_who_owes_you">%1$s owes you %2$s</string>
+    <string name="debts_form_you_owe">You owe %1$s %2$s</string>
+    <string name="debts_form_settled_with">Settled with %1$s</string>
+    <string name="debts_form_after_owes_you">After saving: %1$s owes you %2$s</string>
+    <string name="debts_form_after_you_owe">After saving: you owe %1$s %2$s</string>
+    <string name="debts_form_after_settled">After saving: settled with %1$s</string>
+    <!-- Repayment flip dialog: before/after phrases in words, not numbers. -->
+    <!-- %1$s — balance phrase (amount with the currency symbol). -->
+    <string name="debts_form_flip_they_owe">they owe you %1$s</string>
+    <string name="debts_form_flip_you_owe">you owe them %1$s</string>
+    <string name="debts_form_flip_settled">it is settled</string>
+    <!-- %1$s and %2$s — balance phrases before and after the operation. -->
+    <string name="debts_form_flip_text">Right now, %1$s. After saving, %2$s. Save anyway\?</string>
+    <!-- Repayment target hint from a history line: date, remaining, original amount. -->
+    <!-- %1$s — target operation date, %2$s — amount left, %3$s — original amount. -->
+    <string name="debts_form_repay_target">Repaying operation of %1$s · left %2$s of %3$s</string>
+    <!-- Quick due-date chips: none / tomorrow / in 7 days / in 30 days / calendar picker. -->
+    <string name="debts_form_due_none">None</string>
+    <string name="debts_form_due_tomorrow">Tomorrow</string>
+    <string name="debts_form_due_in_7">+7 days</string>
+    <string name="debts_form_due_in_30">+30 days</string>
+    <string name="debts_form_due_calendar_cd">Choose a date in the calendar</string>
+    <!-- Collapsible note: expand row and collapse action. -->
+    <string name="debts_form_note_add">Add note</string>
+    <string name="debts_form_note_collapse">Hide note</string>
+    <!-- Person picker sheet: search by name; recent counterparty listed first. -->
+    <string name="debts_form_person_search_hint">Search by name</string>
+    <string name="debts_form_person_search_empty">No one found</string>
+    <!-- Delete confirmation: existing repayments linked to the deleted operation. -->
+    <!-- %1$d — number of linked repayments. -->
+    <plurals name="debts_form_delete_linked">
+    <item quantity="one">This operation already has %1$d repayment. It will stay in history.</item>
+    <item quantity="other">This operation already has %1$d repayments. They will stay in history.</item>
+    </plurals>
+    <string name="debts_form_account_after">Account after saving: %1$s</string>
+    <string name="debts_form_unavailable">This operation is no longer available. Check the debt and account.</string>
+    <!-- Debt operation form: contextual title by the operation kind; edit keeps a neutral title. -->
+    <string name="debts_payment_title_lend">Lend money</string>
+    <string name="debts_payment_title_borrow">Borrow money</string>
+    <string name="debts_payment_title_receive">Receive repayment</string>
+    <string name="debts_payment_title_return">Return debt</string>
+    <string name="debts_payment_title_edit">Edit debt operation</string>
+    <!-- Quick repayment shares of the outstanding debt; the digits are locale-independent. -->
+    <!-- %1$d — share percent (25, 50 or 75). -->
+    <string name="debts_payment_quick_percent" translatable="false">%1$d%%</string>
+    <string name="debts_payment_quick_full">Full</string>
+    <!-- Actionable reasons under the disabled save button; a reason names the next step. -->
+    <string name="debts_payment_reason_amount">Enter an amount above zero</string>
+    <string name="debts_payment_reason_counterparty">Pick a counterparty — or add a new one</string>
+    <string name="debts_payment_reason_account">Pick an account to record this operation</string>
+    <string name="debts_payment_reason_target">This debt is already fully repaid — pick another operation</string>
+    <!-- Account switch that changes the currency while an amount is entered; asked before saving. -->
+    <!-- %1$s — entered amount with the target symbol, %2$s — new currency code, %3$s — previous code. -->
+    <string name="debts_payment_currency_title">The account changes the currency</string>
+    <string name="debts_payment_currency_text">The entered amount %1$s will be recorded in %2$s instead of %3$s.</string>
+    <!-- %1$s — new currency code; codes do not decline. -->
+    <string name="debts_payment_currency_confirm">Record in %1$s</string>
+    <!-- Over-repayment confirmation: explicit amounts before and after the flip. -->
+    <!-- %1$s and %2$s — amounts with the currency symbol, before and after. -->
+    <string name="debts_payment_flip_details">Before: %1$s → After: %2$s</string>
+    <!-- Delete preview: the pair balance before and after the record is removed. Linked repayments are not deleted.
+         %1$s — balance phrase (who owes whom) with the amount. -->
+    <string name="debts_payment_delete_before">Now %1$s.</string>
+    <string name="debts_payment_delete_after">After deletion %1$s.</string>
+    <string name="debts_amount_in" translatable="false">+%1$s</string>
+    <string name="debts_amount_out" translatable="false">−%1$s</string>
+    <!-- Debt report (analytics): outstanding balances, period cash flow, counterparties. -->
+    <string name="debt_report_balances_title">Outstanding balances</string>
+    <!-- %1$s — currency display name, %2$s — as-of date (last included day of the period, capped at today). -->
+    <string name="debt_report_as_of_scoped">%1$s · all accounts in this currency · as of %2$s</string>
+    <!-- %1$s — currency display name; the period has no upper bound. -->
+    <string name="debt_report_as_of_scoped_now">%1$s · all accounts in this currency · as of today</string>
+    <!-- %1$s and %2$s — amounts with the currency symbol; bar content description. -->
+    <string name="debt_report_balance_cd">Owed to you %1$s, you owe %2$s</string>
+    <string name="debt_report_overdue_to_me">Overdue, owed to me</string>
+    <string name="debt_report_overdue_by_me">Overdue, I owe</string>
+    <string name="debt_report_flow_title">Period cash flow</string>
+    <string name="debt_report_scope_accounts">Selected accounts</string>
+    <string name="debt_report_issued">Issued</string>
+    <string name="debt_report_borrowed">Borrowed</string>
+    <string name="debt_report_returned_to_me">Returned to me</string>
+    <string name="debt_report_returned_by_me">Returned by me</string>
+    <string name="debt_report_write_off_theirs">Their debt written off</string>
+    <string name="debt_report_write_off_mine">My debt written off</string>
+    <!-- Write-offs have no account: they cover the whole report currency. -->
+    <string name="debt_report_write_off_scope">Write-offs counted for the whole currency</string>
+    <string name="debt_report_people_title">Counterparties</string>
+    <!-- %1$s — amount with the currency symbol. -->
+    <string name="debt_report_overdue_amount">Overdue %1$s</string>
+    <string name="debt_report_empty">No debt operations in the selected period</string>
+    <!-- %1$d — number of counterparties hidden under the expander. -->
+    <plurals name="debt_report_more_people">
+        <item quantity="one">Show %1$d more person</item>
+        <item quantity="other">Show %1$d more people</item>
     </plurals>
 </resources>

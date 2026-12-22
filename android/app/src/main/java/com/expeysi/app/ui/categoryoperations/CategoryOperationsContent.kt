@@ -47,7 +47,7 @@ import com.expeysi.app.ui.analysis.ErrorState
 import com.expeysi.app.ui.analysis.SkeletonBar
 import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.DayGroupHeader
-import com.expeysi.app.ui.common.RuDates
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.common.categoryDisplayName
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.theme.ExpeysiTheme
@@ -159,7 +159,7 @@ private fun OperationsList(
             val (incomeOps, expenseOps) = group.operations.partition { it.isIncome }
             stickyHeader(key = "date-${group.date}") {
                 DayGroupHeader(
-                    dateLabel = RuDates.dayHeader(group.date),
+                    dateLabel = LocalizedDates.mediumDate(group.date),
                     incomeMinor = incomeOps.sumOf { it.amountMinor },
                     expenseMinor = expenseOps.sumOf { it.amountMinor },
                     currencySymbol = state.currencySymbol,

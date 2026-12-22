@@ -48,11 +48,26 @@ service cloud.firestore {
       }
 
       match /counterparties/{counterpartyId} {
-        allow read, write: if isMember(familyId);
+        allow read, delete: if isMember(familyId);
+        // Поля контрагента валидируются: wire-тип только из фиксированного
+        // словаря, флаги булевы; синхронизация пишет всегда полный набор полей.
+        allow create, update: if isMember(familyId)
+          && request.resource.data.name is string
+          && request.resource.data.type in ['person', 'company']
+          && request.resource.data.archived is bool
+          && request.resource.data.deleted is bool;
       }
 
       match /debt_adjustments/{debtAdjustmentId} {
-        allow read, write: if isMember(familyId);
+        allow read, delete: if isMember(familyId);
+        // kind — только из фиксированного словаря; знаковая сумма и флаги
+        // обязательны.
+        allow create, update: if isMember(familyId)
+          && request.resource.data.counterpartyId is string
+          && request.resource.data.kind in ['opening_balance', 'write_off']
+          && request.resource.data.amountMinor is number
+          && request.resource.data.countInStats is bool
+          && request.resource.data.deleted is bool;
       }
     }
   }

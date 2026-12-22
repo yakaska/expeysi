@@ -14,7 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Полный путь 2→11: база собирается из самой старой коммитнутой схемы (2.json)
+ * Полный путь 2→12: база собирается из самой старой коммитнутой схемы (2.json)
  * и открывается через databaseBuilder со всем списком ALL_MIGRATIONS — тем же,
  * что регистрирует DataModule. 1→2 пути не входит: `1.json` не коммитился.
  */
@@ -56,7 +56,7 @@ class MigrationChainTest {
             .build()
 
         runBlocking {
-            // Первый DAO-запрос открывает базу и прогоняет все миграции 2→10.
+            // Первый DAO-запрос открывает базу и прогоняет все миграции 2→12.
             val account = db.accountDao().byId(PresetData.ACCOUNT_CASH_ID)
             assertNotNull(account)
             assertEquals(1500L, account!!.openingBalanceMinor)
@@ -76,6 +76,8 @@ class MigrationChainTest {
             // 10→11 добавил долгам контрагента и срок: у обычных операций их нет.
             assertEquals("", transaction.counterpartyId)
             assertEquals(null, transaction.dueDate)
+            // 11→12 добавил привязку погашения к операции: у обычных её нет.
+            assertEquals(null, transaction.debtTargetId)
 
             val category = db.categoryDao().byId(CC_CATEGORY_ID)
             assertNotNull(category)

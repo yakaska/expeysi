@@ -3,6 +3,7 @@ package com.expeysi.app.ui.debts
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expeysi.app.R
 import com.expeysi.app.data.db.AccountDao
 import com.expeysi.app.data.db.BalanceDao
 import com.expeysi.app.data.db.CurrencyDao
@@ -32,6 +33,17 @@ import javax.inject.Inject
 import kotlin.math.abs
 
 /**
+ * Знаковое значение начального остатка: клавиатура Decimal не даёт минуса,
+ * поэтому поле хранит модуль, а знак ставит сегмент направления («я должен» —
+ * минус в amountMinor). Вставленный в поле минус срезается модулем; мусор
+ * в поле — null.
+ */
+fun openingBalanceMinor(amountText: String, iOwe: Boolean): Long? {
+    val magnitude = abs(Money.parseToMinor(amountText) ?: return null)
+    return if (iOwe) -magnitude else magnitude
+}
+
+/**
  * Мини-форма корректировки долга без движения денег по счёту: списание
  * (в сторону нуля, по умолчанию полное, частичное разрешено, сумма не больше
  * остатка) или начальный остаток (любой знак). Валюта списания — только пары
@@ -45,6 +57,7 @@ class DebtAdjustmentViewModel @Inject constructor(
     accountDao: AccountDao,
     transactionDao: TransactionDao,
     currencyDao: CurrencyDao,
+    private val undoHub: DebtsUndoHub,
     private val syncEngine: SyncEngine,
 ) : ViewModel() {
 
@@ -149,6 +162,13 @@ class DebtAdjustmentViewModel @Inject constructor(
     val note: StateFlow<String> = _note.asStateFlow()
 
     /**
+     * Направление знака начального остатка: false — «контрагент должен» (плюс),
+     * true — «я должен» (минус). Поле суммы хранит модуль, знак ставится сегментом.
+     */
+    private val _openingIOwe = MutableStateFlow(false)
+    val openingIOwe: StateFlow<Boolean> = _openingIOwe.asStateFlow()
+
+    /**
      * Время исходной корректировки при правке: список историй сортирует
      * записи по точному времени, полночь выбранного дня утопила бы новую
      * корректировку под операциями того же дня. null — создание.
@@ -187,8 +207,10 @@ class DebtAdjustmentViewModel @Inject constructor(
                         // Списание хранит дельту в сторону нуля: в поле — её модуль.
                         Money.formatAuto(abs(loaded.amountMinor))
                     } else {
-                        // Начальный остаток хранит знак: минус значит мой долг.
-                        Money.formatAuto(loaded.amountMinor)
+                        // Начальный остаток хранит знак: минус значит мой долг;
+                        // знак уходит в сегмент направления, в поле — модуль.
+                        _openingIOwe.value = loaded.amountMinor < 0
+                        Money.formatAuto(abs(loaded.amountMinor))
                     },
                 )
                 _currencyCode.value = loaded.currencyCode
@@ -216,7 +238,16 @@ class DebtAdjustmentViewModel @Inject constructor(
     }
 
     fun onAmountChange(value: String) {
-        _amountText.value = Money.formatInput(value)
+        val formatted = Money.formatInput(value)
+        // Знак начального остатка задаёт сегмент направления: минус в поле не
+        // показываем (клавиатура Decimal его не даёт, вставленный срезаем).
+        // У списания минус запрещает canSave, как и раньше.
+        _amountText.value = if (writeOff) formatted else formatted.removePrefix("-")
+    }
+
+    /** Смена направления начального остатка: знак применяется при сохранении. */
+    fun onOpeningIOweChange(iOwe: Boolean) {
+        _openingIOwe.value = iOwe
     }
 
     fun onCurrencySelect(code: String) {
@@ -246,7 +277,8 @@ class DebtAdjustmentViewModel @Inject constructor(
 
     /**
      * Разрешено сохранение: сумма валидна и по правилам вида корректировки —
-     * у списания она положительна и не превышает остаток.
+     * у списания она положительна и не превышает остаток, у начального
+     * остатка знак задаёт сегмент, а ноль корректировку не создаёт.
      */
     val canSave: StateFlow<Boolean> = combine(
         _amountText,
@@ -260,10 +292,45 @@ class DebtAdjustmentViewModel @Inject constructor(
         if (writeOff) {
             amount > 0 && amount <= abs(liveRemaining)
         } else {
-            // Начальный остаток: минус — мой долг; ноль корректировку не создаёт.
-            amount != 0L
+            // Начальный остаток: поле хранит модуль, знак в сегменте направления.
+            abs(amount) != 0L
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
+     * Почему «Сохранить» не активна: строковый ресурс-причина для подсказки
+     * над кнопкой, тап по ней ставит фокус в поле или открывает выбор валюты.
+     * null — своё сообщение уже на поле (превышение остатка) или сохранять
+     * можно. ВАЖНО: причина всегда решаема в этой форме; пустой контрагент
+     * не показывается — выбрать его здесь негде.
+     */
+    val invalidReason: StateFlow<Int?> = combine(
+        _amountText,
+        _currencyCode,
+        remaining,
+        overLimit,
+    ) { amountText, currencyCode, liveRemaining, overLimit ->
+        when {
+            currencyCode.isEmpty() -> R.string.debts_safe_need_currency
+            overLimit -> null
+            amountInvalid(amountText, liveRemaining) -> R.string.debts_safe_need_amount
+            else -> null
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Сумма не подходит видам корректировки: пустая или нулевая — обеим,
+     * отрицательная — списанию (у начального остатка минус в поле запрещён).
+     * Превышение остатка — отдельный случай: своя ошибка на поле.
+     */
+    private fun amountInvalid(amountText: String, liveRemaining: Long): Boolean {
+        val amount = Money.parseToMinor(amountText) ?: return true
+        return if (writeOff) {
+            amount <= 0L || amount > abs(liveRemaining)
+        } else {
+            amount == 0L
+        }
+    }
 
     fun save(liveRemaining: Long) {
         if (!canSave.value) return
@@ -273,7 +340,9 @@ class DebtAdjustmentViewModel @Inject constructor(
                 // Списание хранит дельту в сторону нуля: знак противоположен остатку.
                 DebtCalculator.writeOffDelta(liveRemaining, parsed)
             } else {
-                parsed
+                // Начальный остаток хранит знак: минус — мой долг; знак ставит
+                // сегмент направления.
+                openingBalanceMinor(_amountText.value, _openingIOwe.value) ?: return@launch
             }
             val adjustment = DebtAdjustmentEntity(
                 id = editId ?: UUID.randomUUID().toString(),
@@ -303,6 +372,16 @@ class DebtAdjustmentViewModel @Inject constructor(
             val deleted = adjustment.copy(deleted = true, updatedAt = System.currentTimeMillis())
             debtAdjustmentDao.upsert(deleted)
             syncEngine.uploadDebtAdjustment(deleted)
+            // Явный результат удаления: экран контрагента предложит вернуть
+            // корректировку. Отмена сработает, только если запись не правили.
+            undoHub.publish(
+                DebtUndoEvent.Deleted(
+                    counterpartyId = adjustment.counterpartyId,
+                    opId = deleted.id,
+                    isAdjustment = true,
+                    actionUpdatedAt = deleted.updatedAt,
+                ),
+            )
             _saved.value = true
         }
     }

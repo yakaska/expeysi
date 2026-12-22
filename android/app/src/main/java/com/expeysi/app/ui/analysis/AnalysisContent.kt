@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
@@ -37,6 +39,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +76,9 @@ data class AnalysisActions(
     val onFiltersClick: () -> Unit = {},
     val onFiltersDismiss: () -> Unit = {},
     val onTypeSelect: (TxType) -> Unit = {},
+    val onDebtsSelect: () -> Unit = {},
+    /** Клик по контрагенту в долговом отчёте: id контрагента. */
+    val onPersonClick: (String) -> Unit = {},
     val onPreviousPeriod: () -> Unit = {},
     val onNextPeriod: () -> Unit = {},
     val onCenterClick: () -> Unit = {},
@@ -109,46 +116,61 @@ internal fun AnalysisContent(state: AnalysisUiState, actions: AnalysisActions) {
                 if (state.isBalanceMissing) {
                     BalanceMissingState()
                 } else {
+                    val balanceId = state.balanceId
                     ControlRow(
                         state = state,
                         onFiltersClick = actions.onFiltersClick,
                         onTypeSelect = actions.onTypeSelect,
+                        onDebtsSelect = actions.onDebtsSelect,
                     )
-                    TotalAmount(state = state)
-                    when {
-                        state.isError -> ErrorState(onRetry = actions.onRetry)
-                        state.isFirstLoad -> AnalysisSkeleton()
-                        else -> {
-                            val summary = state.summary
-                            if (summary != null) {
-                                DonutBlock(
-                                    state = state,
-                                    summary = summary,
-                                    onCenterClick = actions.onCenterClick,
-                                    onPreviousPeriod = actions.onPreviousPeriod,
-                                    onNextPeriod = actions.onNextPeriod,
-                                    onSegmentClick = { index ->
-                                        summary.categories.getOrNull(index)?.let(actions.onCategoryClick)
-                                    },
-                                )
-                                val categories = summary.categories
-                                if (categories.isEmpty()) {
-                                    EmptyCategoriesText(state.type)
-                                } else {
-                                    CategoriesCard(
-                                        categories = categories,
-                                        currencySymbol = summary.currencySymbol,
-                                        expanded = state.expanded,
-                                        onCategoryClick = actions.onCategoryClick,
-                                        onExpandToggle = actions.onExpandToggle,
+                    if (state.isDebts && balanceId != null) {
+                        // Режим «Долги»: загрузку, ошибку и повтор показывает сам
+                        // отчёт; сводка категорий, скелетоны и скрим не мешают.
+                        DebtModeBlock(
+                            state = state,
+                            balanceId = balanceId,
+                            onPreviousPeriod = actions.onPreviousPeriod,
+                            onNextPeriod = actions.onNextPeriod,
+                            onCenterClick = actions.onCenterClick,
+                            onPersonClick = actions.onPersonClick,
+                        )
+                    } else {
+                        TotalAmount(state = state)
+                        when {
+                            state.isError -> ErrorState(onRetry = actions.onRetry)
+                            state.isFirstLoad -> AnalysisSkeleton()
+                            else -> {
+                                val summary = state.summary
+                                if (summary != null) {
+                                    DonutBlock(
+                                        state = state,
+                                        summary = summary,
+                                        onCenterClick = actions.onCenterClick,
+                                        onPreviousPeriod = actions.onPreviousPeriod,
+                                        onNextPeriod = actions.onNextPeriod,
+                                        onSegmentClick = { index ->
+                                            summary.categories.getOrNull(index)?.let(actions.onCategoryClick)
+                                        },
                                     )
+                                    val categories = summary.categories
+                                    if (categories.isEmpty()) {
+                                        EmptyCategoriesText(state.type)
+                                    } else {
+                                        CategoriesCard(
+                                            categories = categories,
+                                            currencySymbol = summary.currencySymbol,
+                                            expanded = state.expanded,
+                                            onCategoryClick = actions.onCategoryClick,
+                                            onExpandToggle = actions.onExpandToggle,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            if (state.isRefreshing) {
+            if (state.isRefreshing && !state.isDebts) {
                 RefreshScrim(modifier = Modifier.fillMaxSize())
             }
         }
@@ -214,6 +236,7 @@ private fun ControlRow(
     state: AnalysisUiState,
     onFiltersClick: () -> Unit,
     onTypeSelect: (TxType) -> Unit,
+    onDebtsSelect: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -232,15 +255,21 @@ private fun ControlRow(
         ) {
             TypePill(
                 label = stringResource(R.string.home_expenses),
-                selected = state.type == TxType.EXPENSE,
+                selected = !state.isDebts && state.type == TxType.EXPENSE,
                 modifier = Modifier.weight(1f),
                 onClick = { onTypeSelect(TxType.EXPENSE) },
             )
             TypePill(
                 label = stringResource(R.string.home_income),
-                selected = state.type == TxType.INCOME,
+                selected = !state.isDebts && state.type == TxType.INCOME,
                 modifier = Modifier.weight(1f),
                 onClick = { onTypeSelect(TxType.INCOME) },
+            )
+            TypePill(
+                label = stringResource(R.string.debts_title),
+                selected = state.isDebts,
+                modifier = Modifier.weight(1f),
+                onClick = onDebtsSelect,
             )
         }
     }
@@ -272,6 +301,7 @@ private fun FilterButton(active: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Однострочная метка без переноса: три выбора в ряд помещаются и на узком экране. */
 @Composable
 private fun TypePill(
     label: String,
@@ -295,12 +325,14 @@ private fun TypePill(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
             color = if (selected) {
                 MaterialTheme.colorScheme.inverseOnSurface
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -480,6 +512,98 @@ private fun EmptyCategoriesText(type: TxType) {
             .fillMaxWidth()
             .padding(vertical = 48.dp, horizontal = 16.dp),
     )
+}
+
+/**
+ * Режим «Долги»: строка выбора периода со стрелками (как у диаграммы) и отчёт
+ * по контрагентам; границы и фильтр счетов передаются самой отрисовке отчёта.
+ */
+@Composable
+private fun DebtModeBlock(
+    state: AnalysisUiState,
+    balanceId: String,
+    onPreviousPeriod: () -> Unit,
+    onNextPeriod: () -> Unit,
+    onCenterClick: () -> Unit,
+    onPersonClick: (String) -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val (startMillis, endMillisExclusive) = state.period.bounds(ZonedDateTime.now(zone), zone)
+    DebtPeriodBar(
+        period = state.period,
+        earliestMillis = state.earliestMillis,
+        onPreviousPeriod = onPreviousPeriod,
+        onNextPeriod = onNextPeriod,
+        onCenterClick = onCenterClick,
+    )
+    DebtReportContent(
+        balanceId = balanceId,
+        start = startMillis,
+        endExclusive = endMillisExclusive,
+        accountIds = state.selectedAccountIds,
+        onPersonClick = onPersonClick,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Выбор периода в режиме долгов: стрелки и метка, открывающая пикер отчёта. */
+@Composable
+private fun DebtPeriodBar(
+    period: AnalysisPeriod,
+    earliestMillis: Long?,
+    onPreviousPeriod: () -> Unit,
+    onNextPeriod: () -> Unit,
+    onCenterClick: () -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val now = ZonedDateTime.now(zone)
+    val previousVisible = period.hasPrevious(now, zone, earliestMillis)
+    val nextVisible = period.hasNext(now, zone)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onPreviousPeriod, enabled = previousVisible) {
+            Icon(
+                Icons.Filled.ChevronLeft,
+                contentDescription = if (previousVisible) {
+                    stringResource(R.string.analysis_prev_period_cd)
+                } else {
+                    null
+                },
+                tint = if (previousVisible) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClick = onCenterClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = period.centerLabel(zone),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onNextPeriod, enabled = nextVisible) {
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = if (nextVisible) {
+                    stringResource(R.string.analysis_next_period_cd)
+                } else {
+                    null
+                },
+                tint = if (nextVisible) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+            )
+        }
+    }
 }
 
 /** Нет ни одного баланса: отчёт нечего показывать. */

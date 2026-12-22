@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.fieldColors
 import com.expeysi.app.domain.CounterpartyType
 import com.expeysi.app.ui.common.SaveButton
 
@@ -46,6 +47,7 @@ fun EditCounterpartyScreen(
     val name by viewModel.name.collectAsStateWithLifecycle()
     val type by viewModel.type.collectAsStateWithLifecycle()
     val note by viewModel.note.collectAsStateWithLifecycle()
+    val iconPref by viewModel.iconPref.collectAsStateWithLifecycle()
     val savedId by viewModel.savedCounterpartyId.collectAsStateWithLifecycle()
 
     LaunchedEffect(savedId) {
@@ -108,7 +110,7 @@ fun EditCounterpartyScreen(
                 } else {
                     null
                 },
-                colors = debtFieldColors(),
+                colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -134,8 +136,14 @@ fun EditCounterpartyScreen(
                 value = note,
                 onValueChange = viewModel::onNoteChange,
                 label = { Text(stringResource(R.string.add_note_label)) },
-                colors = debtFieldColors(),
+                colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth(),
+            )
+            CounterpartyIconPicker(
+                id = viewModel.editId.orEmpty(),
+                name = name,
+                pref = iconPref,
+                onPrefChange = viewModel::onIconPrefChange,
             )
         }
     }

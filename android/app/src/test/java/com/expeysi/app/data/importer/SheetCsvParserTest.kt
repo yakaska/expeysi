@@ -195,7 +195,9 @@ class SheetCsvParserTest {
         assertEquals(TxType.EXPENSE, transactions[1].type)
         assertEquals(15_000_050L, transactions[1].amountMinor)
 
-        val (openingByKey, operations) = splitOpeningRows(transactions)
+        val (openingByKey, debtMarkers, operations) = splitOpeningRows(transactions)
+        // Листам корректировки долга не свойственны, маркеров нет.
+        assertEquals(0, debtMarkers.size)
         val accounts = resolveAccounts(
             items = transactions,
             balanceByKey = resolveBalances(transactions, takenNames = emptySet(), nowMillis = 77),

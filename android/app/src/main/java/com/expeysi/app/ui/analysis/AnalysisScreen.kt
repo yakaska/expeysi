@@ -26,6 +26,7 @@ data class OpenCategoryRequest(
 fun AnalysisScreen(
     onBack: () -> Unit,
     onOpenCategory: (OpenCategoryRequest) -> Unit,
+    onOpenPerson: (String) -> Unit,
     viewModel: AnalysisViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -39,6 +40,8 @@ fun AnalysisScreen(
             onFiltersClick = viewModel::openFilters,
             onFiltersDismiss = viewModel::closeFilters,
             onTypeSelect = viewModel::selectType,
+            onDebtsSelect = viewModel::selectDebts,
+            onPersonClick = onOpenPerson,
             onPreviousPeriod = { viewModel.shiftPeriod(-1) },
             onNextPeriod = { viewModel.shiftPeriod(1) },
             onCenterClick = viewModel::openPeriodPicker,

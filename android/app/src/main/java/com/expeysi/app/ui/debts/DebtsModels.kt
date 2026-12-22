@@ -4,6 +4,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CounterpartyEntity
+import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.TxType
@@ -19,6 +20,11 @@ data class DebtsRow(
      * чья пара «контрагент × валюта» ещё не закрыта (см. [overdueCounterpartyIds]).
      */
     val overdue: Boolean = false,
+    /**
+     * Последняя активность по долгам: дата и сумма записи в её собственной
+     * валюте (см. [lastDebtsActivity]). Показывается в закрытой строке.
+     */
+    val lastActivity: DebtsLastActivity? = null,
 )
 
 /** Сортировка строк списка долгов; по умолчанию — по имени, как в БД. */
@@ -99,6 +105,23 @@ fun filterDebtsRows(rows: List<DebtsRow>, side: DebtsSideFilter): List<DebtsRow>
 }
 
 /**
+ * Сколько строк проходит каждый вариант фильтра, посчитанное по списку до
+ * применения фильтра: счётчики в шторке не зависят от выбранного варианта.
+ */
+data class DebtsSideFilterCounts(
+    val all: Int,
+    val owedToMe: Int,
+    val owedByMe: Int,
+)
+
+/** Счётчики вариантов фильтра по открытым строкам до фильтрации сторон. */
+fun debtsSideFilterCounts(rows: List<DebtsRow>): DebtsSideFilterCounts = DebtsSideFilterCounts(
+    all = rows.size,
+    owedToMe = filterDebtsRows(rows, DebtsSideFilter.OWED_TO_ME).size,
+    owedByMe = filterDebtsRows(rows, DebtsSideFilter.OWED_BY_ME).size,
+)
+
+/**
  * Идентификаторы контрагентов с просроченным сроком: долг с датой возврата
  * раньше начала сегодняшнего дня ([DebtCalculator.isOverdue]), у которого
  * пара «контрагент × валюта» ещё не закрыта. Сравнение идёт в валюте
@@ -130,6 +153,83 @@ fun overdueCounterpartyIds(
         .toSet()
 }
 
+/** Последняя активность контрагента по долгам: для закрытой строки списка. */
+data class DebtsLastActivity(
+    /** Дата записи, epoch millis (локальная дата автора). */
+    val dateMillis: Long,
+    /** Модуль суммы записи: направление в закрытой строке не показывается. */
+    val amountMinor: Long,
+    /** Валюта самой записи: счёт операции или поле корректировки. */
+    val currencyCode: String,
+)
+
+/**
+ * Кандидат последней активности с ключом хронологии свёртки истории:
+ * дата, затем updatedAt, затем id — детерминированный порядок, как в
+ * CounterpartyDebtHistory.fold.
+ */
+private data class DebtsActivityCandidate(
+    val counterpartyId: String,
+    val date: Long,
+    val updatedAt: Long,
+    val id: String,
+    val activity: DebtsLastActivity,
+)
+
+/**
+ * Последняя активность по каждому контрагенту: долговые операции и
+ * корректировки вместе (см. [DebtAdjustmentEntity] — «включая корректировки»),
+ * свежая по хронологии свёртки истории. Сумма берётся в валюте самой записи:
+ * валюты не смешиваются и не суммируются. Мягко удалённые записи не участвуют,
+ * валюта операции резолвится по счёту.
+ */
+fun lastDebtsActivity(
+    transactions: List<TransactionEntity>,
+    adjustments: List<DebtAdjustmentEntity>,
+    currencyCodeOfAccount: (String) -> String,
+): Map<String, DebtsLastActivity> {
+    val candidates = buildList {
+        transactions.filterNot { it.deleted }.forEach { transaction ->
+            val counterpartyId = transaction.counterpartyId
+            if (TxType.fromWire(transaction.type).isDebt && counterpartyId.isNotEmpty()) {
+                add(
+                    DebtsActivityCandidate(
+                        counterpartyId = counterpartyId,
+                        date = transaction.date,
+                        updatedAt = transaction.updatedAt,
+                        id = transaction.id,
+                        activity = DebtsLastActivity(
+                            dateMillis = transaction.date,
+                            amountMinor = abs(transaction.amountMinor),
+                            currencyCode = currencyCodeOfAccount(transaction.accountId),
+                        ),
+                    ),
+                )
+            }
+        }
+        adjustments.filterNot { it.deleted }.forEach { adjustment ->
+            add(
+                DebtsActivityCandidate(
+                    counterpartyId = adjustment.counterpartyId,
+                    date = adjustment.date,
+                    updatedAt = adjustment.updatedAt,
+                    id = adjustment.id,
+                    activity = DebtsLastActivity(
+                        dateMillis = adjustment.date,
+                        amountMinor = abs(adjustment.amountMinor),
+                        currencyCode = adjustment.currencyCode,
+                    ),
+                ),
+            )
+        }
+    }
+    return candidates
+        .groupBy { it.counterpartyId }
+        .mapValues { (_, group) ->
+            group.maxWith(compareBy({ it.date }, { it.updatedAt }, { it.id })).activity
+        }
+}
+
 data class DebtsUiState(
     val rows: List<DebtsRow>,
     /** Закрытые контрагенты: ноль во всех валютах, показываются в секции «Закрытые». */
@@ -139,8 +239,18 @@ data class DebtsUiState(
     val currencySymbols: Map<String, String>,
     /** Фильтр строк по стороне долга: применён к открытым строкам. */
     val sideFilter: DebtsSideFilter = DebtsSideFilter.ALL,
+    /**
+     * Счётчики вариантов фильтра по открытым строкам до фильтрации; null —
+     * данные ещё не дошли из БД, счётчики в шторке не показываются.
+     */
+    val sideFilterCounts: DebtsSideFilterCounts? = null,
     /** Выбранная сортировка строк. */
     val sort: DebtsSort = DebtsSort.NAME,
+    /**
+     * Данные ещё не дошли из БД: список не «пуст», он грузится — пустое
+     * состояние «Долгов пока нет» рисуется только после первой эмиссии.
+     */
+    val isLoading: Boolean = false,
 )
 
 /* ----------------------- Отображение остатков строки ----------------------- */

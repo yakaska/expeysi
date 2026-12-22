@@ -32,10 +32,10 @@ import com.expeysi.app.R
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.ui.common.DateRangePickerDialog
+import com.expeysi.app.ui.common.LocalizedDates
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Метка периода истории: День / Неделя / … / Всё время. */
 internal fun HistoryPeriod.labelRes(): Int = when (this) {
@@ -47,8 +47,6 @@ internal fun HistoryPeriod.labelRes(): Int = when (this) {
     HistoryPeriod.YEAR -> R.string.period_year
     HistoryPeriod.ALL -> R.string.period_all
 }
-
-private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy")
 
 private data class PeriodSheetOption(
     val label: String,
@@ -181,12 +179,8 @@ fun PeriodSelector(
     }
 }
 
-internal fun rangeLabel(range: DateRangeFilter): String {
-    val zone = ZoneId.systemDefault()
-    val start = Instant.ofEpochMilli(range.startMillis).atZone(zone).format(dayFormatter)
-    val end = Instant.ofEpochMilli(range.endMillisExclusive - 1).atZone(zone).format(dayFormatter)
-    return "$start–$end"
-}
+/** Метка диапазона дат «01.01.26–05.02.26» по локали; millis в системной зоне. */
+internal fun rangeLabel(range: DateRangeFilter): String = LocalizedDates.dateRange(range, ZoneId.systemDefault())
 
 /** Начало диапазона пикеру: millis хранятся в системной зоне (см. DateRangeFilter.ofDays). */
 private fun DateRangeFilter.startLocalDate(): LocalDate = Instant.ofEpochMilli(startMillis).atZone(ZoneId.systemDefault()).toLocalDate()

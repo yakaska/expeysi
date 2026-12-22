@@ -9,17 +9,220 @@ import kotlin.math.abs
  * и знака остатка, списание и перепогашение. Остаток нигде не хранится и
  * каждый раз выводится из операций и корректировок ([balances]).
  *
- * Ограничение модели: погашения не привязаны к конкретному выданному долгу —
- * история плоская, а kind выводится из направления и знака остатка
- * ([kindFor]). Сколько из выданного погашено и что именно списано, модель не
- * различает: смешение сторон долга в одной валюте отражается общим остатком
- * пары. Привязка «погашение → долг» здесь не строится сознательно: приложению
- * достаточно остатка отношений с контрагентом, а не учёта по каждому займу.
+ * Ограничение модели: погашение обычно ни к чему не привязано — история
+ * плоская, а kind выводится из направления и знака остатка ([kindFor]).
+ * Сколько из выданного погашено и что именно списано, модель не различает:
+ * смешение сторон долга в одной валюте отражается общим остатком пары.
+ * Единственная привязка «погашение → долг» — опциональный debtTargetId у
+ * погашений: возврат со строки истории помнит выдачу или заём, который он
+ * уменьшает, и гасит именно её ([allocation]), а остаток суммы продолжает
+ * простой FIFO. Цель из будущего (открывается позже платежа) тоже
+ * поддержана: излишек платежа сверх старых долгов стороны откладывается до
+ * её открытия и гасит её с самого старта, не выше суммы долга
+ * ([allocate]) — раскладка, а не учёт: нетто-остатки пар не трогаются.
+ * Приложению по-прежнему достаточно остатка отношений с контрагентом,
+ * а не учёта по каждому займу. Для отображения ([allocate]) строится
+ * аллокация на лету: сколько из каждой выданной или взятой суммы ещё
+ * не вернулось и куда ушли доли погашений.
  */
 object DebtCalculator {
 
     /** Вклад одной операции или корректировки в остаток по паре «контрагент × валюта». */
     data class Delta(val counterpartyId: String, val currencyCode: String, val deltaMinor: Long)
+
+    /**
+     * Роль записи в FIFO-аллокации: что запись делает с открытым долгом
+     * стороны. Стороны не смешиваются: уменьшающая запись гасит только
+     * открытые долги своей стороны, излишек на разметку строк не влияет.
+     */
+    enum class AllocationRole {
+        /** Открывает долг контрагента: выдача или плюс начального остатка. */
+        OPEN_THEIR,
+
+        /** Открывает мой долг: заём или минус начального остатка. */
+        OPEN_MINE,
+
+        /** Гасит долги контрагента: возврат от него или списание его долга. */
+        REDUCE_THEIR,
+
+        /** Гасит мои долги: мой возврат или списание в мою пользу. */
+        REDUCE_MINE,
+    }
+
+    /** Запись аллокации: id операции или корректировки, вклад в остаток пары и роль. */
+    data class AllocationEntry(
+        val id: String,
+        val deltaMinor: Long,
+        val role: AllocationRole,
+        /** Цель уменьшающей записи: долг, который она гасит первой (см. [allocation]). */
+        val targetId: String? = null,
+    )
+
+    /**
+     * Доля аллокации: сколько из уменьшающей записи ушло на конкретный долг.
+     */
+    data class AllocationShare(
+        /** Id уменьшающей записи: погашение или списание. */
+        val reducerId: String,
+        /** Id долга: открывающая запись, которой досталась доля. */
+        val loanId: String,
+        /** Доля записи в этом долге: строго больше нуля. */
+        val amountMinor: Long,
+        /**
+         * Доля отложена до открытия долга: цель не встречалась к моменту
+         * платежа и открылась позже — излишек подождал её в очереди переносов.
+         */
+        val deferred: Boolean,
+    )
+
+    /**
+     * Полный результат аллокации: остатки и перекачки денег. [shares] — все
+     * доли уменьшающих записей в порядке обработки записей, включая доли в
+     * начальные остатки: по нему сумма долей записи и её излишек сходятся
+     * с суммой самой записи.
+     */
+    data class AllocationResult(
+        /** Остаток по id открывающих записей, включая полностью погашенные (ноль). */
+        val remainders: Map<String, Long>,
+        /** Доли уменьшающих записей по долгам, в порядке гашения. */
+        val shares: List<AllocationShare>,
+    )
+
+    /**
+     * Остатки открытых долгов после FIFO-аллокации погашений и списаний —
+     * только для отображения строк истории. Записи подаются в хронологическом
+     * порядке свёртки истории (дата, затем updatedAt, затем id): уменьшающие
+     * записи гасят открытые долги своей стороны от самого старого к свежим.
+     * Уменьшающая запись с целью ([AllocationEntry.targetId]) гасит сначала
+     * свою цель, где бы та ни стояла в очереди своей стороны, а остаток
+     * суммы продолжает общий FIFO. Цель из будущего, ещё не встречавшаяся
+     * записи, излишек не теряет: он откладывается до её открытия и гасит
+     * долг с самого старта, не выше суммы самого долга
+     * ([allocate]); цели в очереди нет (чужая сторона или уже погашена) —
+     * привязка игнорируется, работает обычный FIFO.
+     * Переплата и смешение сторон в одной валюте остатки строк не трогают:
+     * излишек без отложенной цели пропадает и ниже нуля остаток не опускается.
+     *
+     * Возвращает остаток по id открывающих записей, включая полностью
+     * погашенные (ноль); уменьшающие записи остатка не имеют и не включаются.
+     */
+    fun allocation(entries: List<AllocationEntry>): Map<String, Long> = allocate(entries).remainders
+
+    /**
+     * Полная аллокация: остатки долгов и доли уменьшающих записей. Правила
+     * те же, что в [allocation]; доли называют, куда именно ушла каждая
+     * уменьшающая запись — в очередь своей стороны или в отложенную цель
+     * из будущего. Излишек сверх всех долгов своей стороны (и сверх
+     * отложенных целей) ни в остатки, ни в доли не попадает.
+     */
+    fun allocate(entries: List<AllocationEntry>): AllocationResult {
+        val openTheirs = ArrayDeque<AllocationEntry>()
+        val openMine = ArrayDeque<AllocationEntry>()
+        val remaining = mutableMapOf<String, Long>()
+        val shares = ArrayList<AllocationShare>()
+        // Отложенный излишек: id ещё не встреченной цели → очередь переносов
+        // («кто принёс и сколько») в хронологическом порядке записей.
+        val carriedTheirs = HashMap<String, ArrayDeque<CarriedExcess>>()
+        val carriedMine = HashMap<String, ArrayDeque<CarriedExcess>>()
+        // Долги, чья открывающая запись уже прошла: излишек к ним больше
+        // не откладывается — цель либо в очереди, либо уже закрыта.
+        val opened = HashSet<String>()
+        entries.forEach { entry ->
+            when (entry.role) {
+                AllocationRole.OPEN_THEIR ->
+                    openDebt(entry, openTheirs, remaining, shares, carriedTheirs, opened)
+                AllocationRole.OPEN_MINE ->
+                    openDebt(entry, openMine, remaining, shares, carriedMine, opened)
+                AllocationRole.REDUCE_THEIR ->
+                    reduce(entry, openTheirs, remaining, shares, carriedTheirs, opened)
+                AllocationRole.REDUCE_MINE ->
+                    reduce(entry, openMine, remaining, shares, carriedMine, opened)
+            }
+        }
+        return AllocationResult(remaining, shares)
+    }
+
+    /** Неиспользованный излишек записи, ожидающий открытия своей цели. */
+    private class CarriedExcess(val reducerId: String, var amountMinor: Long)
+
+    /**
+     * Открывает долг своей стороны: сначала отложенный излишек прошлых
+     * записей к этой цели — в порядке их хронологии и не выше суммы самого
+     * долга, затем непогашенный остаток встаёт в общую очередь. Хвост
+     * переносов сверх долга цели остаётся излишком своих записей: долга
+     * больше нет, ниже нуля аллокация не идёт.
+     */
+    private fun openDebt(
+        entry: AllocationEntry,
+        openQueue: ArrayDeque<AllocationEntry>,
+        remaining: MutableMap<String, Long>,
+        shares: MutableList<AllocationShare>,
+        carried: MutableMap<String, ArrayDeque<CarriedExcess>>,
+        opened: MutableSet<String>,
+    ) {
+        opened.add(entry.id)
+        var openMinor = abs(entry.deltaMinor)
+        carried.remove(entry.id)?.let { queue ->
+            while (openMinor > 0L && queue.isNotEmpty()) {
+                val carrier = queue.first()
+                val share = minOf(carrier.amountMinor, openMinor)
+                shares.add(AllocationShare(carrier.reducerId, entry.id, share, deferred = true))
+                openMinor -= share
+                carrier.amountMinor -= share
+                if (carrier.amountMinor == 0L) queue.removeFirst()
+            }
+        }
+        remaining[entry.id] = openMinor
+        if (openMinor > 0L) openQueue.addLast(entry)
+    }
+
+    /**
+     * Гасит открытые долги своей стороны. Цель в очереди гасится первой,
+     * остаток суммы продолжает общий FIFO. Цель ещё не встречалась (откроется
+     * позже): сначала общий FIFO, неиспользованный излишек откладывается
+     * до её открытия и гасит долг с самого старта, не выше суммы долга.
+     * Цель, уже прошедшая очередь (погашена), или чужой стороны игнорируется:
+     * работает и дальше обычный FIFO. Ниже нуля остаток не опускается,
+     * излишек без отложенной цели пропадает.
+     */
+    private fun reduce(
+        entry: AllocationEntry,
+        openQueue: ArrayDeque<AllocationEntry>,
+        remaining: MutableMap<String, Long>,
+        shares: MutableList<AllocationShare>,
+        carried: MutableMap<String, ArrayDeque<CarriedExcess>>,
+        opened: Set<String>,
+    ) {
+        var left = abs(entry.deltaMinor)
+        val targetId = entry.targetId
+        if (targetId != null) {
+            val targetIndex = openQueue.indexOfFirst { it.id == targetId }
+            if (targetIndex >= 0) {
+                val targetRemaining = remaining.getValue(targetId)
+                val targetShare = minOf(targetRemaining, left)
+                if (targetShare > 0L) {
+                    shares.add(AllocationShare(entry.id, targetId, targetShare, deferred = false))
+                    remaining[targetId] = targetRemaining - targetShare
+                    left -= targetShare
+                    if (remaining.getValue(targetId) == 0L) openQueue.removeAt(targetIndex)
+                }
+            }
+            // Цели в очереди нет: будущая подождёт излишек, прошедшая и
+            // чужая игнорируются — в обоих случаях дальше общий FIFO.
+        }
+        while (left > 0L) {
+            val head = openQueue.firstOrNull() ?: break
+            val headRemaining = remaining.getValue(head.id)
+            val headShare = minOf(headRemaining, left)
+            shares.add(AllocationShare(entry.id, head.id, headShare, deferred = false))
+            remaining[head.id] = headRemaining - headShare
+            left -= headShare
+            if (remaining.getValue(head.id) == 0L) openQueue.removeFirst()
+        }
+        if (targetId != null && left > 0L && targetId !in opened) {
+            carried.getOrPut(targetId) { ArrayDeque() }.addLast(CarriedExcess(entry.id, left))
+        }
+    }
 
     /** Остаток по контрагенту в одной валюте, выведенный из истории. */
     data class Balance(val counterpartyId: String, val currencyCode: String, val balanceMinor: Long) {

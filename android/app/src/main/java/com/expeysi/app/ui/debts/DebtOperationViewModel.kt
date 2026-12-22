@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expeysi.app.data.AuthRepository
 import com.expeysi.app.data.LastTransactionSelectionStore
+import com.expeysi.app.data.SelectedBalanceStore
 import com.expeysi.app.data.db.AccountDao
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceDao
@@ -17,6 +18,7 @@ import com.expeysi.app.data.db.TransactionDao
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.data.sync.SyncEngine
 import com.expeysi.app.domain.BalanceCalculator
+import com.expeysi.app.domain.Currency
 import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TxSum
@@ -38,6 +40,27 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.math.abs
+
+internal fun preferredDebtAccount(accounts: List<AccountEntity>, balance: String?, recent: String?): String? {
+    val matching = accounts.filter { it.balanceId == balance }.ifEmpty { accounts }
+    return matching.firstOrNull { it.id == recent }?.id ?: matching.firstOrNull()?.id
+}
+
+internal fun matchesRepayment(source: TxType, repayment: TxType): Boolean = when (source) {
+    TxType.DEBT_LEND -> repayment == TxType.DEBT_REPAY_IN
+    TxType.DEBT_BORROW -> repayment == TxType.DEBT_REPAY_OUT
+    else -> false
+}
+
+/**
+ * Быстрая доля погашения в точных минорных единицах: floor(остаток × percent / 100),
+ * чтобы доля не превышала долг ни на одну минорную единицу.
+ */
+internal fun repaymentQuickAmount(payableMinor: Long, percent: Int): Long {
+    if (payableMinor <= 0L) return 0L
+    return payableMinor * percent / 100L
+}
 
 /**
  * Единая форма долговых операций: выдать долг, взять в долг, погасить.
@@ -45,6 +68,11 @@ import javax.inject.Inject
  * ([DebtCalculator.kindFor]); правка сохраняет исходный kind, пока
  * направление не переведено. Перепогашение, уводящее остаток через ноль
  * в другую сторону, подтверждается предупреждением ([FlipPreview]).
+ * Смена счёта на счёт другой валюты при введённой сумме подтверждается
+ * до записи операции ([PendingAccountChange]).
+ * Одноразовый флаг маршрута ([consumeOpenDeleteConfirmation]) со ссылки
+ * «Отменить погашение» карточки открывает подтверждение удаления сразу:
+ * форма под ним остаётся обычной правкой, сам флаг ничего не удаляет.
  */
 @HiltViewModel
 class DebtOperationViewModel @Inject constructor(
@@ -54,8 +82,10 @@ class DebtOperationViewModel @Inject constructor(
     currencyDao: CurrencyDao,
     counterpartyDao: CounterpartyDao,
     private val transactionDao: TransactionDao,
-    debtAdjustmentDao: DebtAdjustmentDao,
+    private val debtAdjustmentDao: DebtAdjustmentDao,
     private val selectionStore: LastTransactionSelectionStore,
+    selectedBalanceStore: SelectedBalanceStore,
+    private val undoHub: DebtsUndoHub,
     private val syncEngine: SyncEngine,
     authRepository: AuthRepository,
 ) : ViewModel() {
@@ -79,13 +109,51 @@ class DebtOperationViewModel @Inject constructor(
     private val routeAmountMinor: Long =
         savedStateHandle.get<String>("amount").orEmpty().toLongOrNull() ?: 0L
 
+    /**
+     * Цель погашения маршрута: id выдачи или займа, который возврат со строки
+     * истории уменьшает; пусто — погашение без привязки.
+     */
+    private val routeTargetId: String = savedStateHandle.get<String>("targetId").orEmpty()
+
+    /**
+     * Одноразовый заход по маршруту со ссылки «Отменить погашение»:
+     * подтверждение удаления открывается сразу при входе. Флаг ничего
+     * не удаляет — решение принимает человек в диалоге
+     * ([consumeOpenDeleteConfirmation]); потреблённый один раз, он не
+     * показывает подтверждение повторно — ни на отмене, ни на возврате
+     * на форму, ни после смерти процесса.
+     */
+    private var openDeleteConfirmation: Boolean =
+        savedStateHandle.get<String>("confirmDelete").orEmpty() == "true"
+
     private val userId: String = authRepository.userId ?: "local"
 
     /** Исходная запись при правке: kind и срок живут до смены направления. */
     private var original: TransactionEntity? = null
+
+    /** Исходная запись в потоке: превью удаления синхронизируется с загрузкой правки. */
+    private val originalState = MutableStateFlow<TransactionEntity?>(null)
     private var originalDirection: DebtDirection? = null
 
     val isEdit: Boolean = editId != null
+    val isRepaymentRoute = !isEdit && fixedCurrency.isNotEmpty()
+    val recentCounterpartyId = MutableStateFlow(selectionStore.counterpartyId(userId)).asStateFlow()
+    val linkedRepayments = transactionDao.observeActive().map { rows ->
+        if (editId == null) 0 else rows.count { it.debtTargetId == editId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Маршрут ждёт конкретную операцию-цель: пока её остаток ноль, сохранение недоступно. */
+    val targetRequired: Boolean = routeTargetId.isNotEmpty()
+
+    /**
+     * Отложенная смена счёта на счёт другой валюты при введённой сумме:
+     * запись уйдёт в новую валюту, поэтому выбор применяется только после
+     * явного подтверждения ([confirmAccountChange]).
+     */
+    data class PendingAccountChange(val accountId: String, val currentCurrency: String, val newCurrency: String)
+
+    private val _pendingAccountChange = MutableStateFlow<PendingAccountChange?>(null)
+    val pendingAccountChange: StateFlow<PendingAccountChange?> = _pendingAccountChange.asStateFlow()
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
@@ -117,7 +185,7 @@ class DebtOperationViewModel @Inject constructor(
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
-    /** Контрагент задан маршрутом или правится: строка выбора скрыта. */
+    /** Контрагент задан маршрутом или правится: строка только для чтения, без выбора. */
     val counterpartyLocked: Boolean = isEdit || routeCounterpartyId.isNotEmpty()
 
     /** Тексты предупреждения о перепогашении: было и станет, в минорных единицах. */
@@ -125,6 +193,9 @@ class DebtOperationViewModel @Inject constructor(
 
     private val _showFlipWarning = MutableStateFlow<FlipPreview?>(null)
     val showFlipWarning: StateFlow<FlipPreview?> = _showFlipWarning.asStateFlow()
+
+    /** Остаток конкретной выдачи может измениться после синхронизации. */
+    data class TargetPreview(val id: String, val date: Long, val amountMinor: Long, val remainingMinor: Long)
 
     /** Сумма и kind к сохранению; собирается при клике «Сохранить». */
     private data class PendingSave(
@@ -161,7 +232,7 @@ class DebtOperationViewModel @Inject constructor(
     ) { accounts, transactions ->
         accounts.associate { account ->
             val sums = transactions
-                .filter { it.accountId == account.id }
+                .filter { it.accountId == account.id && it.id != editId }
                 .map { TxSum(TxType.fromWire(it.type), it.amountMinor) }
             account.id to BalanceCalculator.balanceMinor(account.openingBalanceMinor, sums)
         }
@@ -172,6 +243,27 @@ class DebtOperationViewModel @Inject constructor(
         accountDao.observeActive(),
         balanceDao.observeAll(),
     ) { accounts, balances -> accounts to balances.associateBy { it.id } }
+
+    val target: StateFlow<TargetPreview?> = if (routeTargetId.isEmpty()) {
+        MutableStateFlow(null)
+    } else {
+        combine(reference, transactionDao.observeActive(), debtAdjustmentDao.observeAll()) { ref, rows, adjustments ->
+            val codes = ref.first.associate { it.id to currencyCodeOfAccount(it, ref.second) }
+            val transactions = rows.filter {
+                it.counterpartyId == routeCounterpartyId && codes[it.accountId] == fixedCurrency
+            }
+            val source = transactions.firstOrNull { it.id == routeTargetId } ?: return@combine null
+            val expected = if (routeDirection == DebtDirection.IN) TxType.DEBT_LEND else TxType.DEBT_BORROW
+            if (TxType.fromWire(source.type) != expected) return@combine null
+            val ops = transactions.mapNotNull { CounterpartyDebtHistory.transactionOp(it, fixedCurrency) } +
+                adjustments.filter {
+                    !it.deleted && it.counterpartyId == routeCounterpartyId && it.currencyCode == fixedCurrency
+                }.map(CounterpartyDebtHistory::adjustmentOp)
+            val ordered = ops.sortedWith(compareBy({ it.date }, { it.updatedAt }, { it.id }))
+            val remaining = CounterpartyDebtHistory.opRemainders(ordered)[routeTargetId] ?: 0L
+            TargetPreview(source.id, source.date, source.amountMinor, remaining)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }
 
     /**
      * Остаток пары «выбранный контрагент × валюта выбранного счёта» без
@@ -205,11 +297,81 @@ class DebtOperationViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
+    /**
+     * Превью удаления записи: остаток пары «контрагент × валюта записи» до
+     * и после мягкого удаления — каскада нет, привязанные погашения остаются
+     * и продолжают влиять на остаток. Считается в валюте исходной записи,
+     * а не в валюте выбранного счёта; не правка — null. Погашению, кроме
+     * того, названы его сумма и весь раздел: доли уходили и в другие долги,
+     * отмена вернёт их все.
+     */
+    data class DeletePreview(
+        val beforeMinor: Long,
+        val afterMinor: Long,
+        val currencyCode: String,
+        /** Сумма погашения без знака; null — удаляется не погашение. */
+        val repaymentAmountMinor: Long? = null,
+        /** Долги с ненулевыми долями платежа: весь раздел, включая начальные остатки. */
+        val covers: List<CounterpartyDebtHistory.DebtRepaymentCover> = emptyList(),
+    )
+
+    val deletePreview: StateFlow<DeletePreview?> = combine(
+        originalState,
+        reference,
+        transactionDao.observeActive(),
+        debtAdjustmentDao.observeAll(),
+    ) { removed, reference, rows, adjustments ->
+        val tx = removed ?: return@combine null
+        val (accounts, balancesById) = reference
+        val currencyByAccount = accounts.associate { it.id to currencyCodeOfAccount(it, balancesById) }
+        val currencyCode = currencyByAccount[tx.accountId] ?: return@combine null
+        if (tx.counterpartyId.isEmpty()) return@combine null
+        val type = TxType.fromWire(tx.type)
+        val isRepayment = type == TxType.DEBT_REPAY_IN || type == TxType.DEBT_REPAY_OUT
+        // Раздел погашения: операции его пары «контрагент × валюта» в том же
+        // наборе, что показывает экран контрагента, — с самим погашением.
+        val covers = if (isRepayment) {
+            val pairOps = rows
+                .filter {
+                    it.counterpartyId == tx.counterpartyId &&
+                        currencyByAccount[it.accountId] == currencyCode
+                }
+                .mapNotNull { CounterpartyDebtHistory.transactionOp(it, currencyCode) } +
+                adjustments.filter {
+                    !it.deleted && it.counterpartyId == tx.counterpartyId &&
+                        it.currencyCode == currencyCode
+                }.map(CounterpartyDebtHistory::adjustmentOp)
+            CounterpartyDebtHistory.repaymentCovers(pairOps, tx.id)
+        } else {
+            emptyList()
+        }
+        val deltas = DebtCalculator.transactionDeltas(
+            rows,
+            { accountId -> currencyByAccount[accountId].orEmpty() },
+        ) + DebtCalculator.adjustmentDeltas(adjustments)
+        val pairBalance = DebtCalculator.balanceOf(deltas, tx.counterpartyId, currencyCode)
+        val selfDelta = DebtCalculator.transactionDelta(type, tx.amountMinor) ?: 0L
+        DeletePreview(
+            beforeMinor = pairBalance,
+            afterMinor = pairBalance - selfDelta,
+            currencyCode = currencyCode,
+            repaymentAmountMinor = if (isRepayment) abs(tx.amountMinor) else null,
+            covers = covers,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
+        // Потребление флага маршрута: пока «confirmDelete» живёт в handle,
+        // смерть процесса до диалога вернула бы подтверждение поверх
+        // уже закрытой формы. После чтения маршрут помечается пустым.
+        if (savedStateHandle.get<String>("confirmDelete") != null) {
+            savedStateHandle["confirmDelete"] = ""
+        }
         if (editId != null) {
             viewModelScope.launch {
                 transactionDao.byId(editId)?.let { tx ->
                     original = tx
+                    originalState.value = tx
                     val type = TxType.fromWire(tx.type)
                     _direction.value = if (DebtCalculator.isOutgoing(type)) DebtDirection.OUT else DebtDirection.IN
                     originalDirection = _direction.value
@@ -236,10 +398,21 @@ class DebtOperationViewModel @Inject constructor(
                 val balancesById = balanceDao.observeAll().first().associateBy { it.id }
                 val candidates = accountDao.listActive()
                     .filter { fixedCurrency.isEmpty() || currencyCodeOfAccount(it, balancesById) == fixedCurrency }
-                val lastUsed = selectionStore.accountId(userId)
-                    ?.let { id -> accountDao.byId(id) }
-                    ?.takeIf { account -> candidates.any { it.id == account.id } }
-                _selectedAccountId.value = lastUsed?.id ?: candidates.firstOrNull()?.id
+                _selectedAccountId.compareAndSet(null, preferredDebtAccount(
+                    candidates, selectedBalanceStore.selectedId.value, selectionStore.accountId(userId),
+                ))
+                // Контрагент: в общей форме без маршрута подставляется
+                // последний успешно сохранённый контрагент текущего
+                // пользователя, пока он активен — не удалён и не в архиве.
+                // compareAndSet не затирает контрагента маршрута, ручной
+                // выбор в шторке и возврат нового контрагента из формы.
+                val recent = selectionStore.counterpartyId(userId)
+                if (recent != null) {
+                    val counterparty = counterpartyDao.byId(recent)
+                    if (counterparty != null && !counterparty.deleted && !counterparty.archived) {
+                        _counterpartyId.compareAndSet(null, recent)
+                    }
+                }
             }
         }
     }
@@ -251,7 +424,44 @@ class DebtOperationViewModel @Inject constructor(
         accounts.value.filter { currencyCodeOfAccount(it, balances.value) == fixedCurrency }
     }
 
-    fun onAccountSelect(id: String) {
+    /**
+     * Выбор счёта: сохраняется только валидный счёт — живой и в валюте
+     * маршрута («Погасить»); недействительный отбрасывается, прежний
+     * действовавший остаётся. Смена валюты при введённой сумме не применяется
+     * сразу: операция запишется в новой валюте, поэтому выбор откладывается
+     * до явного подтверждения до записи. true — счёт применён или ожидает
+     * подтверждения.
+     */
+    fun onAccountSelect(id: String): Boolean {
+        val account = accounts.value.firstOrNull { it.id == id } ?: return false
+        val newCurrency = currencyCodeOfAccount(account, balances.value)
+        if (fixedCurrency.isNotEmpty() && newCurrency != fixedCurrency) return false
+        val currentCurrency = selectedAccountId.value
+            ?.let { currentId -> accounts.value.firstOrNull { it.id == currentId } }
+            ?.let { currencyCodeOfAccount(it, balances.value) }
+            ?: Currency.DEFAULT
+        val enteredAmount = Money.parseToMinor(_amountText.value) ?: 0L
+        if (enteredAmount > 0L && newCurrency != currentCurrency) {
+            _pendingAccountChange.value = PendingAccountChange(id, currentCurrency, newCurrency)
+            return true
+        }
+        applyAccountSelection(id)
+        return true
+    }
+
+    /** Подтвердили смену валюты: счёт применяется, введённая сумма остаётся. */
+    fun confirmAccountChange() {
+        val change = _pendingAccountChange.value
+        _pendingAccountChange.value = null
+        change?.let { applyAccountSelection(it.accountId) }
+    }
+
+    /** Сменили решение: прежний действовавший счёт остаётся. */
+    fun cancelAccountChange() {
+        _pendingAccountChange.value = null
+    }
+
+    private fun applyAccountSelection(id: String) {
         _selectedAccountId.value = id
         if (fixedCurrency.isEmpty()) selectionStore.selectAccount(userId, id)
     }
@@ -264,8 +474,14 @@ class DebtOperationViewModel @Inject constructor(
         _amountText.value = Money.formatInput(value)
     }
 
+    /** Быстрая доля погашения: точная минорная сумма в поле ввода. */
+    fun onQuickAmount(minor: Long) {
+        if (minor > 0L) _amountText.value = Money.formatInput(Money.formatAuto(minor))
+    }
+
     /** Смена направления: счёт, сумма и срок остаются, kind пересчитается. */
     fun onDirectionChange(value: DebtDirection) {
+        if (isRepaymentRoute) return
         _direction.value = value
     }
 
@@ -324,7 +540,7 @@ class DebtOperationViewModel @Inject constructor(
         _amountText,
         accounts,
         _selectedAccountId,
-        _counterpartyId,
+        combine(_counterpartyId, counterparties) { id, people -> id?.takeIf { people.any { it.id == id } } },
         balances,
     ) { amountText, accountsList, selectedAccountId, counterpartyId, balancesById ->
         val amount = Money.parseToMinor(amountText) ?: return@combine false
@@ -335,6 +551,8 @@ class DebtOperationViewModel @Inject constructor(
             return@combine false
         }
         true
+    }.combine(target) { valid, preview ->
+        valid && (routeTargetId.isEmpty() || (preview?.remainingMinor ?: 0L) > 0L)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /**
@@ -382,6 +600,18 @@ class DebtOperationViewModel @Inject constructor(
             } else {
                 null
             }
+            val candidate = original?.debtTargetId ?: target.value?.id
+            val debtTargetId = candidate?.let { id ->
+                val source = transactionDao.byId(id) ?: return@let null
+                val sourceAccount = accountDao.byId(source.accountId) ?: return@let null
+                val destination = accountDao.byId(accountId) ?: return@let null
+                id.takeIf {
+                    !source.deleted && source.counterpartyId == counterpartyId &&
+                        currencyCodeOfAccount(sourceAccount, balances.value) ==
+                        currencyCodeOfAccount(destination, balances.value) &&
+                        matchesRepayment(TxType.fromWire(source.type), type)
+                }
+            }
             val transaction = TransactionEntity(
                 id = editId ?: UUID.randomUUID().toString(),
                 type = type.wire,
@@ -392,10 +622,38 @@ class DebtOperationViewModel @Inject constructor(
                 note = _note.value.trim(),
                 counterpartyId = counterpartyId,
                 dueDate = dueMillis,
+                debtTargetId = debtTargetId,
                 updatedAt = System.currentTimeMillis(),
             )
             transactionDao.upsert(transaction)
             syncEngine.uploadTransaction(transaction)
+            // Явный результат сохранения погашения: вид события решает
+            // фактический остаток пары сразу после записи. Остаток до записи
+            // тут не читается: за время формы его правили синх или другое
+            // устройство, а liveBalance мог их ещё не увидеть — по устаревшему
+            // значению частичное погашение попадало в закрытие, и отмена
+            // предлагалась дважды: событием и свёрткой экрана контрагента.
+            if (editId == null) {
+                val balancesById = balanceDao.observeAll().first().associateBy { it.id }
+                val currencyCode = accountDao.byId(accountId)
+                    ?.let { currencyCodeOfAccount(it, balancesById) }
+                    ?: Currency.DEFAULT
+                val pairBalanceMinor = freshPairBalanceMinor(counterpartyId, currencyCode)
+                savedRepaymentUndoEvent(
+                    type = type,
+                    counterpartyId = counterpartyId,
+                    opId = transaction.id,
+                    actionUpdatedAt = transaction.updatedAt,
+                    pairBalanceMinorAfter = pairBalanceMinor,
+                    paymentAmountMinor = abs(transaction.amountMinor),
+                    currencyCode = currencyCode,
+                )?.let(undoHub::publish)
+            }
+            // Последний использованный контрагент запоминается при создании;
+            // правка ранее сохранённого выбора не затирает.
+            if (editId == null) {
+                selectionStore.selectCounterparty(userId, counterpartyId)
+            }
             _saved.value = true
         }
     }
@@ -405,12 +663,49 @@ class DebtOperationViewModel @Inject constructor(
         .toInstant()
         .toEpochMilli()
 
+    /**
+     * Фактический остаток пары «контрагент × валюта» из базы на момент
+     * вызова: одноразовые чтения вместо потоков, чтобы классификация события
+     * шла по свежим правкам — синк мог прийти, пока форма была открыта.
+     * Правимая запись исключается, но у создания её нет.
+     */
+    private suspend fun freshPairBalanceMinor(counterpartyId: String, currencyCode: String): Long {
+        val balancesById = balanceDao.observeAll().first().associateBy { it.id }
+        val currencyByAccount = accountDao.observeActive().first()
+            .associate { it.id to currencyCodeOfAccount(it, balancesById) }
+        val deltas = DebtCalculator.transactionDeltas(
+            transactionDao.observeActive().first().filterNot { it.id == editId },
+            { accountId -> currencyByAccount[accountId].orEmpty() },
+        ) + DebtCalculator.adjustmentDeltas(debtAdjustmentDao.observeAll().first())
+        return DebtCalculator.balanceOf(deltas, counterpartyId, currencyCode)
+    }
+
+    /**
+     * Подтверждение удаления ждёт первого показа: true ровно один раз —
+     * при входе со ссылки «Отменить погашение» ([openDeleteConfirmation]).
+     */
+    fun consumeOpenDeleteConfirmation(): Boolean {
+        val open = openDeleteConfirmation
+        openDeleteConfirmation = false
+        return open
+    }
+
     fun delete() {
         viewModelScope.launch {
             val tx = original ?: return@launch
             val deleted = tx.copy(deleted = true, updatedAt = System.currentTimeMillis())
             transactionDao.upsert(deleted)
             syncEngine.uploadTransaction(deleted)
+            // Явный результат удаления: экран контрагента предложит вернуть
+            // запись. Отмена вернёт её, только если с тех пор не правили.
+            undoHub.publish(
+                DebtUndoEvent.Deleted(
+                    counterpartyId = tx.counterpartyId,
+                    opId = deleted.id,
+                    isAdjustment = false,
+                    actionUpdatedAt = deleted.updatedAt,
+                ),
+            )
             _saved.value = true
         }
     }

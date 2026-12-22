@@ -45,16 +45,13 @@ import com.expeysi.app.data.db.CategoryEntity
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.home.TransactionItem
 import com.expeysi.app.ui.icons.CategoryIcon
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val reportDayFormatter = DateTimeFormatter.ofPattern("d MMMM")
-private val reportTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun CategoryReportScreen(
@@ -260,7 +257,7 @@ private fun CategoryReportContent(
                                 dateLabel = when (date) {
                                     today -> stringResource(R.string.home_today)
                                     today.minusDays(1) -> stringResource(R.string.home_yesterday)
-                                    else -> date.format(reportDayFormatter)
+                                    else -> LocalizedDates.mediumDate(date)
                                 },
                                 incomeMinor = incomeItems.sumOf { it.transaction.amountMinor },
                                 expenseMinor = expenseItems.sumOf { it.transaction.amountMinor },
@@ -312,9 +309,7 @@ private fun ReportTransactionRow(
             Text(
                 listOfNotNull(
                     item.accountName.ifBlank { null },
-                    Instant.ofEpochMilli(item.transaction.date)
-                        .atZone(zone)
-                        .format(reportTimeFormatter),
+                    LocalizedDates.time(item.transaction.date, zone),
                     item.transaction.note.ifBlank { null },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,

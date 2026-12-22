@@ -73,6 +73,7 @@ import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TransferFees
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.common.categoryDisplayName
 import com.expeysi.app.ui.debts.DebtIcon
@@ -85,10 +86,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM HH:mm")
-private val dayHeaderFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -403,7 +400,7 @@ private fun TransactionList(
                 val dateLabel = when (date) {
                     today -> stringResource(R.string.home_today)
                     today.minusDays(1) -> stringResource(R.string.home_yesterday)
-                    else -> date.format(dayHeaderFormatter)
+                    else -> LocalizedDates.mediumDate(date)
                 }
                 if (!transferOnly) {
                     // Шапка дня — тот же P&L по начислению, что и в сводке
@@ -560,7 +557,13 @@ private fun HistoryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (txType.isDebt) {
-            DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
+            // Пастельный фон с контрастным глифом: primaryContainer-на-primaryContainer
+            // малоконтрастен в обеих темах.
+            DebtIcon(
+                Icons.Filled.Handshake,
+                MaterialTheme.colorScheme.primaryContainer,
+                glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         } else {
             // У псевдо-строки списания ключ иконки — DebtWriteOffs.ICON_KEY.
             CategoryIcon(item.categoryIconKey, item.categoryColorKey)
@@ -589,7 +592,7 @@ private fun HistoryRow(
                         null
                     },
                     item.accountName.ifBlank { null },
-                    dateTextOf(item.transaction.date),
+                    LocalizedDates.dateTime(item.transaction.date, ZoneId.systemDefault()),
                     item.transaction.note.ifBlank { null },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -611,10 +614,18 @@ private fun HistoryRow(
     }
 }
 
-/** Полная дата операции «дд.ММ чч:мм». */
-private fun dateTextOf(millis: Long): String = Instant.ofEpochMilli(millis)
-    .atZone(ZoneId.systemDefault())
-    .format(dateFormatter)
+/**
+ * Сумма псевдо-строки списания долга в разрезках: в один период сходятся
+ * списания обеих сторон (плюс считается доходом, минус — расходом), и
+ * фиксированная сторона теряла бы другую. Показывается непустая сторона;
+ * при обеих непустых — расход, как в CategoriesView. Фильтр «доходы»
+ * (isIncomeOnly) действует и сам по себе: в отборе остаются только плюсовые.
+ */
+internal fun writeOffRowAmountMinor(
+    isIncomeOnly: Boolean,
+    incomeMinor: Long,
+    expenseMinor: Long,
+): Long = if (isIncomeOnly || expenseMinor == 0L) incomeMinor else expenseMinor
 
 @Composable
 private fun CategoriesView(
@@ -654,7 +665,8 @@ private fun CategoriesView(
         }
         items(state.categoryTotals, key = { it.categoryId }) { total ->
             val category = categoryById[total.categoryId]
-            // Псевдо-категории комиссий и списаний никуда не ведут: за ними
+            // Псевдо-категории комиссий и списаний открываются в Анализе, а в
+            // разрезках Истории сознательно остаются некликабельными: за ними
             // нет записей в БД.
             val isFee = total.categoryId == TransferFees.CATEGORY_ID
             val isWriteOff = total.categoryId == DebtWriteOffs.CATEGORY_ID
@@ -691,8 +703,7 @@ private fun CategoriesView(
                 // (обычно у списания одна сторона), как у строк счетов.
                 val rowAmountMinor = when {
                     !isWriteOff -> if (state.isIncomeOnly) total.incomeMinor else total.expenseMinor
-                    state.isIncomeOnly || total.expenseMinor == 0L -> total.incomeMinor
-                    else -> total.expenseMinor
+                    else -> writeOffRowAmountMinor(state.isIncomeOnly, total.incomeMinor, total.expenseMinor)
                 }
                 Text(
                     text = "${Money.formatAuto(rowAmountMinor)} ${state.currencySymbol}",
@@ -761,8 +772,16 @@ private fun AccountsView(
                                 .padding(start = 16.dp),
                         )
                     }
+                    // Псевдо-«счёт» списания содержит обе стороны периода:
+                    // показываем непустую, как в разрезке категорий; реальные
+                    // счета — расход, а без расхода в периоде доходную сторону.
+                    val rowAmountMinor = if (isWriteOff) {
+                        writeOffRowAmountMinor(state.isIncomeOnly, total.incomeMinor, total.expenseMinor)
+                    } else {
+                        if (total.expenseMinor == 0L) total.incomeMinor else total.expenseMinor
+                    }
                     Text(
-                        text = "${Money.formatAuto(if (total.expenseMinor == 0L) total.incomeMinor else total.expenseMinor)} ${state.currencySymbol}",
+                        text = "${Money.formatAuto(rowAmountMinor)} ${state.currencySymbol}",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     if (isWriteOff) {

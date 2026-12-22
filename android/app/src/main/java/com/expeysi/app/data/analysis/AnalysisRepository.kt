@@ -86,6 +86,9 @@ interface AnalysisRepository {
         offset: Int,
     ): OperationPage
 
-    /** Самая ранняя операция баланса; null — операций нет. */
+    /**
+     * Самая ранняя операция отчёта баланса: транзакции счетов и корректировки
+     * долга (списания «в отчётов» и прочие); null — данных нет.
+     */
     suspend fun earliestOperationMillis(balanceId: String?): Long?
 }

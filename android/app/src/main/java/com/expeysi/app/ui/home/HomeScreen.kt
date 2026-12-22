@@ -92,6 +92,7 @@ import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.domain.WindowSums
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.common.categoriesLabel
 import com.expeysi.app.ui.common.categoryDisplayName
 import com.expeysi.app.ui.common.operationsLabel
@@ -107,11 +108,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
-
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM")
 
 private const val MINUS_SIGN = "\u2212"
 
@@ -403,7 +400,7 @@ fun HomeContent(
                             dateLabel = when (date) {
                                 today -> stringResource(R.string.home_today)
                                 today.minusDays(1) -> stringResource(R.string.home_yesterday)
-                                else -> date.format(dayFormatter)
+                                else -> LocalizedDates.mediumDate(date)
                             },
                             incomeMinor = daySums.incomeMinor,
                             expenseMinor = daySums.expenseMinor,
@@ -455,7 +452,11 @@ fun HomeContent(
                                     if (item.isWriteOffEntry) {
                                         CategoryIcon(item.categoryIconKey, item.categoryColorKey)
                                     } else if (txType.isDebt) {
-                                        DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
+                                        DebtIcon(
+                                            Icons.Filled.Handshake,
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
                                     } else {
                                         CategoryIcon(
                                             if (item.isTransfer) IconCatalog.TRANSFER_KEY else item.categoryIconKey,
@@ -497,9 +498,7 @@ fun HomeContent(
                                                 } else {
                                                     null
                                                 },
-                                                Instant.ofEpochMilli(item.transaction.date)
-                                                    .atZone(zone)
-                                                    .format(timeFormatter),
+                                                LocalizedDates.time(item.transaction.date, zone),
                                                 item.transaction.note.ifBlank { null },
                                             ).joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall,

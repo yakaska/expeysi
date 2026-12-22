@@ -3,6 +3,8 @@ package com.expeysi.app.ui.debts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -53,35 +58,48 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.FormCard
+import com.expeysi.app.ui.common.fieldColors
+import com.expeysi.app.ui.common.selectedTabColors
+import com.expeysi.app.ui.common.DateTimeRow
+import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.domain.Currency
-import com.expeysi.app.ui.MoneyTextField
+import com.expeysi.app.domain.DebtCalculator
+import com.expeysi.app.domain.Money
+import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.add.CalculatorDialog
 import com.expeysi.app.ui.add.accountSheetGroups
 import com.expeysi.app.ui.common.AmountFormat
+import com.expeysi.app.ui.common.LocalizedDates
 import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryIcon
+import com.expeysi.app.ui.theme.LocalFinanceColors
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
+import java.time.ZoneId
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-// Резерв прокрутки под контентом: высота панели «Сохранить» плюс отступ.
+// Резерв прокрутки под контентом: высота панели «Сохранить» (56dp + 12dp × 2) плюс 16dp.
 private val SaveBarScrollPadding = 96.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,13 +125,32 @@ fun DebtOperationScreen(
     val liveBalance by viewModel.liveBalance.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val flipWarning by viewModel.showFlipWarning.collectAsStateWithLifecycle()
+    val target by viewModel.target.collectAsStateWithLifecycle()
+    val canSave by viewModel.canSave.collectAsStateWithLifecycle()
+    val linkedRepayments by viewModel.linkedRepayments.collectAsStateWithLifecycle()
+    val recentCounterpartyId by viewModel.recentCounterpartyId.collectAsStateWithLifecycle()
+    val pendingAccountChange by viewModel.pendingAccountChange.collectAsStateWithLifecycle()
+    val deletePreview by viewModel.deletePreview.collectAsStateWithLifecycle()
+
+    // Поле суммы дотягивается выше клавиатуры собственным requester-ом.
+    val amountBringIntoView = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    // Done в полях суммы и поиска убирает клавиатуру вместе с фокусом.
+    val focusManager = LocalFocusManager.current
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDueDatePicker by remember { mutableStateOf(false) }
     var showAccountSheet by rememberSaveable { mutableStateOf(false) }
     var showCounterpartySheet by rememberSaveable { mutableStateOf(false) }
+    var personQuery by rememberSaveable { mutableStateOf("") }
+    // Подтверждение удаления открыто сразу при одноразовом заходе со ссылки
+    // «Отменить погашение» карточки: флаг маршрута потреблён ViewModel,
+    // отмена, возврат и смерть процесса его не повторяют.
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (viewModel.consumeOpenDeleteConfirmation()) showDeleteConfirm = true
+    }
     var showCalculator by rememberSaveable { mutableStateOf(false) }
 
     val selectedAccount = accounts.firstOrNull { it.id == selectedAccountId }
@@ -121,8 +158,33 @@ fun DebtOperationScreen(
     val selectedCode = selectedAccount
         ?.let { balances[it.balanceId]?.currencyCode ?: it.currencyCode }
         ?: Currency.DEFAULT
-    val amountSymbol = currencySymbols[selectedCode] ?: selectedCode
-    val canSave by viewModel.canSave.collectAsStateWithLifecycle()
+    val amountSymbol = debtDisplaySymbol(selectedCode, currencySymbols[selectedCode] ?: selectedCode)
+
+    // Вид операции: фактический kind — правка без смены направления хранит
+    // исходный, новая запись выводит kind из направления и знака остатка.
+    val kind = viewModel.operationKind(liveBalance)
+    // Сумма формы: что в неё введено и какой вклад она даёт в остаток пары.
+    val amountMinor = Money.parseToMinor(amountText)
+    val validAmount = amountMinor != null && amountMinor > 0L
+    val deltaMinor = amountMinor
+        ?.takeIf { it > 0L }
+        ?.let { DebtCalculator.transactionDelta(kind, it) }
+        ?: 0L
+    val amountFormatted = amountMinor
+        ?.takeIf { it > 0L }
+        ?.let { debtAmount(it, amountSymbol) }
+        .orEmpty()
+    val afterBalance = liveBalance + deltaMinor
+    val today = LocalDate.now(ZoneId.systemDefault())
+    val chosenDue = dueDate
+    val counterpartyName = counterparty?.name.orEmpty()
+    // Компактная строка supporting под полем суммы: остаток пары после
+    // введённой записи — показывается, когда вклад в остаток уже есть
+    // (сумма валидна, счёт и контрагент выбраны).
+    val showAfterOutstanding = validAmount && deltaMinor != 0L && counterparty != null && selectedAccount != null
+    // Долг, который гасится: точный остаток цели погашения или знак пары
+    // против направления денег.
+    val payableMinor = repaymentPayableMinor(kind, target?.remainingMinor, liveBalance)
 
     LaunchedEffect(saved) {
         if (saved) onClose()
@@ -134,16 +196,17 @@ fun DebtOperationScreen(
             TopAppBar(
                 title = {
                     Text(
-                        // Заголовок отражает суть экрана: новая долговая
-                        // операция или правка существующей; общий
-                        // add_title_* здесь не читается.
-                        stringResource(
+                        // Контекстный заголовок: что именно делаем — даём в долг,
+                        // возвращаем, принимаем возврат; правка — нейтральный.
+                        text = stringResource(
                             if (viewModel.isEdit) {
-                                R.string.debts_operation_edit_title
+                                R.string.debts_payment_title_edit
                             } else {
-                                R.string.debts_operation_add_title
+                                operationScreenTitleRes(kind)
                             },
                         ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -170,20 +233,68 @@ fun DebtOperationScreen(
         bottomBar = {
             // Непрозрачная подложка: прокручиваемое содержимое не просвечивает под панелью.
             Surface(color = MaterialTheme.colorScheme.background) {
-                Button(
-                    onClick = viewModel::save,
-                    enabled = canSave,
-                    colors = ButtonDefaults.buttonColors(
-                        // В-disabled подпись чуть контрастнее стандартных 38% непрозрачности.
-                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(stringResource(R.string.common_save))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Причина, почему сохранить нельзя: названо действие и, где
+                    // возможно, клик сразу открывает нужную шторку выбора.
+                    val counterpartyAction: (() -> Unit)? = if (viewModel.counterpartyLocked) {
+                        null
+                    } else {
+                        { showCounterpartySheet = true }
+                    }
+                    val saveBlocker = when {
+                        !validAmount -> SaveBlocker(stringResource(R.string.debts_payment_reason_amount))
+                        counterparty == null -> SaveBlocker(
+                            stringResource(R.string.debts_payment_reason_counterparty),
+                            counterpartyAction,
+                        )
+                        selectedAccount == null -> SaveBlocker(
+                            stringResource(R.string.debts_payment_reason_account),
+                            onClick = { showAccountSheet = true },
+                        )
+                        viewModel.targetRequired && (target?.remainingMinor ?: 0L) <= 0L ->
+                            SaveBlocker(stringResource(R.string.debts_payment_reason_target))
+                        !canSave -> SaveBlocker(stringResource(R.string.debts_form_unavailable))
+                        else -> null
+                    }
+                    saveBlocker?.let { blocker ->
+                        val action = blocker.onClick
+                        Text(
+                            text = blocker.text,
+                            style = MaterialTheme.typography.bodySmall,
+                            // Кликабельная причина — в цвет действия: она исправима.
+                            color = if (action != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .padding(top = 10.dp, start = 16.dp, end = 16.dp)
+                                .then(if (action != null) Modifier.clickable { action() } else Modifier),
+                        )
+                    }
+                    Button(
+                        onClick = viewModel::save,
+                        enabled = canSave,
+                        colors = ButtonDefaults.buttonColors(
+                            // В-disabled подпись чуть контрастнее стандартных 38% непрозрачности.
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            text = when {
+                                viewModel.isEdit -> stringResource(R.string.debts_form_save_changes)
+                                validAmount -> stringResource(operationTitleRes(kind), amountFormatted)
+                                else -> stringResource(R.string.common_save)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         },
@@ -194,35 +305,57 @@ fun DebtOperationScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
+                // Последняя карточка дотягивается выше панели сохранения.
                 .padding(bottom = SaveBarScrollPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DebtFormCard {
-                OperationDateTimeRow(
+            FormCard {
+                // Время погашения — как на часах телефона: настройка «24-часовой
+                // формат» главнее локали, тот же fallback, что у подписей записей.
+                DateTimeRow(
                     date = date,
                     time = time,
                     onDateClick = { showDatePicker = true },
                     onTimeClick = { showTimePicker = true },
+                    timeText = debtClockTimeText(time),
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    listOf(DebtDirection.OUT, DebtDirection.IN).forEachIndexed { index, directionItem ->
-                        SegmentedButton(
-                            selected = direction == directionItem,
-                            onClick = { viewModel.onDirectionChange(directionItem) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (directionItem == DebtDirection.OUT) {
-                                        R.string.debts_direction_out
-                                    } else {
-                                        R.string.debts_direction_in
-                                    },
-                                ),
+                // Направление: два сегмента с живыми подписями вида
+                // операции. Маршрут погашения направление фиксирует — свитча нет.
+                if (!viewModel.isRepaymentRoute) {
+                    DirectionSwitchRow(
+                        direction = direction,
+                        kind = kind,
+                        liveBalanceMinor = liveBalance,
+                        onChange = viewModel::onDirectionChange,
+                    )
+                }
+                // Погашение со строки истории: сумма уменьшает конкретную
+                // операцию; подсказка показывает дату, исходную сумму и остаток.
+                target?.let { hint ->
+                    TargetHint(target = hint, symbol = amountSymbol)
+                }
+                // Контрагент перед счётом: долговая операция — про человека.
+                // Контрагент задан маршрутом или правкой — строка только
+                // для чтения, иначе открывает шторку выбора.
+                val onCounterpartyClick: (() -> Unit)? = if (viewModel.counterpartyLocked) {
+                    null
+                } else {
+                    { showCounterpartySheet = true }
+                }
+                DebtSelectorRow(
+                    label = stringResource(R.string.debts_counterparty_label),
+                    value = counterparty?.name,
+                    icon = counterparty?.let {
+                        {
+                            DebtIcon(
+                                Icons.Filled.Handshake,
+                                MaterialTheme.colorScheme.primaryContainer,
+                                glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
-                    }
-                }
+                    },
+                    onClick = onCounterpartyClick,
+                )
                 DebtSelectorRow(
                     label = stringResource(R.string.common_account),
                     value = selectedAccount?.name,
@@ -236,61 +369,115 @@ fun DebtOperationScreen(
                     },
                     onClick = { showAccountSheet = true },
                 )
-                if (!viewModel.counterpartyLocked) {
-                    DebtSelectorRow(
-                        label = stringResource(R.string.debts_counterparty_label),
-                        value = counterparty?.name,
-                        icon = counterparty?.let { { DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer) } },
-                        onClick = { showCounterpartySheet = true },
-                    )
-                }
             }
 
-            DebtFormCard {
+            FormCard {
                 MoneyTextField(
                     value = amountText,
                     onValueChange = viewModel::onAmountChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    // %1$s — символ валюты.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewOnFocus(amountBringIntoView, coroutineScope),
                     label = { Text(stringResource(R.string.add_amount_label, amountSymbol), maxLines = 1) },
-                    colors = debtFieldColors(),
+                    colors = fieldColors(),
                     trailingIcon = {
                         IconButton(onClick = { showCalculator = true }) {
-                            Icon(
-                                Icons.Filled.Calculate,
-                                contentDescription = stringResource(R.string.calc_title),
-                            )
+                            Icon(Icons.Filled.Calculate, contentDescription = stringResource(R.string.calc_title))
                         }
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions.Default,
+                    // Единственное поле на форме: Done закрывает клавиатуру и сбрасывает фокус.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    // Живой остаток пары после введённой записи — прямо в поле
+                    // суммы: читается над клавиатурой, не дожидаясь сохранения.
+                    supportingText = if (showAfterOutstanding) {
+                        {
+                            AfterOutstandingLine(
+                                balanceMinor = afterBalance,
+                                name = counterpartyName,
+                                symbol = amountSymbol,
+                            )
+                        }
+                    } else null,
                 )
-                if (viewModel.dueDateVisible(liveBalance)) {
-                    DueDateRow(
-                        dueDate = dueDate,
-                        onClick = { showDueDatePicker = true },
-                        onClear = viewModel::clearDueDate,
+                // Быстрые доли погашения: точные суммы в минорных единицах;
+                // «целиком» закрывает точный остаток (у цели — её остаток).
+                if (payableMinor > 0L) {
+                    RepaymentQuickRow(
+                        payableMinor = payableMinor,
+                        enteredMinor = amountMinor,
+                        onPick = viewModel::onQuickAmount,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
+                }
+                if (validAmount && selectedAccount != null) {
+                    accountBalances[selectedAccount.id]?.let { current ->
+                        Text(
+                            stringResource(
+                                R.string.debts_form_account_after,
+                                debtAmount(current - deltaMinor, amountSymbol),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                // Живой остаток пары словами: кто и сколько должен, закрыт ли он.
+                if (counterparty != null && selectedAccount != null) {
+                    DebtBalanceLine(
+                        balanceMinor = liveBalance,
+                        name = counterparty.name,
+                        symbol = amountSymbol,
+                    )
+                }
+                // Срок: запись углубляет долг или правка с уже заданным сроком.
+                if (viewModel.dueDateVisible(liveBalance)) {
+                    Text(
+                        stringResource(R.string.debts_due_date),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DebtDueChipsRow(
+                        dueDate = chosenDue,
+                        today = today,
+                        onSet = { localDate ->
+                            viewModel.onDueDatePick(
+                                localDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli(),
+                            )
+                        },
+                        onClear = viewModel::clearDueDate,
+                        onCalendarClick = { showDueDatePicker = true },
+                    )
+                    // Показываем точную дату и для быстрых вариантов.
+                    if (chosenDue != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                LocalizedDates.inputDate(chosenDue),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = viewModel::clearDueDate) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.debts_due_clear_cd),
+                                )
+                            }
+                        }
+                    }
                     // Срок уже прошёл: предупреждение, а не блокировка —
                     // возвращать долг задним числом законно, но просрочку
                     // полезно заметить прямо на форме.
-                    val chosenDue = dueDate
-                    if (chosenDue != null && chosenDue < LocalDate.now(java.time.ZoneId.systemDefault())) {
+                    if (chosenDue != null && chosenDue < today) {
                         Text(
                             text = stringResource(R.string.debts_due_past_warning),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
-                OutlinedTextField(
+                DebtCollapsibleNote(
                     value = note,
                     onValueChange = viewModel::onNoteChange,
-                    label = { Text(stringResource(R.string.add_note_label)) },
-                    colors = debtFieldColors(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -311,7 +498,109 @@ fun DebtOperationScreen(
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text(stringResource(R.string.add_delete_title)) },
-            text = { Text(stringResource(R.string.add_delete_text)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.add_delete_text))
+                    // Превью остатка пары в валюте записи: сейчас и после
+                    // удаления; привязанные погашения остаются и продолжают
+                    // влиять на остаток — каскадного удаления нет.
+                    deletePreview?.let { preview ->
+                        val previewSymbol = debtDisplaySymbol(
+                            preview.currencyCode,
+                            currencySymbols[preview.currencyCode] ?: preview.currencyCode,
+                        )
+                        // Что именно удаляется и что платёж гасил: сумма
+                        // погашения числом; весь раздел по долгам назван,
+                        // только когда платёж делился между несколькими
+                        // долгами. Не у погашения строки нет.
+                        preview.repaymentAmountMinor?.let { amount ->
+                            Text(
+                                stringResource(
+                                    R.string.debts_delete_repayment_amount,
+                                    debtAmount(amount, previewSymbol),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                            // Платёж делился между несколькими долгами:
+                            // весь раздел, доли в другие долги тоже.
+                            if (preview.covers.size > 1) {
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.debts_delete_repayment_covers,
+                                        preview.covers.size,
+                                        preview.covers.size,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                                preview.covers.forEach { cover ->
+                                    Text(
+                                        stringResource(
+                                            R.string.debts_delete_repayment_cover_item,
+                                            stringResource(
+                                                CounterpartyDebtHistory.debtKindLabelRes(cover.debt.kind),
+                                            ),
+                                            LocalizedDates.mediumDate(
+                                                Instant.ofEpochMilli(cover.debt.date)
+                                                    .atZone(ZoneId.systemDefault())
+                                                    .toLocalDate(),
+                                            ),
+                                            debtAmount(cover.coveredMinor, previewSymbol),
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 12.dp, top = 2.dp),
+                                    )
+                                }
+                            } else if (preview.covers.size == 1) {
+                                // Обычное цельное погашение: предупреждение
+                                // только в подтверждении — весь платёж
+                                // отменяется, долг возвращается целиком.
+                                // Число не повторяем: сумма названа строкой
+                                // выше, баланс до и после — ниже.
+                                Text(
+                                    stringResource(R.string.debts_confirm_repayment_whole),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            stringResource(
+                                R.string.debts_payment_delete_before,
+                                flipBalancePhrase(preview.beforeMinor, previewSymbol),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Text(
+                            stringResource(
+                                R.string.debts_payment_delete_after,
+                                flipBalancePhrase(preview.afterMinor, previewSymbol),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    if (linkedRepayments > 0) {
+                        // У операции уже есть погашения: удаляемая запись
+                        // пропадёт, а привязанные к ней погашения останутся.
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.debts_form_delete_linked,
+                                linkedRepayments,
+                                linkedRepayments,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -327,7 +616,10 @@ fun DebtOperationScreen(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState()
+        // Открытие на существующей дате: правка записи не должна прыгать на «сегодня».
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli(),
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
@@ -348,8 +640,8 @@ fun DebtOperationScreen(
 
     if (showDueDatePicker) {
         val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = dueDate
-                ?.atStartOfDay(java.time.ZoneId.of("UTC"))?.toInstant()?.toEpochMilli(),
+            initialSelectedDateMillis = chosenDue
+                ?.atStartOfDay(ZoneId.of("UTC"))?.toInstant()?.toEpochMilli(),
         )
         DatePickerDialog(
             onDismissRequest = { showDueDatePicker = false },
@@ -403,6 +695,18 @@ fun DebtOperationScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                // Фиксированная валюта «Погасить» может не иметь живых счетов:
+                // пустой лист — дед-энд, сохранение без счёта невозможно.
+                if (viewModel.pickableAccounts().isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            stringResource(R.string.debts_no_accounts),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
                 accountSheetGroups(viewModel.pickableAccounts(), balances).forEach { group ->
                     if (group.balanceName.isNotBlank()) {
                         item(key = "group-${group.balanceId}") {
@@ -433,8 +737,11 @@ fun DebtOperationScreen(
                             balances = balances,
                             accountBalances = accountBalances,
                             onClick = {
-                                viewModel.onAccountSelect(account.id)
-                                showAccountSheet = false
+                                // Валидный счёт применяется сразу; смена валюты
+                                // при введённой сумме уходит на подтверждение,
+                                // недействительный отбрасывается с сохранением
+                                // прежнего счёта.
+                                if (viewModel.onAccountSelect(account.id)) showAccountSheet = false
                             },
                         )
                     }
@@ -453,7 +760,24 @@ fun DebtOperationScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            OutlinedTextField(
+                value = personQuery,
+                onValueChange = { personQuery = it },
+                label = { Text(stringResource(R.string.debts_form_person_search_hint)) },
+                colors = fieldColors(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                // Done в поиске закрывает клавиатуру и сбрасывает фокус.
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+            val personRows = personSheetRows(counterparties, recentCounterpartyId, personQuery)
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = 16.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
                 if (counterparties.isEmpty()) {
                     item(key = "empty") {
                         Text(
@@ -463,42 +787,83 @@ fun DebtOperationScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
-                }
-                items(counterparties, key = { it.id }) { counterpartyItem ->
-                    ListItem(
-                        leadingContent = {
-                            DebtIcon(Icons.Filled.Handshake, MaterialTheme.colorScheme.primaryContainer)
-                        },
-                        headlineContent = { Text(counterpartyItem.name) },
-                        modifier = Modifier.clickable {
-                            viewModel.onCounterpartySelect(counterpartyItem.id)
-                            showCounterpartySheet = false
-                        },
-                    )
-                }
-                item(key = "add") {
-                    ListItem(
-                        leadingContent = {
-                            DebtIcon(Icons.Filled.Add, MaterialTheme.colorScheme.primary)
-                        },
-                        headlineContent = { Text(stringResource(R.string.counterparty_add_title)) },
-                        modifier = Modifier.clickable {
-                            showCounterpartySheet = false
-                            onCreateCounterpartyClick()
-                        },
-                    )
+                } else {
+                    if (personRows.isEmpty()) {
+                        item(key = "no-match") {
+                            Text(
+                                stringResource(R.string.debts_form_person_search_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    items(personRows, key = { it.id }) { person ->
+                        ListItem(
+                            leadingContent = {
+                                DebtIcon(
+                                    Icons.Filled.Handshake,
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    glyphTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            },
+                            headlineContent = { Text(person.name) },
+                            modifier = Modifier.clickable {
+                                viewModel.onCounterpartySelect(person.id)
+                                showCounterpartySheet = false
+                            },
+                        )
+                    }
+                    item(key = "add") {
+                        ListItem(
+                            leadingContent = {
+                                DebtIcon(
+                                    Icons.Filled.Add,
+                                    MaterialTheme.colorScheme.primary,
+                                    glyphTint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            },
+                            headlineContent = { Text(stringResource(R.string.counterparty_add_title)) },
+                            modifier = Modifier.clickable {
+                                showCounterpartySheet = false
+                                onCreateCounterpartyClick()
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 
     flipWarning?.let { preview ->
-        val beforeText = signedAmountText(preview.before, amountSymbol)
-        val afterText = signedAmountText(preview.after, amountSymbol)
         AlertDialog(
             onDismissRequest = viewModel::dismissFlip,
             title = { Text(stringResource(R.string.debts_flip_title)) },
-            text = { Text(stringResource(R.string.debts_flip_text, beforeText, afterText)) },
+            text = {
+                Column {
+                    Text(
+                        // %1$s — фраза «до», %2$s — фраза «после»: в словах, кто
+                        // кому должен, без знаков числа.
+                        stringResource(
+                            R.string.debts_form_flip_text,
+                            flipBalancePhrase(preview.before, amountSymbol),
+                            flipBalancePhrase(preview.after, amountSymbol),
+                        ),
+                    )
+                    // Точные суммы до и после переворота — числом, а не
+                    // только словами, чтобы решение принималось явно.
+                    Text(
+                        stringResource(
+                            R.string.debts_payment_flip_details,
+                            debtAmount(abs(preview.before), amountSymbol),
+                            debtAmount(abs(preview.after), amountSymbol),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmFlip) { Text(stringResource(R.string.common_save)) }
             },
@@ -507,95 +872,271 @@ fun DebtOperationScreen(
             },
         )
     }
-}
 
-/** Остаток со знаком: минус у отрицательного, плюс опускается. */
-private fun signedAmountText(minor: Long, symbol: String): String = if (minor >= 0) {
-    AmountFormat.withCurrency(minor, symbol)
-} else {
-    "\u2212" + AmountFormat.withCurrency(abs(minor), symbol)
-}
-
-/** Дата и время операции: два центральных кликабельных столбца. */
-@Composable
-private fun OperationDateTimeRow(
-    date: LocalDate,
-    time: LocalTime,
-    onDateClick: () -> Unit,
-    onTimeClick: () -> Unit,
-) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onDateClick() }
-                .padding(vertical = 10.dp),
-        ) {
-            Text(
-                stringResource(R.string.add_date),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                date.format(dateFormatter),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onTimeClick() }
-                .padding(vertical = 10.dp),
-        ) {
-            Text(
-                stringResource(R.string.add_time),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                time.format(timeFormatter),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+    // Смена счёта меняет валюту при введённой сумме: подтверждение до записи.
+    pendingAccountChange?.let { change ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelAccountChange,
+            title = { Text(stringResource(R.string.debts_payment_currency_title)) },
+            text = {
+                Text(
+                    // %1$s — введённая сумма уже с символом новой валюты,
+                    // %2$s и %3$s — коды новой и прежней валюты.
+                    stringResource(
+                        R.string.debts_payment_currency_text,
+                        debtAmount(
+                            amountMinor ?: 0L,
+                            debtDisplaySymbol(change.newCurrency, currencySymbols[change.newCurrency] ?: change.newCurrency),
+                        ),
+                        change.newCurrency,
+                        change.currentCurrency,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmAccountChange) {
+                    Text(stringResource(R.string.debts_payment_currency_confirm, change.newCurrency))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelAccountChange) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
     }
 }
 
-/** Строка срока возврата: значение или «Выбрать…», при заданном сроке — крестик. */
+/** Ресурс заголовка-действия: «Дать в долг 1 000 ₽», «Погасить 500 ₽»… */
+private fun operationTitleRes(type: TxType): Int = when (type) {
+    TxType.DEBT_LEND -> R.string.debts_form_title_lend
+    TxType.DEBT_BORROW -> R.string.debts_form_title_borrow
+    TxType.DEBT_REPAY_OUT -> R.string.debts_form_title_repay_out
+    TxType.DEBT_REPAY_IN -> R.string.debts_form_title_repay_in
+    else -> R.string.debts_operation_add_title
+}
+
+/** Контекстный заголовок формы по виду операции: что именно сейчас делаем. */
+private fun operationScreenTitleRes(type: TxType): Int = when (type) {
+    TxType.DEBT_LEND -> R.string.debts_payment_title_lend
+    TxType.DEBT_BORROW -> R.string.debts_payment_title_borrow
+    TxType.DEBT_REPAY_IN -> R.string.debts_payment_title_receive
+    TxType.DEBT_REPAY_OUT -> R.string.debts_payment_title_return
+    else -> R.string.debts_operation_add_title
+}
+
+/** Причина неактивной кнопки сохранения; [onClick] — клик, устраняющий причину. */
+private data class SaveBlocker(val text: String, val onClick: (() -> Unit)? = null)
+
+/**
+ * Долг, который гасит форма, в минорных единицах: у целевого погашения —
+ * точный остаток цели, иначе — знак пары против направления денег. Ноль,
+ * когда гасить нечего или вид операции не погашение.
+ */
+private fun repaymentPayableMinor(
+    kind: TxType,
+    targetRemainingMinor: Long?,
+    liveBalanceMinor: Long,
+): Long {
+    if (kind != TxType.DEBT_REPAY_IN && kind != TxType.DEBT_REPAY_OUT) return 0L
+    if (targetRemainingMinor != null) return targetRemainingMinor.coerceAtLeast(0L)
+    val towardZero = when (kind) {
+        TxType.DEBT_REPAY_IN -> liveBalanceMinor
+        TxType.DEBT_REPAY_OUT -> -liveBalanceMinor
+        else -> 0L
+    }
+    return towardZero.takeIf { it > 0L } ?: 0L
+}
+
+/** Подпись сегмента направления по виду операции: «Даю в долг», «Принимаю возврат»… */
+private fun directionKindLabelRes(type: TxType): Int = when (type) {
+    TxType.DEBT_LEND -> R.string.debts_op_direction_lend
+    TxType.DEBT_BORROW -> R.string.debts_op_direction_borrow
+    TxType.DEBT_REPAY_OUT -> R.string.debts_form_direction_repay_out
+    TxType.DEBT_REPAY_IN -> R.string.debts_form_direction_repay_in
+    else -> R.string.debts_op_direction_lend
+}
+
+/**
+ * Переключатель направления с живыми подписями: у выбранного направления —
+ * фактический kind записи, у альтернативного — вид операции, который дал бы
+ * противоложный поток денег при том же остатке ([DebtCalculator.kindFor]).
+ */
 @Composable
-private fun DueDateRow(
-    dueDate: LocalDate?,
-    onClick: () -> Unit,
-    onClear: () -> Unit,
+private fun DirectionSwitchRow(
+    direction: DebtDirection,
+    kind: TxType,
+    liveBalanceMinor: Long,
+    onChange: (DebtDirection) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onClick() }
-                .padding(vertical = 6.dp),
-        ) {
-            Text(
-                stringResource(R.string.debts_due_date),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = dueDate?.format(dateFormatter) ?: stringResource(R.string.debts_due_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (dueDate == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        if (dueDate != null) {
-            IconButton(onClick = onClear) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.debts_due_clear_cd),
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        listOf(DebtDirection.OUT, DebtDirection.IN).forEachIndexed { index, directionItem ->
+            val labelRes = if (direction == directionItem) {
+                directionKindLabelRes(kind)
+            } else {
+                directionKindLabelRes(
+                    DebtCalculator.kindFor(
+                        outgoing = directionItem == DebtDirection.OUT,
+                        balanceMinor = liveBalanceMinor,
+                    ),
                 )
+            }
+            SegmentedButton(
+                selected = direction == directionItem,
+                onClick = { onChange(directionItem) },
+                colors = selectedTabColors(),
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+            ) {
+                Text(stringResource(labelRes), maxLines = 2)
             }
         }
     }
+}
+
+/** Подсказка погашения со строки истории: дата, исходная сумма и остаток. */
+@Composable
+private fun TargetHint(
+    target: DebtOperationViewModel.TargetPreview,
+    symbol: String,
+) {
+    Text(
+        // %1$s — дата операции, %2$s — остаток, %3$s — исходная сумма.
+        text = stringResource(
+            R.string.debts_form_repay_target,
+            LocalizedDates.mediumDate(
+                Instant.ofEpochMilli(target.date).atZone(ZoneId.systemDefault()).toLocalDate(),
+            ),
+            debtAmount(target.remainingMinor, symbol),
+            debtAmount(target.amountMinor, symbol),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * Живая строка остатка в словах: «Ашот должен вам 1 000 ₽», «Вы должны
+ * Ашот 500 ₽», ноль — «Расчёты закрыты». Цвет — как в списке долгов:
+ * зелёный в вашу пользу, красный против вас.
+ */
+@Composable
+private fun DebtBalanceLine(
+    balanceMinor: Long,
+    name: String,
+    symbol: String,
+) {
+    val color = when {
+        balanceMinor > 0L -> LocalFinanceColors.current.income
+        balanceMinor < 0L -> LocalFinanceColors.current.expense
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val phrase = when {
+        balanceMinor > 0L -> stringResource(
+            R.string.debts_form_who_owes_you,
+            name,
+            debtAmount(balanceMinor, symbol),
+        )
+        balanceMinor < 0L -> stringResource(
+            R.string.debts_form_you_owe,
+            name,
+            debtAmount(-balanceMinor, symbol),
+        )
+        else -> stringResource(R.string.debts_form_settled_with, name)
+    }
+    Text(
+        text = phrase,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+    )
+}
+
+/**
+ * Компактная строка supporting под полем суммы: остаток пары после
+ * введённой записи. Живёт прямо в поле, поэтому видна над клавиатурой
+ * до сохранения; цвет — по направлению остатка, строка не переносится.
+ */
+@Composable
+private fun AfterOutstandingLine(
+    balanceMinor: Long,
+    name: String,
+    symbol: String,
+) {
+    val color = when {
+        balanceMinor > 0L -> LocalFinanceColors.current.income
+        balanceMinor < 0L -> LocalFinanceColors.current.expense
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val phrase = when {
+        balanceMinor > 0L -> stringResource(
+            R.string.debts_form_after_owes_you,
+            name,
+            debtAmount(balanceMinor, symbol),
+        )
+        balanceMinor < 0L -> stringResource(
+            R.string.debts_form_after_you_owe,
+            name,
+            debtAmount(-balanceMinor, symbol),
+        )
+        else -> stringResource(R.string.debts_form_after_settled, name)
+    }
+    Text(
+        text = phrase,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * Быстрые доли погашения: 25%, 50%, 75% и «целиком». Каждая подставляет
+ * точную сумму в минорных единицах, «целиком» закрывает точный остаток
+ * (у цели погашения — её остаток). Нулевая доля чипа не рисуется, активная
+ * доля подсвечена, когда в поле стоит её точная сумма.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RepaymentQuickRow(
+    payableMinor: Long,
+    enteredMinor: Long?,
+    modifier: Modifier = Modifier,
+    onPick: (Long) -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        listOf(25, 50, 75).forEach { percent ->
+            val share = repaymentQuickAmount(payableMinor, percent)
+            if (share > 0L) {
+                FilterChip(
+                    selected = enteredMinor == share,
+                    onClick = { onPick(share) },
+                    label = { Text(stringResource(R.string.debts_payment_quick_percent, percent)) },
+                )
+            }
+        }
+        FilterChip(
+            selected = enteredMinor == payableMinor,
+            onClick = { onPick(payableMinor) },
+            label = { Text(stringResource(R.string.debts_payment_quick_full)) },
+        )
+    }
+}
+
+/**
+ * Фраза остатка без имени для диалога перепогашения: «вам должны 1 000 ₽»,
+ * «вы должны 100 ₽», ноль — «расчёты закрыты».
+ */
+@Composable
+private fun flipBalancePhrase(balanceMinor: Long, symbol: String): String = when {
+    balanceMinor > 0L -> stringResource(
+        R.string.debts_form_flip_they_owe,
+        debtAmount(balanceMinor, symbol),
+    )
+    balanceMinor < 0L -> stringResource(
+        R.string.debts_form_flip_you_owe,
+        debtAmount(-balanceMinor, symbol),
+    )
+    else -> stringResource(R.string.debts_form_flip_settled)
 }
 
 /** Строка счёта в шторке: иконка, имя и остаток; код валюты берётся из баланса. */
@@ -618,7 +1159,12 @@ private fun AccountSheetItem(
                     // %1$s — код валюты, %2$s — остаток.
                     stringResource(R.string.add_transfer_account_subtitle, code, AmountFormat.amount(balance)),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Отрицательный остаток красится, как в строке выбранного счёта.
+                    color = if (balance < 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
         },
@@ -627,3 +1173,16 @@ private fun AccountSheetItem(
             .clickable { onClick() },
     )
 }
+
+/**
+ * Фокус: поле дотягивается выше клавиатуры — панель сохранения с imePadding
+ * поджимает контент, а перемещение запроса доводит его до видимой зоны.
+ */
+private fun Modifier.bringIntoViewOnFocus(
+    requester: BringIntoViewRequester,
+    scope: CoroutineScope,
+): Modifier = this
+    .onFocusChanged { state ->
+        if (state.isFocused) scope.launch { requester.bringIntoView() }
+    }
+    .bringIntoViewRequester(requester)

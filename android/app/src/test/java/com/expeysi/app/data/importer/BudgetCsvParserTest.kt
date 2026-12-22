@@ -1,5 +1,6 @@
 package com.expeysi.app.data.importer
 
+import com.expeysi.app.data.csv.CsvFormat
 import com.expeysi.app.domain.TxType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -180,6 +181,90 @@ class BudgetCsvParserTest {
         }
         assertEquals(BudgetImportError.UNCLOSED_QUOTE, error.reason)
         assertEquals(2, error.line)
+    }
+
+    @Test
+    fun `bom в начале файла не портит заголовок`() {
+        // Excel сохраняет файлы с BOM: без срезки имя первой колонки «\uFEFFДата»
+        // не совпало бы с обязательной колонкой и файл отклонился бы.
+        val text = "\uFEFF$HEADER" + "2026-01-02;03:04;Карта;Еда;-100;VND;\n"
+        val transactions = parser.parse(ByteArrayInputStream(text.toByteArray()))
+
+        assertEquals("Карта", transactions.single().accountName)
+    }
+
+    @Test
+    fun `долговые колонки читаются полным заголовком экспорта`() {
+        val transactions = parse(
+            CsvFormat.EXTENDED_HEADER + "\n" +
+                "2026-01-02;03:04;Карта;Долг;-500.00;RUB;до зарплаты;;;;payments;blue;Основной;payments;blue;;" +
+                "Алёна;company;коллега;1;debt_lend;2026-03-01;1\n",
+        )
+
+        val tx = transactions.single()
+        assertEquals(TxType.DEBT_LEND, tx.debtKind)
+        assertEquals("Алёна", tx.counterpartyName)
+        assertEquals("company", tx.counterpartyType)
+        assertEquals("коллега", tx.counterpartyNote)
+        assertEquals(true, tx.counterpartyArchived)
+        assertEquals(false, tx.countInStats == null)
+        assertEquals(true, tx.countInStats)
+        // Срок читается как дата без времени; часы не участвуют.
+        assertEquals(
+            "2026-03-01",
+            java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(
+                java.time.Instant.ofEpochMilli(tx.dueDate!!).atZone(java.time.ZoneId.systemDefault()),
+            ),
+        )
+    }
+
+    @Test
+    fun `мусорный вид долга и срок оставляют поля пустыми`() {
+        val transactions = parse(
+            CsvFormat.EXTENDED_HEADER + "\n" +
+                "2026-01-02;03:04;Карта;Долг;-500.00;RUB;;;;;payments;blue;Основной;payments;blue;;" +
+                "Алёна;person;;2;handout;01.03.2026;\n",
+        )
+
+        val tx = transactions.single()
+        assertEquals(null, tx.debtKind)
+        assertEquals(null, tx.dueDate)
+        assertEquals(null, tx.countInStats)
+        // Чужой wire долга («expense») тоже не долговая операция.
+        val other = parse(
+            CsvFormat.EXTENDED_HEADER + "\n" +
+                "2026-01-02;03:04;Карта;Еда;-500.00;RUB;;;;;payments;blue;Основной;payments;blue;;" +
+                "Алёна;person;;;expense;2026-03-01;\n",
+        ).single()
+        assertEquals(null, other.debtKind)
+    }
+
+    @Test
+    fun `без долговых колонок атрибуты контрагента не заполнены`() {
+        val transactions = parse(HEADER + "2026-01-02;03:04;Наличные;Еда;-100;VND;\n")
+        val tx = transactions.single()
+        assertEquals(null, tx.counterpartyName)
+        assertEquals(null, tx.counterpartyType)
+        assertEquals(null, tx.counterpartyArchived)
+        assertEquals(null, tx.debtKind)
+        assertEquals(null, tx.dueDate)
+        assertEquals(null, tx.countInStats)
+    }
+
+    @Test
+    fun `кавыченные поля контрагента читаются дословно`() {
+        // Кавыченное значение вербатим: пробелы по краям и разделитель внутри
+        // поля переживают файл без срезки и без разрыва строки.
+        val transactions = parse(
+            CsvFormat.EXTENDED_HEADER + "\n" +
+                "2026-01-02;03:04;Карта;Долг;-500.00;RUB;\" с краями \";;;;payments;blue;Основной;payments;blue;;" +
+                "\" Алёна \";person;\"а;b\";1;debt_lend;2026-03-01;\n",
+        )
+
+        val tx = transactions.single()
+        assertEquals(" с краями ", tx.note)
+        assertEquals(" Алёна ", tx.counterpartyName)
+        assertEquals("а;b", tx.counterpartyNote)
     }
 
     private fun parse(text: String) = parser.parse(ByteArrayInputStream(text.toByteArray()))

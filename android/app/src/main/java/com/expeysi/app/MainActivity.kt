@@ -11,18 +11,29 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.expeysi.app.domain.TxType
@@ -37,14 +48,19 @@ import com.expeysi.app.ui.categories.EditCategoryScreen
 import com.expeysi.app.ui.categoryoperations.CategoryOperationsScreen
 import com.expeysi.app.ui.categoryreport.CategoryReportScreen
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.debts.CounterpartyIconStore
 import com.expeysi.app.ui.debts.CounterpartyScreen
 import com.expeysi.app.ui.debts.DEBTS_PICKED_COUNTERPARTY_ID
 import com.expeysi.app.ui.debts.DebtAdjustmentScreen
 import com.expeysi.app.ui.debts.DebtDirection
 import com.expeysi.app.ui.debts.DebtOperationScreen
 import com.expeysi.app.ui.debts.DebtOperationViewModel
+import com.expeysi.app.ui.debts.DebtsHostUndoViewModel
 import com.expeysi.app.ui.debts.DebtsScreen
+import com.expeysi.app.ui.debts.DebtsUndoSnackbarEffect
+import com.expeysi.app.ui.debts.DebtsUndoSnackbarHost
 import com.expeysi.app.ui.debts.EditCounterpartyScreen
+import com.expeysi.app.ui.debts.LocalCounterpartyIconStore
 import com.expeysi.app.ui.export.ExportScreen
 import com.expeysi.app.ui.family.FamilyScreen
 import com.expeysi.app.ui.family.InviteScreen
@@ -55,10 +71,15 @@ import com.expeysi.app.ui.home.HomeViewModel
 import com.expeysi.app.ui.home.ImportBalancesScreen
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
+
+    @Inject
+    lateinit var counterpartyIconStore: CounterpartyIconStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -69,13 +90,17 @@ class MainActivity : AppCompatActivity() {
             ?.getQueryParameter("code")
         setContent {
             ExpeysiTheme {
-                val sessionViewModel: SessionViewModel = hiltViewModel()
-                val isSignedIn by sessionViewModel.isSignedIn.collectAsStateWithLifecycle()
-                val familyId by sessionViewModel.familyId.collectAsStateWithLifecycle()
-                when {
-                    !isSignedIn -> AuthScreen()
-                    familyId == null -> FamilyScreen(initialCode = deepLinkCode)
-                    else -> AppNavigation()
+                CompositionLocalProvider(
+                    LocalCounterpartyIconStore provides counterpartyIconStore,
+                ) {
+                    val sessionViewModel: SessionViewModel = hiltViewModel()
+                    val isSignedIn by sessionViewModel.isSignedIn.collectAsStateWithLifecycle()
+                    val familyId by sessionViewModel.familyId.collectAsStateWithLifecycle()
+                    when {
+                        !isSignedIn -> AuthScreen()
+                        familyId == null -> FamilyScreen(initialCode = deepLinkCode)
+                        else -> AppNavigation()
+                    }
                 }
             }
         }
@@ -86,6 +111,8 @@ class MainActivity : AppCompatActivity() {
 private fun AppNavigation() {
     val navController = rememberNavController()
     val homeViewModel: HomeViewModel = hiltViewModel()
+    // Снекбар хоста: отмены форм, открытых не с экрана контрагента.
+    val hostUndoViewModel: DebtsHostUndoViewModel = hiltViewModel()
     val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val importState by homeViewModel.importState.collectAsStateWithLifecycle()
     val importBalancesState by homeViewModel.importBalancesState.collectAsStateWithLifecycle()
@@ -289,6 +316,9 @@ private fun AppNavigation() {
                                 "&accounts=${Uri.encode(accounts)}",
                         )
                     },
+                    // Контрагент из долгового отчёта открывается экраном деталей,
+                    // как из списка долгов.
+                    onOpenPerson = { id -> navController.navigate("debts/counterparty/$id") },
                 )
             }
             composable(
@@ -335,7 +365,11 @@ private fun AppNavigation() {
                     onBack = { navigateBack() },
                     onCounterpartyClick = { id -> navController.navigate("debts/counterparty/$id") },
                     onEditCounterpartyClick = { id -> navController.navigate("counterparties/edit/$id") },
-                    onAddOperationClick = { navController.navigate("debts/operation/add") },
+                    // Направление из кругового speed dial: «Дать» — OUT, «Взять» — IN.
+                    onAddOperationClick = { lend ->
+                        val direction = if (lend) DebtDirection.OUT.wire else DebtDirection.IN.wire
+                        navController.navigate("debts/operation/add?direction=$direction")
+                    },
                 )
             }
             composable(
@@ -354,11 +388,24 @@ private fun AppNavigation() {
                                 "direction=${if (lend) DebtDirection.OUT.wire else DebtDirection.IN.wire}",
                         )
                     },
-                    onRepayClick = { direction, currency, amount ->
+                    onRepayClick = { direction, currency, amount, targetId ->
                         navController.navigate(
                             "debts/operation/add?counterpartyId=$counterpartyId&" +
-                                "direction=${direction.wire}&currency=$currency&amount=$amount",
-                        )
+                                "direction=${direction.wire}&currency=$currency&amount=$amount" +
+                                "&targetId=$targetId",
+                        ) {
+                            // Один экран погашения за раз: даже если навигация
+                            // сработает повторно до первой рекомпозиции,
+                            // второй записи «debts/operation/add» в стеке не
+                            // будет — защитный launchSingleTop.
+                            launchSingleTop = true
+                        }
+                    },
+                    // Отмена погашения карточки: существующий маршрут правки
+                    // этой записи с одноразовым флагом — подтверждение
+                    // удаления открыто сразу, удаление сам флаг не делает.
+                    onCancelRepaymentClick = { id ->
+                        navController.navigate("debts/operation/edit/$id?confirmDelete=true")
                     },
                     onWriteOffClick = { currency, remaining ->
                         navController.navigate(
@@ -392,7 +439,7 @@ private fun AppNavigation() {
             }
             composable(
                 route = "debts/operation/add?counterpartyId={counterpartyId}&direction={direction}" +
-                    "&currency={currency}&amount={amount}",
+                    "&currency={currency}&amount={amount}&targetId={targetId}",
                 arguments = listOf(
                     navArgument("counterpartyId") {
                         type = NavType.StringType
@@ -407,6 +454,10 @@ private fun AppNavigation() {
                         defaultValue = ""
                     },
                     navArgument("amount") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("targetId") {
                         type = NavType.StringType
                         defaultValue = ""
                     },
@@ -433,8 +484,17 @@ private fun AppNavigation() {
                 )
             }
             composable(
-                route = "debts/operation/edit/{transactionId}",
-                arguments = listOf(navArgument("transactionId") { type = NavType.StringType }),
+                route = "debts/operation/edit/{transactionId}?confirmDelete={confirmDelete}",
+                arguments = listOf(
+                    navArgument("transactionId") { type = NavType.StringType },
+                    // Одноразовый заход со ссылки «Отменить погашение»:
+                    // подтверждение удаления открыто сразу; потребляет его
+                    // сама форма — повторного показа на возврате нет.
+                    navArgument("confirmDelete") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
             ) {
                 DebtOperationScreen(
                     onClose = { navigateBack() },
@@ -607,5 +667,81 @@ private fun AppNavigation() {
                 EditBalanceScreen(onClose = { navigateBack() })
             }
         }
+        DebtsHostUndoSnackbar(navController, hostUndoViewModel)
     }
+}
+
+/**
+ * Единый снекбар хоста: отмены долговых форм, открытых не с экрана
+ * контрагента (со списка долгов, истории, отчёта), показывает этот хост
+ * поверх видимого экрана. Событие ждёт в [DebtsUndoHub.hostResult], пока
+ * не будет показано или отменено; применяется один раз — тем же строгим
+ * применителем, что и на экране контрагента, через тот же общий эффект
+ * [DebtsUndoSnackbarEffect]: тайм-аут с авто-скрытием и кнопка «Отменить»
+ * — как на экране контрагента, и единой версткой [DebtsUndoSnackbarHost].
+ * Пустой хост невидим и касания не перехватывает: наложение ни на чей
+ * экран не влияет.
+ *
+ * Оверлей наложен на текущий экран с его нижним конечным FAB: там, где
+ * FAB есть ([screenWithBottomEndFab]), плашка хоста резервирует под него
+ * 80dp над навбаром — встаёт над FAB, не накрывая кнопку. Инсет навбара
+ * остаётся ровно один — внутри [DebtsUndoSnackbarHost]; запас — обычный
+ * паддинг, инсет не дублирует. Сама плашка — карточка с полями 16dp,
+ * версткой единой с экраном контрагента — тоже внутри [DebtsUndoSnackbarHost].
+ */
+@Composable
+private fun DebtsHostUndoSnackbar(
+    navController: NavHostController,
+    viewModel: DebtsHostUndoViewModel,
+) {
+    val debtEvent by viewModel.debtEvent.collectAsStateWithLifecycle()
+    val currencySymbols by viewModel.currencySymbols.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    DebtsUndoSnackbarEffect(
+        debtEvent = debtEvent,
+        snackbarHostState = snackbarHostState,
+        currencySymbols = currencySymbols,
+        onUndo = viewModel::undoDebtEvent,
+        onConsume = viewModel::consumeDebtEvent,
+    )
+
+    // Паттерн маршрута (с плейсхолдерами), а не адрес с аргументами.
+    val route = navController.currentBackStackEntryAsState().value?.destination?.route
+    val fabUnderneath = screenWithBottomEndFab(route)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        DebtsUndoSnackbarHost(
+            snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .then(
+                    if (fabUnderneath) {
+                        Modifier.padding(bottom = FabReservedSpace)
+                    } else {
+                        Modifier
+                    },
+                ),
+        )
+    }
+}
+
+/** Резерв плашки хоста под нижний FAB: FAB 56dp + отступ 16dp + 8dp запас. */
+private val FabReservedSpace = 80.dp
+
+/** Маршруты списков без аргументов, где нижний конечный FAB есть всегда. */
+private val EndFabRoutes = setOf("home", "debts", "accounts", "categories")
+
+/**
+ * Под каким маршрутом оверлей хоста должен подняться над нижним конечным
+ * FAB: списки долгов, главная, история и счета, категории, экран
+ * контрагента. Остальное (формы, отчёты, экспорт) — без FAB: резерв не
+ * нужен, плашка встаёт вплотную к навбару.
+ */
+private fun screenWithBottomEndFab(route: String?): Boolean = when {
+    route == null -> false
+    route in EndFabRoutes -> true
+    route.startsWith("history/") -> true
+    route.startsWith("debts/counterparty/") -> true
+    else -> false
 }

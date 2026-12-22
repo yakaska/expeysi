@@ -106,7 +106,36 @@ class FeedEntriesTest {
         assertEquals(50_000L, sums.expenseMinor)
     }
 
-    /* ------------------------------- writeOffItem ------------------------------ */
+    /* -------------------------------- writeOffItem ------------------------------ */
+
+    /**
+     * Начальный остаток со счётчиком в отчётах — не строка ленты и не вклад в
+     * шапку дня: сводка его не считает (ProfitAndLoss), и числа ленты должны
+     * быть объяснимы тем же отбором — только списания, по kind.
+     */
+    @Test
+    fun `начальный остаток со счётчиком отчётов не попадает в ленту и шапку дня`() {
+        val opening = adjustment(amountMinor = 40_000L)
+            .copy(kind = DebtAdjustmentKind.OPENING_BALANCE.wire)
+        val candidates = listOf(
+            opening,
+            adjustment(amountMinor = -50_000L),
+            // Прочие отсечки фильтра — на месте: мусор и чужая валюта не строки.
+            adjustment(amountMinor = 70_000L).copy(deleted = true),
+            adjustment(amountMinor = 20_000L).copy(countInStats = false),
+            adjustment(amountMinor = 30_000L).copy(currencyCode = "USD"),
+        )
+        val rows = FeedEntries.statWriteOffRows(candidates, "RUB")
+
+        assertEquals(listOf(-50_000L), rows.map { it.amountMinor })
+
+        // Шапка дня строится ровно по тем строкам, что ViewModel кладёт в ленту:
+        // «начальный остаток + countInStats» строку не породил и в доход дня
+        // не влез, а настоящее списание осталось расходом того дня.
+        val sums = FeedEntries.daySums(rows.map { FeedEntries.writeOffItem(it, "₽") })
+        assertEquals(0L, sums.incomeMinor)
+        assertEquals(50_000L, sums.expenseMinor)
+    }
 
     @Test
     fun `псевдострока списания собирается из корректировки со плюсом`() {
