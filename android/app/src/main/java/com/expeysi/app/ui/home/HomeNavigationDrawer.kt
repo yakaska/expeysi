@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.DarkMode
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,6 +108,7 @@ fun HomeNavigationDrawer(
     onExpensesReportClick: () -> Unit,
     onIncomesReportClick: () -> Unit,
     onTransfersReportClick: () -> Unit,
+    onBackupImportClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportClick: () -> Unit,
     onCategoriesClick: () -> Unit,
@@ -117,6 +121,7 @@ fun HomeNavigationDrawer(
 ) {
     var showLeaveConfirmation by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
+    var showImportPicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showReminderPicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -281,7 +286,7 @@ fun HomeNavigationDrawer(
                                     Icon(Icons.Filled.FileUpload, contentDescription = null)
                                 }
                             },
-                            onClick = { if (!importing) onImportClick() },
+                            onClick = { if (!importing) showImportPicker = true },
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                         DrawerSection(stringResource(R.string.drawer_section_interface))
@@ -433,6 +438,46 @@ fun HomeNavigationDrawer(
     if (showLanguagePicker) {
         LanguagePickerDialog(onDismiss = { showLanguagePicker = false })
     }
+    if (showImportPicker) {
+        AlertDialog(
+            onDismissRequest = { showImportPicker = false },
+            title = {
+                Text(stringResource(R.string.drawer_data_import), style = MaterialTheme.typography.headlineSmall)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ImportFormatOption(
+                        icon = Icons.Filled.Archive,
+                        title = stringResource(R.string.drawer_import_file),
+                        description = stringResource(R.string.drawer_import_file_description),
+                        isBackup = true,
+                        onClick = {
+                            showImportPicker = false
+                            onBackupImportClick()
+                        },
+                    )
+                    ImportFormatOption(
+                        icon = Icons.Filled.TableChart,
+                        title = stringResource(R.string.drawer_import_csv),
+                        description = stringResource(R.string.drawer_import_csv_description),
+                        isBackup = false,
+                        onClick = {
+                            showImportPicker = false
+                            onImportClick()
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showImportPicker = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
     if (showThemePicker) {
         ThemePickerDialog(
             selectedMode = themeMode,
@@ -453,6 +498,40 @@ fun HomeNavigationDrawer(
                 reminderViewModel.setTime(hour, minute)
             },
         )
+    }
+}
+
+@Composable
+private fun ImportFormatOption(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    isBackup: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = if (isBackup) colors.primaryContainer else colors.surfaceContainerLow,
+        contentColor = if (isBackup) colors.onPrimaryContainer else colors.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isBackup) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

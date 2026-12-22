@@ -51,6 +51,8 @@ import com.expeysi.app.ui.family.InviteScreen
 import com.expeysi.app.ui.history.HistoryScreen
 import com.expeysi.app.ui.home.HomeNavigationDrawer
 import com.expeysi.app.ui.home.HomeScreen
+import com.expeysi.app.ui.home.BackupImportDialog
+import com.expeysi.app.ui.home.BackupImportViewModel
 import com.expeysi.app.ui.home.HomeViewModel
 import com.expeysi.app.ui.home.ImportBalancesScreen
 import com.expeysi.app.ui.theme.ExpeysiTheme
@@ -93,6 +95,12 @@ private fun AppNavigation() {
     val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val backupViewModel: BackupImportViewModel = hiltViewModel()
+    val backupState by backupViewModel.state.collectAsStateWithLifecycle()
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(backupViewModel::select)
+    }
+    BackupImportDialog(backupState, backupViewModel::confirm, backupViewModel::dismiss)
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         homeViewModel.importBudget(uri?.let(context.contentResolver::openInputStream))
     }
@@ -173,6 +181,12 @@ private fun AppNavigation() {
                         "history/balance/${balance.id}?type=transfer&days=${homeUiState.periodDays}",
                     )
                 }
+            }
+        },
+        onBackupImportClick = {
+            scope.launch {
+                drawerState.close()
+                backupLauncher.launch(arrayOf("*/*"))
             }
         },
         onImportClick = {
