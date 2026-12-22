@@ -227,7 +227,7 @@ private fun AppNavigation() {
             composable("home") {
                 HomeScreen(
                     onMenuClick = { scope.launch { drawerState.open() } },
-                    onAddClick = { navController.navigate("add") },
+                    onAddClick = { mode -> navController.navigate("add?type=${mode.wire}") },
                     onDebtsClick = { navController.navigate("debts") },
                     onItemClick = { id, isDebt ->
                         // Долговая запись открывается единой формой долгов:

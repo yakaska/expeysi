@@ -31,6 +31,7 @@
     <string name="home_transaction_history">Transaction history</string>
     <string name="home_scroll_to_top">Scroll to top</string>
     <string name="home_add_transaction">Add transaction</string>
+    <string name="home_close_actions">Close transaction actions</string>
     <string name="home_accounts">Accounts</string>
     <string name="home_expenses">Expenses</string>
     <string name="home_income">Income</string>

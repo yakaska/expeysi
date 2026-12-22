@@ -29,6 +29,7 @@
     <string name="home_transaction_history">История операций</string>
     <string name="home_scroll_to_top">Прокрутить наверх</string>
     <string name="home_add_transaction">Добавить операцию</string>
+    <string name="home_close_actions">Закрыть меню операций</string>
     <string name="home_accounts">Счета</string>
     <string name="home_expenses">Расходы</string>
     <string name="home_income">Доходы</string>

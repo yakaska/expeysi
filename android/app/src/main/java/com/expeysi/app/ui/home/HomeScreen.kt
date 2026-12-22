@@ -31,10 +31,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -43,13 +46,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -90,7 +91,11 @@ import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.domain.WindowSums
+import com.expeysi.app.ui.add.AddMode
+import com.expeysi.app.ui.common.CashFlow
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.ExpandableFabScaffold
+import com.expeysi.app.ui.common.FabMenuItem
 import com.expeysi.app.ui.common.FeedDebtBalance
 import com.expeysi.app.ui.common.FeedTransactionContent
 import com.expeysi.app.ui.common.categoriesLabel
@@ -102,6 +107,7 @@ import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
+import com.expeysi.app.ui.theme.toColors
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -126,7 +132,7 @@ private const val VISIBLE_ACCOUNT_CHIPS = 3
 
 data class HomeActions(
     val onMenuClick: () -> Unit,
-    val onAddClick: () -> Unit,
+    val onAddClick: (AddMode) -> Unit,
     val onDebtsClick: () -> Unit = {},
     val onItemClick: (id: String, isDebt: Boolean) -> Unit,
     val onAddBalanceClick: () -> Unit,
@@ -144,7 +150,7 @@ data class HomeActions(
 @Composable
 fun HomeScreen(
     onMenuClick: () -> Unit,
-    onAddClick: () -> Unit,
+    onAddClick: (AddMode) -> Unit,
     onDebtsClick: () -> Unit = {},
     onItemClick: (id: String, isDebt: Boolean) -> Unit,
     onAddBalanceClick: () -> Unit,
@@ -215,7 +221,7 @@ fun HomeContent(
         }
     }
 
-    Scaffold(
+    ExpandableFabScaffold(
         topBar = {
             TopAppBar(
                 title = {
@@ -269,36 +275,53 @@ fun HomeContent(
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    if (showScrollToTop) {
-                        coroutineScope.launch {
-                            val visibleItems = listState.layoutInfo.visibleItemsInfo
-                            val averageItemStride = visibleItems.zipWithNext { first, second ->
-                                second.offset - first.offset
-                            }.average().toFloat().takeIf { it > 0f } ?: visibleItems.first().size.toFloat()
-                            val distance = listState.firstVisibleItemScrollOffset +
-                                listState.firstVisibleItemIndex * averageItemStride
-                            listState.animateScrollBy(
-                                -distance,
-                                animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-                            )
-                            if (listState.canScrollBackward) {
-                                listState.animateScrollToItem(0)
-                            }
-                        }
-                    } else {
-                        actions.onAddClick()
-                    }
+        fabIcon = if (showScrollToTop) Icons.Filled.KeyboardArrowUp else Icons.Filled.Add,
+        fabContentDescription = { expanded ->
+            stringResource(
+                when {
+                    showScrollToTop -> R.string.home_scroll_to_top
+                    expanded -> R.string.home_close_actions
+                    else -> R.string.home_add_transaction
                 },
-            ) {
-                Icon(
-                    if (showScrollToTop) Icons.Filled.KeyboardArrowUp else Icons.Filled.Add,
-                    contentDescription = stringResource(
-                        if (showScrollToTop) R.string.home_scroll_to_top else R.string.home_add_transaction,
-                    ),
+            )
+        },
+        actions = { menu ->
+            FabMenuItem(
+                label = stringResource(R.string.operation_type_income),
+                icon = Icons.Filled.ArrowDownward,
+                color = CashFlow.IN.toColors().amount,
+                onClick = { menu.closeAndRun { actions.onAddClick(AddMode.INCOME) } },
+            )
+            FabMenuItem(
+                label = stringResource(R.string.operation_type_expense),
+                icon = Icons.Filled.ArrowUpward,
+                color = CashFlow.OUT.toColors().amount,
+                onClick = { menu.closeAndRun { actions.onAddClick(AddMode.EXPENSE) } },
+            )
+            FabMenuItem(
+                label = stringResource(R.string.add_mode_transfer),
+                icon = Icons.Filled.SwapHoriz,
+                color = MaterialTheme.colorScheme.primary,
+                onClick = { menu.closeAndRun { actions.onAddClick(AddMode.TRANSFER) } },
+            )
+        },
+        // В режиме «наверх» меню не раскрывается: кнопка только прокручивает список.
+        menuEnabled = !showScrollToTop,
+        onFabClick = {
+            coroutineScope.launch {
+                val visibleItems = listState.layoutInfo.visibleItemsInfo
+                val averageItemStride = visibleItems.zipWithNext { first, second ->
+                    second.offset - first.offset
+                }.average().toFloat().takeIf { it > 0f } ?: visibleItems.first().size.toFloat()
+                val distance = listState.firstVisibleItemScrollOffset +
+                    listState.firstVisibleItemIndex * averageItemStride
+                listState.animateScrollBy(
+                    -distance,
+                    animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
                 )
+                if (listState.canScrollBackward) {
+                    listState.animateScrollToItem(0)
+                }
             }
         },
     ) { innerPadding ->
@@ -383,7 +406,8 @@ fun HomeContent(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Button(onClick = actions.onAddClick) {
+                            // Пустая кнопка ведёт в прежнюю форму расхода по умолчанию.
+                            Button(onClick = { actions.onAddClick(AddMode.EXPENSE) }) {
                                 Text(stringResource(R.string.home_add_transaction))
                             }
                         }
@@ -1054,7 +1078,7 @@ private fun amountSignOf(value: Long): String = when {
 
 private val previewHomeActions = HomeActions(
     onMenuClick = {},
-    onAddClick = {},
+    onAddClick = { _ -> },
     onItemClick = { _, _ -> },
     onAddBalanceClick = {},
     onEditBalanceClick = {},
