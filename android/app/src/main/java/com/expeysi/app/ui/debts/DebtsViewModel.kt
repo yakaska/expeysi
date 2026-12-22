@@ -61,7 +61,11 @@ class DebtsViewModel @Inject constructor(
         _sideFilter,
     ) { counterparties, ledger, currencies, sort, sideFilter ->
         val rows = debtsRows(counterparties, ledger.deltas, ledger.overdueDays)
-        debtsUiState(rows, currencies.associate { it.code to it.symbol }, sort, sideFilter)
+        // Дату последней операции берём только по живым контрагентам — как и
+        // строки списка: сводка не должна учитывать удалённых.
+        val liveIds = counterparties.asSequence().filterNot { it.deleted }.map { it.id }.toSet()
+        val latestByCurrency = latestOperationAtByCurrency(ledger.events, liveIds)
+        debtsUiState(rows, currencies.associate { it.code to it.symbol }, sort, sideFilter, latestByCurrency)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

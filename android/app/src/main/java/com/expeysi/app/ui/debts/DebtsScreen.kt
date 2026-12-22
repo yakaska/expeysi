@@ -1,8 +1,15 @@
 package com.expeysi.app.ui.debts
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,18 +25,27 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +53,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,13 +68,10 @@ import com.expeysi.app.R
 import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.domain.CounterpartyType
 import com.expeysi.app.domain.DebtCalculator
-import com.expeysi.app.ui.common.CashFlow
+import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.SegmentedTabsRow
-import com.expeysi.app.ui.common.SubtitleTopBar
-import com.expeysi.app.ui.common.debtAmountText
-import com.expeysi.app.ui.common.icon
 import com.expeysi.app.ui.theme.ExpeysiTheme
-import com.expeysi.app.ui.theme.toColors
+import com.expeysi.app.ui.theme.LocalFinanceColors
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,43 +114,19 @@ private fun DebtsContent(
     onSelectSort: (DebtsSort) -> Unit,
     onSelectSideFilter: (DebtsSideFilter) -> Unit,
 ) {
-    var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    // Развёрнутые контакты: состояние по id, чтобы переживало сортировку и фильтр.
+    var expandedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val toggleExpanded: (String) -> Unit = { id ->
+        expandedIds = if (id in expandedIds) expandedIds - id else expandedIds + id
+    }
 
     DebtScaffold(
-        // Бар с подзаголовком, как на «Операциях»: заголовок «Долги»,
-        // подзаголовок — текущая сортировка, тап открывает её меню.
         topBar = {
-            SubtitleTopBar(
-                title = stringResource(R.string.debts_title),
-                subtitle = stringResource(state.sort.labelRes()),
-                subtitleDescription = stringResource(
-                    R.string.debts_sort_menu_cd,
-                    stringResource(state.sort.labelRes()),
-                ),
-                onSubtitleClick = { sortMenuOpen = true },
+            DebtsTopBar(
+                sort = state.sort,
+                onSelectSort = onSelectSort,
                 onBack = onBack,
-                subtitleMenu = {
-                    DropdownMenu(
-                        expanded = sortMenuOpen,
-                        onDismissRequest = { sortMenuOpen = false },
-                    ) {
-                        DebtsSort.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(option.labelRes())) },
-                                onClick = {
-                                    onSelectSort(option)
-                                    sortMenuOpen = false
-                                },
-                                trailingIcon = {
-                                    if (option == state.sort) {
-                                        Icon(Icons.Filled.Check, contentDescription = null)
-                                    }
-                                },
-                            )
-                        }
-                    }
-                },
             )
         },
         onLendClick = { lend -> onAddOperationClick(if (lend) DebtDirection.OUT else DebtDirection.IN) },
@@ -147,10 +136,10 @@ private fun DebtsContent(
                 .fillMaxSize()
                 .padding(innerPadding),
             // Блоки ограничены шириной 600dp и центрируются, как на «Главной»
-            // и «Отчёте по категориям»: карточка, табы и строки на общих краях.
+            // и «Отчёте по категориям»: карточка, фильтр и строки на общих краях.
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Карточка итогов: 8dp от бара, края 16dp — как у табов и строк.
+            // Карточка итогов: 8dp от бара, края 16dp — как у фильтра и строк.
             DebtsSummaryCard(
                 state = state,
                 modifier = Modifier
@@ -177,8 +166,8 @@ private fun DebtsContent(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxSize(),
-                // Плоский список с линиями, как в ленте «Операций»: 16dp по краям,
-                // снизу резерв 88dp, чтобы FAB не накрывал сумму последней строки.
+                // Плоский список без линий: 16dp по краям, снизу резерв 88dp,
+                // чтобы FAB не накрывал сумму последней строки.
                 contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp),
             ) {
                 // Пустое состояние: глобальное, когда нет
@@ -202,22 +191,17 @@ private fun DebtsContent(
                 itemsIndexed(
                     state.rows,
                     key = { _, row -> "open-${row.counterparty.id}" },
-                ) { index, row ->
-                    Column(modifier = Modifier.animateItem()) {
-                        if (index > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = textInset),
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                            )
-                        }
-                        DebtsRow(
-                            row = row,
-                            currencySymbols = state.currencySymbols,
-                            muted = false,
-                            onClick = { onCounterpartyClick(row.counterparty.id) },
-                            onEditClick = { onEditCounterpartyClick(row.counterparty.id) },
-                        )
-                    }
+                ) { _, row ->
+                    DebtsRow(
+                        row = row,
+                        currencySymbols = state.currencySymbols,
+                        muted = false,
+                        expanded = row.counterparty.id in expandedIds,
+                        onToggleExpanded = { toggleExpanded(row.counterparty.id) },
+                        onHistoryClick = { onCounterpartyClick(row.counterparty.id) },
+                        onEditClick = { onEditCounterpartyClick(row.counterparty.id) },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
 
                 if (state.archived.isNotEmpty()) {
@@ -234,22 +218,17 @@ private fun DebtsContent(
                     itemsIndexed(
                         state.archived,
                         key = { _, row -> "archived-${row.counterparty.id}" },
-                    ) { index, row ->
-                        Column(modifier = Modifier.animateItem()) {
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = textInset),
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
-                            DebtsRow(
-                                row = row,
-                                currencySymbols = state.currencySymbols,
-                                muted = true,
-                                onClick = { onCounterpartyClick(row.counterparty.id) },
-                                onEditClick = { onEditCounterpartyClick(row.counterparty.id) },
-                            )
-                        }
+                    ) { _, row ->
+                        DebtsRow(
+                            row = row,
+                            currencySymbols = state.currencySymbols,
+                            muted = true,
+                            expanded = row.counterparty.id in expandedIds,
+                            onToggleExpanded = { toggleExpanded(row.counterparty.id) },
+                            onHistoryClick = { onCounterpartyClick(row.counterparty.id) },
+                            onEditClick = { onEditCounterpartyClick(row.counterparty.id) },
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                 }
             }
@@ -257,9 +236,75 @@ private fun DebtsContent(
     }
 }
 
+/* -------------------------------- Верхний бар ------------------------------- */
+
+/**
+ * Верхний бар с заголовком «Долги» одной строкой, по центру со стрелкой
+ * «назад»; иконка сортировки в actions открывает те же варианты сортировки,
+ * что раньше прятались в меню подзаголовка.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DebtsTopBar(
+    sort: DebtsSort,
+    onSelectSort: (DebtsSort) -> Unit,
+    onBack: () -> Unit,
+) {
+    var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
+    TopAppBar(
+        title = {
+            Text(
+                text = stringResource(R.string.debts_title),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.common_back),
+                )
+            }
+        },
+        actions = {
+            Box {
+                IconButton(onClick = { sortMenuOpen = true }) {
+                    Icon(
+                        Icons.Filled.Sort,
+                        contentDescription = stringResource(
+                            R.string.debts_sort_menu_cd,
+                            stringResource(sort.labelRes()),
+                        ),
+                    )
+                }
+                DropdownMenu(
+                    expanded = sortMenuOpen,
+                    onDismissRequest = { sortMenuOpen = false },
+                ) {
+                    DebtsSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(option.labelRes())) },
+                            onClick = {
+                                onSelectSort(option)
+                                sortMenuOpen = false
+                            },
+                            trailingIcon = {
+                                if (option == sort) {
+                                    Icon(Icons.Filled.Check, contentDescription = null)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
 /* ---------------------------------- Фильтры --------------------------------- */
 
-/** Подпись стороны долга: таб фильтра и одноимённая ячейка карточки итогов. */
+/** Подпись стороны долга: сегмент фильтра и одноимённая колонка таблицы сводки. */
 private fun DebtsSideFilter.filterLabelRes(): Int = when (this) {
     DebtsSideFilter.ALL -> R.string.common_all
     DebtsSideFilter.OWED_TO_ME -> R.string.debts_filter_to_me
@@ -268,40 +313,25 @@ private fun DebtsSideFilter.filterLabelRes(): Int = when (this) {
 
 /* --------------------------------- Итоги ------------------------------------ */
 
-/** Насколько затемняется ячейка стороны, противоположной выбранному табу. */
-private const val SUMMARY_DIM_ALPHA = 0.38f
-
-/**
- * Карточка итогов над таб-рядом: рисует общую [DebtsTotalsCard]; ячейка
- * стороны, противоположной выбранному табу, затемняется ([SUMMARY_DIM_ALPHA]).
- */
+/** Карточка сводки над фильтром: таблица валют по направлениям. */
 @Composable
 private fun DebtsSummaryCard(
     state: DebtsUiState,
     modifier: Modifier = Modifier,
 ) {
-    val toMeAlpha by animateFloatAsState(
-        targetValue = if (state.sideFilter == DebtsSideFilter.OWED_BY_ME) SUMMARY_DIM_ALPHA else 1f,
-        label = "summaryToMeAlpha",
-    )
-    val byMeAlpha by animateFloatAsState(
-        targetValue = if (state.sideFilter == DebtsSideFilter.OWED_TO_ME) SUMMARY_DIM_ALPHA else 1f,
-        label = "summaryByMeAlpha",
-    )
     DebtsTotalsCard(
         totals = state.totals,
         currencySymbols = state.currencySymbols,
+        sideFilter = state.sideFilter,
         hasArchived = state.archived.isNotEmpty(),
-        toMeAlpha = toMeAlpha,
-        byMeAlpha = byMeAlpha,
         modifier = modifier,
     )
 }
 
 /* ------------------------------- Строки списка ------------------------------ */
 
-private val avatarSize = 44.dp
-private val textInset = avatarSize + 12.dp
+/** В свёрнутой строке направления — не больше двух валют, дальше «+N». */
+private const val COLLAPSED_DIRECTION_CURRENCIES = 2
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -309,133 +339,311 @@ private fun DebtsRow(
     row: DebtsRow,
     currencySymbols: Map<String, String>,
     muted: Boolean,
-    onClick: () -> Unit,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onHistoryClick: () -> Unit,
     onEditClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val display = debtsRowDisplay(row.balances)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onEditClick,
-                onLongClickLabel = stringResource(R.string.common_edit),
+    val directions = debtsRowDirections(row.balances)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "debtRowChevron",
+    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .combinedClickable(
+                    onClick = onToggleExpanded,
+                    onLongClick = onEditClick,
+                    onLongClickLabel = stringResource(R.string.common_edit),
+                )
+                .padding(vertical = 10.dp),
+        ) {
+            CounterpartyAvatar(row.counterparty)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                ContactHeader(row = row, muted = muted)
+                // Свёрнутая строка показывает только краткую сводку; в
+                // развёрнутой её заменяет полный список в [ContactDetails].
+                if (!expanded) {
+                    Spacer(Modifier.size(2.dp))
+                    if (directions.isEmpty) {
+                        Text(
+                            text = stringResource(R.string.debts_row_settled),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        CollapsedDirections(
+                            directions = directions,
+                            currencySymbols = currencySymbols,
+                            muted = muted,
+                        )
+                    }
+                }
+            }
+            Icon(
+                imageVector = Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 8.dp, top = 2.dp)
+                    .size(24.dp)
+                    .rotate(chevronRotation),
             )
-            .padding(vertical = 10.dp),
-    ) {
-        CounterpartyAvatar(row.counterparty)
-        Spacer(Modifier.width(textInset - avatarSize))
-        DebtRowDetails(
-            details = {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (CounterpartyType.fromWire(row.counterparty.type) == CounterpartyType.COMPANY) {
-                            Icon(
-                                Icons.Filled.Apartment,
-                                contentDescription = stringResource(R.string.counterparty_type_company),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(end = 6.dp).size(16.dp),
-                            )
-                        }
-                        Text(
-                            text = row.counterparty.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    DebtRowStatus(
-                        status = stringResource(display.statusRes),
-                        settled = display.settled,
-                        overdueDays = if (muted) null else row.overdueDays,
-                    )
-                }
-            },
-            amounts = {
-                Column(horizontalAlignment = Alignment.End) {
-                    display.nonZeroBalances.forEach { balance ->
-                        val flow = if (balance.balanceMinor > 0L) CashFlow.IN else CashFlow.OUT
-                        val symbol = currencySymbols[balance.currencyCode] ?: balance.currencyCode
-                        Text(
-                            text = debtAmountText(flow, balance.balanceMinor, symbol),
-                            color = flow.toColors(neutral = muted).amount,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.End,
-                        )
-                    }
-                }
-            },
-        )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            ContactDetails(
+                directions = directions,
+                currencySymbols = currencySymbols,
+                muted = muted,
+                onHistoryClick = onHistoryClick,
+            )
+        }
     }
 }
 
+/** Имя контакта, значок компании и компактное предупреждение о просрочке. */
 @Composable
-private fun DebtRowStatus(status: String, settled: Boolean, overdueDays: Int?) {
+private fun ContactHeader(row: DebtsRow, muted: Boolean) {
+    val overdueDays = row.overdueDays
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (settled) {
+        if (CounterpartyType.fromWire(row.counterparty.type) == CounterpartyType.COMPANY) {
             Icon(
-                Icons.Filled.Check,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 4.dp).size(14.dp),
-                tint = CashFlow.IN.toColors().icon,
+                Icons.Filled.Apartment,
+                contentDescription = stringResource(R.string.counterparty_type_company),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 6.dp).size(16.dp),
             )
         }
         Text(
-            text = status,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = row.counterparty.name,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
-    }
-    if (!settled && overdueDays != null && overdueDays > 0) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Filled.Warning,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 4.dp).size(14.dp),
-                tint = MaterialTheme.colorScheme.error,
+        if (!muted && overdueDays != null && overdueDays > 0) {
+            val overdueDescription = pluralStringResource(
+                R.plurals.counterparty_overdue_days,
+                overdueDays,
+                overdueDays,
             )
-            Text(
-                text = pluralStringResource(R.plurals.counterparty_overdue_days, overdueDays, overdueDays),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+            Icon(
+                imageVector = Icons.Filled.Warning,
+                contentDescription = overdueDescription,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 6.dp).size(16.dp),
             )
         }
     }
 }
 
-/** Длинные суммы переходят под имя, если слева не хватает места для статуса. */
+/** Свёрнутая строка: по одной строке на каждое направление с открытым долгом. */
 @Composable
-private fun DebtRowDetails(details: @Composable () -> Unit, amounts: @Composable () -> Unit) {
-    Layout(
-        content = {
-            Box { details() }
-            Box { amounts() }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { children, constraints ->
-        val available = constraints.copy(minWidth = 0, minHeight = 0)
-        val amountsBox = children[1].measure(available)
-        val gap = if (amountsBox.width > 0) 12.dp.roundToPx() else 0
-        val remaining = constraints.maxWidth - amountsBox.width - gap
-        val stacked = amountsBox.width > 0 && remaining < 112.dp.roundToPx()
-        val detailsBox = children[0].measure(if (stacked) available else available.copy(maxWidth = remaining))
-        val height = if (stacked) {
-            detailsBox.height + 4.dp.roundToPx() + amountsBox.height
-        } else {
-            maxOf(detailsBox.height, amountsBox.height)
+private fun CollapsedDirections(
+    directions: DebtsRowDirections,
+    currencySymbols: Map<String, String>,
+    muted: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (directions.owedToMe.isNotEmpty()) {
+            CollapsedDirectionLine(
+                label = stringResource(R.string.debts_filter_to_me),
+                balances = directions.owedToMe,
+                currencySymbols = currencySymbols,
+                color = LocalFinanceColors.current.debtOwedToMe,
+                muted = muted,
+            )
         }
-        layout(constraints.maxWidth, height) {
-            detailsBox.placeRelative(0, if (stacked) 0 else (height - detailsBox.height) / 2)
-            amountsBox.placeRelative(
-                constraints.maxWidth - amountsBox.width,
-                if (stacked) height - amountsBox.height else (height - amountsBox.height) / 2,
+        if (directions.owedByMe.isNotEmpty()) {
+            CollapsedDirectionLine(
+                label = stringResource(R.string.debts_filter_by_me),
+                balances = directions.owedByMe,
+                currencySymbols = currencySymbols,
+                color = LocalFinanceColors.current.debtOwedByMe,
+                muted = muted,
             )
         }
     }
 }
+
+/** Строка направления: до двух валют и «+N» — направление не скрывается целиком. */
+@Composable
+private fun CollapsedDirectionLine(
+    label: String,
+    balances: List<DebtCalculator.Balance>,
+    currencySymbols: Map<String, String>,
+    color: Color,
+    muted: Boolean,
+) {
+    val shown = balances.take(COLLAPSED_DIRECTION_CURRENCIES)
+    val hiddenCount = balances.size - shown.size
+    val moreText = if (hiddenCount > 0) stringResource(R.string.debts_more_count, hiddenCount) else null
+    val amounts = buildString {
+        shown.forEachIndexed { index, balance ->
+            if (index > 0) append(" · ")
+            append(currencyAmount(balance, currencySymbols))
+        }
+        if (moreText != null) {
+            if (isNotEmpty()) append(" · ")
+            append(moreText)
+        }
+    }
+    Text(
+        text = stringResource(R.string.debts_summary_line, label, amounts),
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else color,
+    )
+}
+
+/**
+ * Развёрнутый контакт: мини-таблицы по направлениям в общем контейнере и
+ * действие «История». Фон и скругление те же, что у карточки сводки, поэтому
+ * раскрытая строка читается как часть экрана, а не как отдельный попап.
+ */
+@Composable
+private fun ContactDetails(
+    directions: DebtsRowDirections,
+    currencySymbols: Map<String, String>,
+    muted: Boolean,
+    onHistoryClick: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 56.dp, top = 2.dp, bottom = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (directions.isEmpty) {
+                Text(
+                    text = stringResource(R.string.debts_row_settled),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (directions.owedToMe.isNotEmpty()) {
+                ExpandedDirection(
+                    label = stringResource(R.string.debts_filter_to_me),
+                    balances = directions.owedToMe,
+                    currencySymbols = currencySymbols,
+                    color = LocalFinanceColors.current.debtOwedToMe,
+                    muted = muted,
+                )
+            }
+            if (directions.owedToMe.isNotEmpty() && directions.owedByMe.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            if (directions.owedByMe.isNotEmpty()) {
+                ExpandedDirection(
+                    label = stringResource(R.string.debts_filter_by_me),
+                    balances = directions.owedByMe,
+                    currencySymbols = currencySymbols,
+                    color = LocalFinanceColors.current.debtOwedByMe,
+                    muted = muted,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                // Погашение по валютам уже есть на экране контрагента (History);
+                // отдельного действия «Settle» в списке долгов нет — кнопку не рисуем.
+                FilledTonalButton(
+                    onClick = onHistoryClick,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.debts_action_history))
+                }
+            }
+        }
+    }
+}
+
+/** Мини-таблица направления: цветная точка, заголовок и строки валют с разделителями. */
+@Composable
+private fun ExpandedDirection(
+    label: String,
+    balances: List<DebtCalculator.Balance>,
+    currencySymbols: Map<String, String>,
+    color: Color,
+    muted: Boolean,
+) {
+    val tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else color
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(tint, CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = tint,
+            )
+        }
+        Spacer(Modifier.size(4.dp))
+        balances.forEachIndexed { index, balance ->
+            if (index > 0) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            ) {
+                Text(
+                    text = balance.currencyCode,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = currencyAmount(balance, currencySymbols),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = tint,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
+    }
+}
+
+/** Сумма остатка без знака: направление задаёт заголовок строки или секции. */
+private fun currencyAmount(
+    balance: DebtCalculator.Balance,
+    currencySymbols: Map<String, String>,
+): String = AmountFormat.withCurrency(
+    abs(balance.balanceMinor),
+    currencySymbols[balance.currencyCode] ?: balance.currencyCode,
+)
 
 /* ------------------------------- Пустые состояния ----------------------------- */
 
@@ -484,7 +692,7 @@ private fun PerFilterEmptyState(label: String) {
     )
 }
 
-/* ----------------------------------- Previews ----------------------------------- */
+/* ---------------------------------- Превью ----------------------------------- */
 
 private val PreviewSymbols = mapOf("RUB" to "₽", "VND" to "₫", "USD" to "$", "EUR" to "€")
 
@@ -594,7 +802,7 @@ private fun PreviewOneSideEmpty() {
     ExpeysiTheme { PreviewDebtsContent(state) }
 }
 
-/** Очень длинные суммы: строки ячеек сжимаются многоточием, не ломая соседнюю. */
+/** Очень длинные суммы: ячейки сводки подстраивают размер, не ломая соседнюю колонку. */
 @Preview(name = "Длинные суммы / light", showBackground = true)
 @Preview(name = "Длинные суммы / ru", locale = "ru", showBackground = true)
 @Composable
@@ -608,7 +816,7 @@ private fun PreviewLongAmounts() {
     ExpeysiTheme { PreviewDebtsContent(state) }
 }
 
-/** Выбран таб «должны мне»: противоположная ячейка затемнена. */
+/** Выбран фильтр «должны мне»: в сводке только эта колонка и непустые валюты. */
 @Preview(name = "Выбран «должны мне» / light", showBackground = true)
 @Preview(name = "Выбран «должны мне» / ru", locale = "ru", showBackground = true)
 @Composable

@@ -6,6 +6,7 @@ import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CounterpartyEntity
 import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionEntity
+import com.expeysi.app.domain.Currency
 import com.expeysi.app.domain.DebtAdjustmentKind
 import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.ProfitAndLoss
@@ -53,7 +54,27 @@ data class DebtsTotals(
     val owedToMe: Map<String, Long>,
     /** Должен я: сумма модулей отрицательных остатков. */
     val owedByMe: Map<String, Long>,
+    /** Последняя долговая операция по валюте: задаёт порядок строк сводки. */
+    val latestOperationAt: Map<String, Long> = emptyMap(),
 )
+
+/**
+ * Коды валют для таблицы сводки с учётом фильтра стороны: валюта по умолчанию
+ * идёт первой, остальные — по дате последней операции (свежие выше), затем по
+ * коду. Валюты, пустые в выбранной стороне, не попадают в список.
+ */
+fun summaryCurrencyCodes(totals: DebtsTotals, side: DebtsSideFilter): List<String> {
+    val codes = when (side) {
+        DebtsSideFilter.ALL -> totals.owedToMe.keys + totals.owedByMe.keys
+        DebtsSideFilter.OWED_TO_ME -> totals.owedToMe.keys
+        DebtsSideFilter.OWED_BY_ME -> totals.owedByMe.keys
+    }
+    return codes.distinct().sortedWith(
+        compareByDescending<String> { it == Currency.DEFAULT }
+            .thenByDescending { totals.latestOperationAt[it] ?: Long.MIN_VALUE }
+            .thenBy { it },
+    )
+}
 
 /**
  * Итоги по всем контрагентам, включая архивных и закрытых: секция скрывает
@@ -194,12 +215,13 @@ internal fun debtsUiState(
     currencySymbols: Map<String, String>,
     sort: DebtsSort,
     sideFilter: DebtsSideFilter,
+    latestOperationAt: Map<String, Long> = emptyMap(),
 ): DebtsUiState {
     val (archived, active) = rows.partition { it.counterparty.archived }
     return DebtsUiState(
         rows = sortDebtsRows(filterDebtsRows(active, sideFilter), sort),
         archived = sortDebtsRows(archived, sort),
-        totals = debtsTotals(rows),
+        totals = debtsTotals(rows).copy(latestOperationAt = latestOperationAt),
         currencySymbols = currencySymbols,
         sideCounts = DebtsSideCounts(
             all = active.size,
@@ -213,6 +235,25 @@ internal fun debtsUiState(
 
 /* ----------------------- Отображение остатков строки ----------------------- */
 
+/** Открытые остатки контакта по направлениям: нулевые пары сюда не входят. */
+data class DebtsRowDirections(
+    /** Контрагент должен по валютам: положительные остатки. */
+    val owedToMe: List<DebtCalculator.Balance>,
+    /** Я должен по валютам: отрицательные остатки. */
+    val owedByMe: List<DebtCalculator.Balance>,
+) {
+    val isEmpty: Boolean get() = owedToMe.isEmpty() && owedByMe.isEmpty()
+}
+
+/** Делит остатки строки на «мне должны» и «я должен», сохраняя их порядок. */
+fun debtsRowDirections(balances: List<DebtCalculator.Balance>): DebtsRowDirections {
+    val open = balances.filter { it.balanceMinor != 0L }
+    return DebtsRowDirections(
+        owedToMe = open.filter { it.balanceMinor > 0L },
+        owedByMe = open.filter { it.balanceMinor < 0L },
+    )
+}
+
 /** Тон строки долга: зелёный — должны мне, красный — должен я, серый — закрыт. */
 enum class DebtsTone { POSITIVE, NEGATIVE, NEUTRAL }
 
@@ -222,13 +263,6 @@ data class DebtsRowDisplay(
     val nonZeroBalances: List<DebtCalculator.Balance>,
 ) {
     val settled: Boolean get() = nonZeroBalances.isEmpty()
-    val statusRes: Int
-        get() = when {
-            settled -> R.string.debts_no_debts
-            tone == DebtsTone.POSITIVE -> R.string.debts_filter_to_me
-            tone == DebtsTone.NEGATIVE -> R.string.debts_filter_by_me
-            else -> R.string.debts_mutual
-        }
 }
 
 /**
@@ -399,6 +433,20 @@ fun debtLedgerData(
         },
     )
 }
+
+/**
+ * Последняя долговая операция по каждой валюте среди операций перечисленных
+ * контрагентов: по ней сводка сортирует валютные строки. Удалённых
+ * контрагентов в [counterpartyIds] нет; операции без валюты не учитываются.
+ */
+fun latestOperationAtByCurrency(
+    events: List<DebtEvent>,
+    counterpartyIds: Set<String>,
+): Map<String, Long> = events
+    .asSequence()
+    .filter { it.counterpartyId in counterpartyIds && it.currencyCode.isNotEmpty() }
+    .groupBy { it.currencyCode }
+    .mapValues { (_, currencyEvents) -> currencyEvents.maxOf { it.dateMillis } }
 
 /**
  * Строки списка долгов по контрагентам: остатки по валютам — по модулю
