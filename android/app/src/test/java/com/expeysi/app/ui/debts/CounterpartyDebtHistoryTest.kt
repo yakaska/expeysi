@@ -250,6 +250,163 @@ class CounterpartyDebtHistoryTest {
         assertNull(foldResult.summaries.single().pairDue)
     }
 
+    @Test
+    fun `закрытие долга сбрасывает срок прошлого цикла`() {
+        // Старый долг закрыт, новый открыт без срока: дата прошлого цикла
+        // не должна переходить на новый долг.
+        val foldResult = fold(
+            listOf(
+                op("lend-old", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-5, 0, 0)),
+                op("repay-old", at(-4), DebtOpKind.REPAY_IN, -100_000),
+                op("borrow-new", at(-1), DebtOpKind.BORROW, -50_000),
+            ),
+            today,
+            zone,
+        )
+        val summary = foldResult.summaries.single()
+        assertEquals(-50_000L, summary.balanceMinor)
+        assertNull(summary.pairDue)
+    }
+
+    @Test
+    fun `новый цикл показывает только свой срок`() {
+        // Старый срок был бы более ранним и просроченным; новый срок — свежий.
+        val foldResult = fold(
+            listOf(
+                op("lend-old", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-8, 0, 0)),
+                op("repay-old", at(-9), DebtOpKind.REPAY_IN, -100_000),
+                op("lend-new", at(-1), DebtOpKind.LEND, 50_000, dueDate = at(7, 0, 0)),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(
+            DebtPairDue(dueDate = at(7, 0, 0), overdueDays = 0),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
+    @Test
+    fun `в новом цикле берётся самый ранний срок`() {
+        val foldResult = fold(
+            listOf(
+                op("lend-old", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-8, 0, 0)),
+                op("repay-old", at(-9), DebtOpKind.REPAY_IN, -100_000),
+                op("borrow-new-1", at(-2), DebtOpKind.BORROW, -30_000, dueDate = at(6, 0, 0)),
+                op("borrow-new-2", at(-1), DebtOpKind.BORROW, -20_000, dueDate = at(3, 0, 0)),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(
+            DebtPairDue(dueDate = at(3, 0, 0), overdueDays = 0),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
+    @Test
+    fun `перепогашение сбрасывает срок прежнего направления`() {
+        // Долг закрыт переплатой без прохождения через ноль: старый срок
+        // не должен оставаться у нового остатка в обратную сторону.
+        val foldResult = fold(
+            listOf(
+                op("lend-old", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-5, 0, 0)),
+                op("repay-over", at(-4), DebtOpKind.REPAY_IN, -150_000),
+            ),
+            today,
+            zone,
+        )
+        val summary = foldResult.summaries.single()
+        assertEquals(-50_000L, summary.balanceMinor)
+        assertNull(summary.pairDue)
+    }
+
+    @Test
+    fun `срок операции, перевернувшей остаток, становится сроком нового направления`() {
+        val foldResult = fold(
+            listOf(
+                op("lend-old", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-5, 0, 0)),
+                op("borrow-new", at(-1), DebtOpKind.BORROW, -150_000, dueDate = at(4, 0, 0)),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(
+            DebtPairDue(dueDate = at(4, 0, 0), overdueDays = 0),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
+    @Test
+    fun `встречная операция без смены знака не задаёт срок чужой стороне`() {
+        // Остаток остаётся отрицательным («я должен»), поэтому срок выданного
+        // встречного займа к текущему долгу не применяется.
+        val foldResult = fold(
+            listOf(
+                op("borrow", at(-2), DebtOpKind.BORROW, -100_000, dueDate = at(5, 0, 0)),
+                op("lend", at(-1), DebtOpKind.LEND, 30_000, dueDate = at(2, 0, 0)),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(-70_000L, foldResult.summaries.single().balanceMinor)
+        assertEquals(
+            DebtPairDue(dueDate = at(5, 0, 0), overdueDays = 0),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
+    @Test
+    fun `полное списание закрывает срок`() {
+        val foldResult = fold(
+            listOf(
+                op("lend", at(-2), DebtOpKind.LEND, 100_000, dueDate = at(5, 0, 0)),
+                op("write-off", at(-1), DebtOpKind.WRITE_OFF, -100_000),
+            ),
+            today,
+            zone,
+        )
+        assertNull(foldResult.summaries.single().pairDue)
+    }
+
+    @Test
+    fun `история закрытого цикла берёт дату закрытия своего цикла`() {
+        val foldResult = fold(
+            listOf(
+                op("lend-1", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-4, 0, 0)),
+                op("repay-1", at(-6), DebtOpKind.REPAY_IN, -100_000),
+                op("lend-2", at(-5), DebtOpKind.LEND, 100_000, dueDate = at(-3, 0, 0)),
+                op("repay-2", at(-1), DebtOpKind.REPAY_IN, -100_000),
+            ),
+            today,
+            zone,
+        )
+        val statusByOp = foldResult.rows.associate { it.op.id to it.dueStatus }
+
+        // Цикл 1 закрыт на 2 дня раньше срока, цикл 2 — на 2 дня позже;
+        // последняя дата закрытия не должна переписывать статус старого цикла.
+        assertEquals(DebtDueStatus.Closed(-2), statusByOp["lend-1"])
+        assertEquals(DebtDueStatus.Closed(2), statusByOp["lend-2"])
+    }
+
+    @Test
+    fun `частичное погашение нового цикла сохраняет его срок`() {
+        val foldResult = fold(
+            listOf(
+                op("lend-old", at(-10), DebtOpKind.LEND, 100_000, dueDate = at(-8, 0, 0)),
+                op("repay-old", at(-9), DebtOpKind.REPAY_IN, -100_000),
+                op("lend-new", at(-2), DebtOpKind.LEND, 100_000, dueDate = at(4, 0, 0)),
+                op("repay-part", at(-1), DebtOpKind.REPAY_IN, -40_000),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(
+            DebtPairDue(dueDate = at(4, 0, 0), overdueDays = 0),
+            foldResult.summaries.single().pairDue,
+        )
+    }
+
     /* ----------------------------- Бегущий остаток ---------------------------- */
 
     @Test

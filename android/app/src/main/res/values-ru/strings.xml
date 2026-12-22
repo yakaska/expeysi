@@ -306,22 +306,33 @@
     <!-- Фильтр пуст, но на другой стороне или в архиве строки есть. -->
     <string name="debts_empty_owed_to_me">Никто вам не должен</string>
     <string name="debts_empty_owed_by_me">Вы никому не должны</string>
-    <!-- Хвост «ещё N валют» в карточке итогов и в строке списка. -->
+    <!-- Хвост «+N» в свёрнутой строке контакта: сколько валют направления не поместилось. -->
     <string name="debts_more_count">+%1$d</string>
+    <!-- Строка контакта: %1$s — направление, %2$s — суммы валют через разделитель. -->
+    <string name="debts_summary_line">%1$s: %2$s</string>
     <!-- Нулевая сторона сводки: долга в эту сторону нет. -->
     <string name="debts_total_none">—</string>
     <string name="debts_row_settled">Расчёты закрыты</string>
-    <string name="debts_no_debts">Нет долгов</string>
-    <string name="debts_mutual">Взаимные долги</string>
+    <!-- Строка сводки, когда обе стороны нулевые. -->
+    <string name="debts_all_settled">Все долги закрыты</string>
     <!-- Сортировка списка долгов. -->
     <string name="debts_sort_name">По имени</string>
     <string name="debts_sort_balance">По остатку</string>
     <string name="debts_sort_overdue">Сначала просроченные</string>
-    <!-- Клик-подзаголовок сортировки в баре: %1$s — текущий вариант из меню. -->
+    <!-- Иконка сортировки в верхнем баре: %1$s — текущий вариант из меню. -->
     <string name="debts_sort_menu_cd">Сортировка: %1$s</string>
-    <!-- Подписи стороны долга: табы фильтра и одноимённые ячейки карточки итогов. -->
+    <!-- Подписи сторон: сегменты фильтра и одноимённые ячейки карточки итогов. -->
     <string name="debts_filter_to_me">Мне должны</string>
     <string name="debts_filter_by_me">Я должен</string>
+    <!-- Развёрнутая строка сводки: сколько ещё валют скрыто. -->
+    <plurals name="debts_more_currencies">
+        <item quantity="one">Ещё %1$d валюта</item>
+        <item quantity="few">Ещё %1$d валюты</item>
+        <item quantity="many">Ещё %1$d валют</item>
+        <item quantity="other">Ещё %1$d валюты</item>
+    </plurals>
+    <!-- Кнопка развёрнутого контакта: открыть историю операций контрагента. -->
+    <string name="debts_action_history">История</string>
     <string name="debts_totals_include_archived">В итогах учтены архивные контрагенты</string>
     <string name="debts_section_archive">Архив</string>
     <string name="debts_action_lend">Дать</string>
@@ -368,8 +379,14 @@
     <string name="counterparty_action_receive">Получить</string>
     <string name="counterparty_archived_hint">Контрагент заархивирован и скрыт из списка долгов.</string>
     <string name="counterparty_history_empty">Долговых операций пока нет.</string>
+    <string name="counterparty_history_empty_hint">Операции с этим контрагентом появятся здесь.</string>
+    <!-- Контрагент удалён на другом устройстве. -->
+    <string name="counterparty_missing_title">Контрагент не найден</string>
+    <string name="counterparty_missing_hint">Возможно, он удалён на другом устройстве.</string>
     <!-- %1$s — дата закрытия долга. -->
     <string name="counterparty_settled_date">Закрыт %1$s</string>
+    <!-- %1$s — коды закрытых валют через запятую. -->
+    <string name="counterparty_settled_currencies">%1$s — расчёты закрыты</string>
     <string name="counterparty_closed_on_time">Закрыт вовремя</string>
     <!-- %1$d — на сколько дней раньше срока закрыт долг. -->
     <plurals name="counterparty_closed_early">
@@ -399,10 +416,19 @@
     <!-- Текст расшаривания остатка: шапка, обе стороны и союз. -->
     <!-- Строка валюты в карточке: срок пары и бегущий остаток в истории. -->
     <string name="counterparty_due_date">Вернуть до %1$s</string>
+    <!-- Срок возврата наступит завтра. -->
+    <string name="counterparty_due_tomorrow">Завтра</string>
+    <!-- Срок возврата уже прошёл. -->
+    <string name="counterparty_due_overdue">Просрочен</string>
     <!-- %1$s — бегущий остаток долга после операции. -->
     <string name="counterparty_row_balance">= %1$s</string>
     <!-- Свёрнутая и развёрнутая карточка больше трёх валют. -->
-    <string name="counterparty_more_currencies">Ещё %1$d</string>
+    <plurals name="counterparty_more_currencies">
+        <item quantity="one">Ещё %1$d</item>
+        <item quantity="few">Ещё %1$d</item>
+        <item quantity="many">Ещё %1$d</item>
+        <item quantity="other">Ещё %1$d</item>
+    </plurals>
     <string name="counterparty_show_less">Свернуть</string>
     <!-- Активный фильтр истории над списком: выбранная валюта и снятие. -->
     <string name="counterparty_showing">Показано: %1$s</string>

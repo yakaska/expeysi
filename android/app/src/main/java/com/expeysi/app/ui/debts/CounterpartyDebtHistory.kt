@@ -212,10 +212,20 @@ object CounterpartyDebtHistory {
 
         val accumulators = mutableMapOf<String, Accumulator>()
         val runningById = mutableMapOf<String, Long>()
+        val openCycleOps = mutableMapOf<String, MutableList<DebtOp>>()
+        val cycleClosingByOpId = mutableMapOf<String, Long>()
         ordered.forEach { op ->
             val acc = accumulators.getOrPut(op.currencyCode) { Accumulator() }
             acc.add(op)
             runningById[op.id] = acc.balance
+            val cycle = openCycleOps.getOrPut(op.currencyCode) { mutableListOf() }
+            cycle.add(op)
+            if (acc.balance == 0L) {
+                // Все операции цикла закрыты одной и той же датой — датой
+                // обнуления; следующий цикл начнёт свой список заново.
+                cycle.forEach { cycleClosingByOpId[it.id] = op.date }
+                cycle.clear()
+            }
         }
 
         val closingOpByCurrency = accumulators
@@ -234,22 +244,15 @@ object CounterpartyDebtHistory {
                     closingOp = closingOpByCurrency[code],
                 )
                 // Производные сводки считаются в той же чистой логике.
-                val closingLocal = summary.closingDate
-                    ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
                 summary.copy(
                     repaidProgress = repayProgress(summary),
-                    pairDue = pairDue(
-                        ordered.filter { it.currencyCode == code },
-                        closingLocal,
-                        today,
-                        zone,
-                    ),
+                    pairDue = pairDue(acc.earliestOpenDue, today, zone),
                 )
             }
             .sortedByDescending { abs(it.balanceMinor) }
 
         val rows = ordered.asReversed().map { op ->
-            val closingDate = closingOpByCurrency[op.currencyCode]?.date
+            val closingDate = cycleClosingByOpId[op.id]
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
             DebtHistoryRow(
                 op = op,
@@ -271,29 +274,21 @@ object CounterpartyDebtHistory {
     }
 
     /**
-     * Ближайший неоплаченный срок пары: самый ранний срок среди операций
-     * «выдан/взят» этой валюты, пока пара не закрыта (у закрытой все
-     * статусы уже Closed). null — сроков нет или долг закрыт.
+     * Ближайший срок текущего открытого цикла пары: самый ранний срок среди
+     * «выдан/взят» той же стороны, что и остаток, после последнего обнуления
+     * или перепогашения. Сроки прошлых циклов не переходят на новый долг;
+     * null — сроков нет или долг закрыт.
      */
     private fun pairDue(
-        currencyOps: List<DebtOp>,
-        closingDate: LocalDate?,
+        earliestOpenDue: Long?,
         today: LocalDate,
         zone: ZoneId,
-    ): DebtPairDue? = currencyOps
-        .asSequence()
-        .filter { it.kind == DebtOpKind.LEND || it.kind == DebtOpKind.BORROW }
-        .mapNotNull { op ->
-            val date = op.dueDate ?: return@mapNotNull null
-            val status = dueStatus(
-                Instant.ofEpochMilli(date).atZone(zone).toLocalDate(),
-                closingDate,
-                today,
-            )
-            (status as? DebtDueStatus.Open)?.let { date to it.overdueDays }
-        }
-        .minByOrNull { (date, _) -> date }
-        ?.let { (date, overdueDays) -> DebtPairDue(dueDate = date, overdueDays = overdueDays) }
+    ): DebtPairDue? {
+        val date = earliestOpenDue ?: return null
+        val dueLocal = Instant.ofEpochMilli(date).atZone(zone).toLocalDate()
+        val overdueDays = if (dueLocal < today) ChronoUnit.DAYS.between(dueLocal, today).toInt() else 0
+        return DebtPairDue(dueDate = date, overdueDays = overdueDays)
+    }
 
     /** Накопитель одной пары «контрагент × валюта» внутри свёртки. */
     private class Accumulator {
@@ -304,7 +299,11 @@ object CounterpartyDebtHistory {
         var repaidOut = 0L
         var lastZeroOp: DebtOp? = null
 
+        /** Самый ранний срок «выдан/взят» в текущем незакрытом цикле пары. */
+        var earliestOpenDue: Long? = null
+
         fun add(op: DebtOp) {
+            val before = balance
             balance += op.deltaMinor
             val amount = abs(op.deltaMinor)
             when (op.kind) {
@@ -314,8 +313,21 @@ object CounterpartyDebtHistory {
                 DebtOpKind.REPAY_OUT -> repaidOut += amount
                 DebtOpKind.WRITE_OFF, DebtOpKind.OPENING_BALANCE -> Unit
             }
-            // Остаток обнулился: последняя такая операция закрывает долг.
-            if (balance == 0L) lastZeroOp = op
+            // Остаток обнулился: операция закрывает текущий цикл, а сроки
+            // прошлых циклов не должны переходить на следующий долг.
+            if (balance == 0L) {
+                lastZeroOp = op
+                earliestOpenDue = null
+            } else {
+                // Перепогашение меняет сторону долга: сроки прежнего
+                // направления к новому остатку уже не относятся.
+                if (DebtCalculator.flipsSign(before, balance)) earliestOpenDue = null
+                val due = op.dueDate
+                val opensDebt = op.kind == DebtOpKind.LEND || op.kind == DebtOpKind.BORROW
+                if (opensDebt && due != null && (balance > 0L) == (op.deltaMinor > 0L)) {
+                    earliestOpenDue = minOf(earliestOpenDue ?: due, due)
+                }
+            }
         }
     }
 }

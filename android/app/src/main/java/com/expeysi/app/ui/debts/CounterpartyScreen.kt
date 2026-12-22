@@ -3,41 +3,37 @@ package com.expeysi.app.ui.debts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,27 +44,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.db.CounterpartyEntity
-import com.expeysi.app.ui.common.AmountFormat
-import com.expeysi.app.ui.common.CashFlow
+import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.RuDates
 import com.expeysi.app.ui.common.cashFlow
 import com.expeysi.app.ui.common.cashFlowIcon
 import com.expeysi.app.ui.common.debtAmountText
@@ -89,12 +80,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
-private val dueDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
-private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM")
+// Время в подписи строки: паттерн HH:mm — тот же, что на «Главной» и в «Операциях».
 private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-/** Локальная дата в человеческом виде: «3 декабря 2026». */
-private fun dateText(epochMillis: Long): String = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate().format(dueDateFormatter)
 
 /** Детали контрагента: сводка по валютам, действия FAB и история операций. */
 @Composable
@@ -136,7 +123,6 @@ fun CounterpartyScreen(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CounterpartyContent(
     state: CounterpartyUiState,
@@ -146,7 +132,35 @@ private fun CounterpartyContent(
     onAdjustmentClick: (String) -> Unit,
     onLendClick: (lend: Boolean, currency: String) -> Unit,
     onRepayClick: (direction: DebtDirection, currency: String, amount: Long, fullBalance: Long) -> Unit,
-    initialCurrencyFilter: String = "",
+) {
+    // Фильтр истории по валюте: выбирается в карточке сводки; пустая строка — нет фильтра.
+    var currencyFilter by rememberSaveable { mutableStateOf("") }
+    CounterpartyBody(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        currencyFilter = currencyFilter,
+        onSelectCurrency = { code -> currencyFilter = if (currencyFilter == code) "" else code },
+        onBack = onBack,
+        onOperationClick = onOperationClick,
+        onAdjustmentClick = onAdjustmentClick,
+        onLendClick = onLendClick,
+        onRepayClick = onRepayClick,
+    )
+}
+
+/** Тело экрана: выбранная валюта фильтра задаёт вызывающий; превью подставляют свою. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CounterpartyBody(
+    state: CounterpartyUiState,
+    snackbarHostState: SnackbarHostState,
+    currencyFilter: String,
+    onSelectCurrency: (String) -> Unit,
+    onBack: () -> Unit,
+    onOperationClick: (String) -> Unit,
+    onAdjustmentClick: (String) -> Unit,
+    onLendClick: (lend: Boolean, currency: String) -> Unit,
+    onRepayClick: (direction: DebtDirection, currency: String, amount: Long, fullBalance: Long) -> Unit,
 ) {
     val counterparty = state.counterparty
     val repay: (DebtCurrencySummary) -> Unit = { target ->
@@ -157,8 +171,6 @@ private fun CounterpartyContent(
             abs(target.balanceMinor),
         )
     }
-    // Фильтр истории по валюте: выбирается в карточке сводки; пустая строка — нет фильтра.
-    var currencyFilter by rememberSaveable { mutableStateOf(initialCurrencyFilter) }
 
     DebtScaffold(
         topBar = { CounterpartyTopBar(state = state, onBack = onBack) },
@@ -167,8 +179,23 @@ private fun CounterpartyContent(
         showActions = counterparty != null,
     ) { innerPadding ->
         if (counterparty == null) {
-            // Контрагент удалён на другом устройстве: экран пуст сразу после синка.
-            Box(modifier = Modifier.padding(innerPadding))
+            // Контрагент удалён на другом устройстве: пустое состояние по центру;
+            // FAB остаётся скрытым — операции долга без контрагента не создать.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyIconState(
+                    icon = Icons.Filled.PersonOff,
+                    titleRes = R.string.counterparty_missing_title,
+                    hintRes = R.string.counterparty_missing_hint,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 320.dp),
+                )
+            }
             return@DebtScaffold
         }
         val zone = ZoneId.systemDefault()
@@ -203,12 +230,13 @@ private fun CounterpartyContent(
 
                 if (state.summaries.isNotEmpty()) {
                     item(key = "summary") {
-                        SummaryCard(
-                            state = state,
+                        CounterpartySummary(
+                            summaries = state.summaries,
                             selectedCurrency = currencyFilter,
-                            onSelectCurrency = { code -> currencyFilter = if (currencyFilter == code) "" else code },
+                            onSelectCurrency = onSelectCurrency,
                             onRepay = repay,
                             modifier = Modifier.padding(bottom = 12.dp),
+                            today = today,
                         )
                     }
                 }
@@ -219,7 +247,7 @@ private fun CounterpartyContent(
                         ActiveFilterChip(
                             currencyCode = currencyFilter,
                             currencySymbols = state.currencySymbols,
-                            onClear = { currencyFilter = "" },
+                            onClear = { onSelectCurrency("") },
                         )
                     }
                 }
@@ -234,7 +262,7 @@ private fun CounterpartyContent(
                             dateLabel = when (date) {
                                 today -> stringResource(R.string.home_today)
                                 today.minusDays(1) -> stringResource(R.string.home_yesterday)
-                                else -> date.format(dayFormatter)
+                                else -> RuDates.dayLabel(date)
                             },
                             incomeMinor = 0L,
                             expenseMinor = 0L,
@@ -268,15 +296,20 @@ private fun CounterpartyContent(
                 }
                 if (rows.isEmpty()) {
                     item(key = "empty") {
-                        Text(
-                            stringResource(R.string.counterparty_history_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                        // Пустая история: как на списке долгов — иконка, заголовок, подсказка.
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 24.dp),
-                        )
+                                .padding(top = 48.dp),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            EmptyIconState(
+                                icon = Icons.Filled.ReceiptLong,
+                                titleRes = R.string.counterparty_history_empty,
+                                hintRes = R.string.counterparty_history_empty_hint,
+                                modifier = Modifier.widthIn(max = 320.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -293,29 +326,36 @@ private fun CounterpartyTopBar(
     val counterparty = state.counterparty
     TopAppBar(
         title = {
-            Column {
-                Text(
-                    counterparty?.name.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // Подсказка под именем: только когда операции уже есть;
-                // долг закрыт — вместо «Долг с …» дата закрытия.
-                val firstDate = state.firstDate
-                if (firstDate != null) {
-                    val closed = state.closingDate?.let(::dateText)
+            // Аватар тот же, что в списке долгов; без контрагента — не рисуется.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                counterparty?.let {
+                    CounterpartyAvatar(counterparty = it)
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+                Column {
                     Text(
-                        text = if (closed != null) {
-                            stringResource(R.string.counterparty_settled_date, closed)
-                        } else {
-                            stringResource(R.string.counterparty_subtitle_since, dateText(firstDate))
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        counterparty?.name.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // Подсказка под именем: только когда операции уже есть;
+                    // долг закрыт — вместо «Долг с …» дата закрытия.
+                    val firstDate = state.firstDate
+                    if (firstDate != null) {
+                        val closed = state.closingDate?.let(::dateText)
+                        Text(
+                            text = if (closed != null) {
+                                stringResource(R.string.counterparty_settled_date, closed)
+                            } else {
+                                stringResource(R.string.counterparty_subtitle_since, dateText(firstDate))
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         },
@@ -328,218 +368,6 @@ private fun CounterpartyTopBar(
             }
         },
     )
-}
-
-/**
- * Карточка сводки: строка на каждую валюту пары, по убыванию модуля
- * остатка. Шапка-сторона — пока весь открытый долг на одной стороне;
- * стороны смешаны — подпись в каждой строке. Валют больше трёх —
- * список свёрнут. Всё закрыто — одна строка с датой закрытия.
- */
-@Composable
-private fun SummaryCard(
-    state: CounterpartyUiState,
-    selectedCurrency: String,
-    onSelectCurrency: (String) -> Unit,
-    onRepay: (DebtCurrencySummary) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            val open = state.summaries.filterNot { it.isSettled }
-            if (open.isEmpty()) {
-                // Все пары закрыты: карточка схлопывается в одну строку.
-                Text(
-                    stringResource(
-                        R.string.counterparty_settled_date,
-                        dateText(state.closingDate ?: 0L),
-                    ),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                // Шапка-сторона видна, пока весь открытый долг на одной стороне.
-                val sameSide = open.all { it.balanceMinor > 0L } || open.all { it.balanceMinor < 0L }
-                if (sameSide) {
-                    Text(
-                        stringResource(
-                            if (open.first().balanceMinor > 0L) {
-                                R.string.debts_filter_to_me
-                            } else {
-                                R.string.debts_filter_by_me
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-                    )
-                }
-                var expanded by rememberSaveable { mutableStateOf(false) }
-                val visibleCount = if (expanded) state.summaries.size else 3
-                state.summaries.take(visibleCount).forEachIndexed { index, summary ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    }
-                    CurrencyRow(
-                        summary = summary,
-                        currencySymbols = state.currencySymbols,
-                        // Одна валюта — фильтра нет, строка не кликабельна.
-                        selectable = state.summaries.size >= 2,
-                        selected = selectedCurrency == summary.currencyCode,
-                        showSideLabel = !sameSide,
-                        onSelect = { onSelectCurrency(summary.currencyCode) },
-                        onRepay = onRepay,
-                    )
-                }
-                if (state.summaries.size > 3) {
-                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(
-                            if (expanded) {
-                                stringResource(R.string.counterparty_show_less)
-                            } else {
-                                stringResource(R.string.counterparty_more_currencies, state.summaries.size - 3)
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Строка валюты в карточке: остаток с подписями хода и срока, справа компактное действие. */
-@Composable
-private fun CurrencyRow(
-    summary: DebtCurrencySummary,
-    currencySymbols: Map<String, String>,
-    selectable: Boolean,
-    selected: Boolean,
-    showSideLabel: Boolean,
-    onSelect: () -> Unit,
-    onRepay: (DebtCurrencySummary) -> Unit,
-) {
-    val symbol = currencySymbols[summary.currencyCode] ?: summary.currencyCode
-    val filterCd = stringResource(R.string.counterparty_filter_by_currency, summary.currencyCode)
-    val owesYou = summary.balanceMinor > 0L
-    val sideColor = (if (owesYou) CashFlow.IN else CashFlow.OUT).toColors(neutral = summary.isSettled).amount
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
-            .then(
-                if (selectable) {
-                    Modifier
-                        .semantics { contentDescription = filterCd }
-                        .selectable(selected = selected, onClick = onSelect)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(start = 16.dp, end = 8.dp),
-    ) {
-        Text(
-            text = summary.currencyCode,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(end = 12.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
-                .widthIn(min = 44.dp)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-        )
-        Column(
-            modifier = Modifier.weight(1f).padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            if (summary.isSettled) {
-                // Закрытая валюта: без бара и действий.
-                Text(
-                    stringResource(R.string.debts_row_settled),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                summary.closingDate?.let { date ->
-                    Text(
-                        dateText(date),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                if (showSideLabel) {
-                    Text(
-                        stringResource(if (owesYou) R.string.debts_filter_to_me else R.string.debts_filter_by_me),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = AmountFormat.withCurrency(abs(summary.balanceMinor), symbol),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = sideColor,
-                )
-                summary.pairDue?.let { due ->
-                    // Срок пары: просрочен — красным, ещё не прошёл — приглушённо.
-                    val overdue = due.overdueDays > 0
-                    Text(
-                        text = if (overdue) {
-                            pluralStringResource(
-                                R.plurals.counterparty_overdue_days,
-                                due.overdueDays,
-                                due.overdueDays,
-                            )
-                        } else {
-                            stringResource(R.string.counterparty_due_date, dateText(due.dueDate))
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (overdue) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-                // Детали платежей доступны в истории по нажатию на валюту.
-                val progress = summary.repaidProgress
-                if (progress != null) {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp),
-                        color = sideColor,
-                        trackColor = sideColor.copy(alpha = 0.18f),
-                        strokeCap = StrokeCap.Round,
-                        gapSize = 0.dp,
-                    )
-                }
-            }
-        }
-        if (!summary.isSettled) {
-            // Погашение по этой валюте: направление и остаток известны,
-            // валюта предвыбрана, поле суммы пустое — чип «Весь остаток».
-            TextButton(
-                onClick = { onRepay(summary) },
-                modifier = Modifier.padding(start = 4.dp).heightIn(min = 48.dp),
-            ) {
-                Text(
-                    stringResource(
-                        if (owesYou) R.string.counterparty_action_receive else R.string.debts_action_repay,
-                    ),
-                )
-            }
-        }
-    }
 }
 
 /** Чип активного фильтра валют: «Показано: ₽ ×»; крестик снимает фильтр. */
@@ -565,6 +393,39 @@ private fun ActiveFilterChip(
     )
 }
 
+/** Пустое состояние вида «иконка — заголовок — подсказка», как на списке долгов. */
+@Composable
+private fun EmptyIconState(
+    icon: ImageVector,
+    titleRes: Int,
+    hintRes: Int,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(56.dp),
+        )
+        Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Text(
+            text = stringResource(hintRes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
 /**
  * Цвет суммы и иконки идут от потока наличных; остаток ниже — свой знак.
  * У начального остатка наличных нет: знак суммы читается по вкладу в остаток,
@@ -584,6 +445,11 @@ internal fun HistoryRow(
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     val currency = row.op.currencyCode
     val symbol = currencySymbols[currency] ?: currency
+    // Остаток под суммой: только на закрытии (ноль) и переходе через ноль;
+    // обычные шаги погашения шумели бы лишней строкой.
+    val balanceAfter = row.runningBalanceMinor
+    val balanceBefore = balanceAfter - row.op.deltaMinor
+    val showBalance = balanceAfter == 0L || DebtCalculator.flipsSign(balanceBefore, balanceAfter)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -600,7 +466,7 @@ internal fun HistoryRow(
             tint = colors?.icon ?: neutral,
             modifier = Modifier
                 .size(40.dp)
-                .background(colors?.container ?: neutral.copy(alpha = 0.08f), CircleShape)
+                .background(colors?.container ?: neutral.copy(alpha = 0.10f), CircleShape)
                 .padding(10.dp),
         )
         Column(
@@ -632,7 +498,7 @@ internal fun HistoryRow(
                 fontWeight = if (flow != null) FontWeight.SemiBold else null,
                 color = colors?.amount ?: neutral,
             )
-            if (flow != null || row.runningBalanceMinor != abs(row.op.deltaMinor)) {
+            if (showBalance) {
                 Text(
                     text = debtBalanceText(row.runningBalanceMinor, currency, symbol),
                     style = MaterialTheme.typography.bodySmall,
@@ -643,7 +509,7 @@ internal fun HistoryRow(
     }
 }
 
-/** Подпись строки: время · заметка · отметка срока (просрочка — цветом ошибки). */
+/** Подпись строки: время · заметка · отметка закрытия срока. */
 @Composable
 private fun rowSubtitle(row: DebtHistoryRow) = buildAnnotatedString {
     val timeText = Instant.ofEpochMilli(row.op.date)
@@ -652,19 +518,8 @@ private fun rowSubtitle(row: DebtHistoryRow) = buildAnnotatedString {
         .format(timeFormatter)
     // Только время: дата уже в стик-заголовке дня.
     append(listOfNotNull(timeText, row.op.note.trim().takeIf { it.isNotBlank() }).joinToString(" · "))
+    // Просрочка уже показана в строке валюты сводки; здесь — только факт закрытия.
     when (val status = row.dueStatus) {
-        is DebtDueStatus.Open -> if (status.overdueDays > 0) {
-            append(" · ")
-            withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) {
-                append(
-                    pluralStringResource(
-                        R.plurals.counterparty_overdue_days,
-                        status.overdueDays,
-                        status.overdueDays,
-                    ),
-                )
-            }
-        }
         is DebtDueStatus.Closed -> {
             append(" · ")
             when {
@@ -676,7 +531,7 @@ private fun rowSubtitle(row: DebtHistoryRow) = buildAnnotatedString {
                 else -> append(pluralStringResource(R.plurals.counterparty_closed_late, status.daysDelta, status.daysDelta))
             }
         }
-        null -> Unit
+        else -> Unit
     }
 }
 
@@ -753,15 +608,19 @@ private fun PreviewCounterpartyContent(
     state: CounterpartyUiState,
     initialCurrencyFilter: String = "",
 ) {
-    CounterpartyContent(
+    // Превью задаёт фильтр собственным состоянием: продакшн-функция
+    // параметры фильтра больше не принимает.
+    var currencyFilter by rememberSaveable { mutableStateOf(initialCurrencyFilter) }
+    CounterpartyBody(
         state = state,
         snackbarHostState = remember { SnackbarHostState() },
+        currencyFilter = currencyFilter,
+        onSelectCurrency = { code -> currencyFilter = if (currencyFilter == code) "" else code },
         onBack = {},
         onOperationClick = {},
         onAdjustmentClick = {},
         onLendClick = { _, _ -> },
         onRepayClick = { _, _, _, _ -> },
-        initialCurrencyFilter = initialCurrencyFilter,
     )
 }
 
@@ -817,6 +676,21 @@ private fun PreviewMixedSides() {
     val state = previewState(
         name = "Аня Петрова",
         ops = listOf(
+            // Донг закрыт полностью: показывает строку закрытых валют в сводке.
+            previewOp(
+                id = "lend-vnd",
+                date = previewInstant(5, 10, 0),
+                kind = DebtOpKind.LEND,
+                deltaMinor = 500_000_00,
+                currency = "VND",
+            ),
+            previewOp(
+                id = "repay-vnd",
+                date = previewInstant(3, 13, 40),
+                kind = DebtOpKind.REPAY_IN,
+                deltaMinor = -500_000_00,
+                currency = "VND",
+            ),
             previewOp(
                 id = "lend-rub",
                 date = previewInstant(4, 12, 30),
@@ -1001,4 +875,21 @@ private fun PreviewFiltered() {
         ),
     )
     ExpeysiTheme { PreviewCounterpartyContent(state, initialCurrencyFilter = "USD") }
+}
+
+@Preview(name = "Пустая история", showBackground = true)
+@Preview(name = "Пустая история / ru", showBackground = true, locale = "ru")
+@Composable
+private fun PreviewEmptyHistory() {
+    val state = previewState(name = "Аня Петрова", ops = emptyList())
+    ExpeysiTheme { PreviewCounterpartyContent(state) }
+}
+
+@Preview(name = "Контрагент удалён", showBackground = true)
+@Preview(name = "Контрагент удалён / ru", showBackground = true, locale = "ru")
+@Composable
+private fun PreviewMissingCounterparty() {
+    // Контрагента нет (удалён на другом устройстве): пустое состояние, FAB скрыт.
+    val state = previewState(name = "Аня Петрова", ops = emptyList()).copy(counterparty = null)
+    ExpeysiTheme { PreviewCounterpartyContent(state) }
 }

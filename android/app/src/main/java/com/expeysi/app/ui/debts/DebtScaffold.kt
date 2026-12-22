@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +50,6 @@ import com.expeysi.app.R
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.CashFlow
 import com.expeysi.app.ui.common.cashFlow
-import com.expeysi.app.ui.common.icon
 import com.expeysi.app.ui.theme.toColors
 
 @Composable
@@ -123,28 +125,30 @@ private fun DebtActionButton(
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     val colors = flow.toColors()
     Row(
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             color = colors.amount,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge,
             modifier = Modifier
                 .weight(1f, fill = false)
                 .background(surface, CircleShape)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         )
         Icon(
-            flow.icon,
+            if (flow == CashFlow.IN) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
             contentDescription = null,
             tint = colors.icon,
             modifier = Modifier
-                .size(56.dp)
+                .size(40.dp)
                 .background(surface, CircleShape)
-                .background(colors.container, CircleShape)
-                .padding(16.dp),
+                .padding(8.dp),
         )
     }
 }
@@ -154,7 +158,7 @@ private fun DebtActions(onLendClick: (Boolean) -> Unit) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true),
         horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         DebtActionButton(TxType.DEBT_BORROW.cashFlow(), stringResource(R.string.debts_action_borrow)) {
             onLendClick(false)
