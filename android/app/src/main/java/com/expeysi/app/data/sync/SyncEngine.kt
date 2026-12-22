@@ -205,6 +205,8 @@ class SyncEngine @Inject constructor(
         accounts: List<AccountEntity>,
         categories: List<CategoryEntity>,
         transactions: List<TransactionEntity>,
+        counterparties: List<CounterpartyEntity> = emptyList(),
+        debtAdjustments: List<DebtAdjustmentEntity> = emptyList(),
     ) {
         val familyId = familyStore.familyId.value ?: return
         val family = firestore.collection("families").document(familyId)
@@ -217,6 +219,12 @@ class SyncEngine @Inject constructor(
         }
         categories.forEach { value ->
             writes += family.collection(COLLECTION_CATEGORIES).document(value.id) to categoryFields(value)
+        }
+        counterparties.forEach { value ->
+            writes += family.collection(COLLECTION_COUNTERPARTIES).document(value.id) to counterpartyFields(value)
+        }
+        debtAdjustments.forEach { value ->
+            writes += family.collection(COLLECTION_DEBT_ADJUSTMENTS).document(value.id) to debtAdjustmentFields(value)
         }
         transactions.forEach { value ->
             writes += family.collection(COLLECTION_TRANSACTIONS).document(value.id) to transactionFields(value)

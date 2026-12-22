@@ -62,8 +62,20 @@
     <string name="drawer_expenses_report">Расходы</string>
     <string name="drawer_incomes_report">Доходы</string>
     <string name="drawer_transfers_report">Переводы</string>
-    <string name="drawer_data_export">Экспорт</string>
+    <string name="drawer_data_export">Резервная копия</string>
     <string name="drawer_data_import">Импорт</string>
+    <string name="drawer_import_csv">Таблица (.csv)</string>
+    <string name="drawer_import_csv_description">Загрузить операции из таблицы.</string>
+    <string name="drawer_import_file_description">Добавить данные из копии в отдельные балансы.</string>
+    <string name="drawer_import_file">Резервная копия (.expeisy)</string>
+    <string name="drawer_backup_import">Импорт из копии</string>
+    <string name="import_backup_confirm">Импортировать файл .expeisy в отдельные балансы\? Приложение добавит новые записи и сохранит текущие данные и настройки. Повторный импорт создаст дубликаты. Новые данные синхронизируются со всеми участниками семьи.</string>
+    <string name="import_backup_password">Введите пароль от резервной копии.</string>
+    <string name="import_backup_invalid_password">Неверный пароль или повреждённый файл.</string>
+    <string name="import_backup_progress">Импортируем данные из копии…</string>
+    <string name="import_backup_done">Данные из копии добавлены в отдельные балансы.</string>
+    <string name="import_backup_too_large">Копия превышает лимит импорта — 16 МиБ для файла или 32 МиБ после распаковки.</string>
+    <string name="import_backup_invalid">Файл повреждён или формат копии .expeisy не поддерживается.</string>
     <string name="report_total_income">Всего получено</string>
     <string name="report_total_expense">Всего потрачено</string>
     <string name="report_uncategorized">Без категории</string>
@@ -188,29 +200,19 @@
     <string name="import_balances_description">В файле импорта нет остатков. Впишите, сколько на каждом счете сейчас — импорт превратит это в остаток счета. Пустое поле: остаток считается только по операциям файла.</string>
     <string name="import_balances_field_hint">Сколько сейчас</string>
     <string name="import_balances_import">Импортировать</string>
-    <!-- Экспорт CSV: файл возвращается в приложение через «Импорт». -->
-    <string name="export_button">Экспортировать в CSV</string>
-    <string name="export_description">Выберите типы операций для экспорта. Балансы счетов экспортируются всегда.</string>
-    <!-- Начальные балансы идут служебными строками, импорт их дубликатами не сделает. -->
-    <string name="export_opening_balance_note">Начальные балансы счетов выгружаются служебными строками, поэтому повторный импорт файла не создаст дубликаты.</string>
-    <string name="export_section_types">Типы операций</string>
-    <!-- %1$d — количество операций данного типа в выгрузке. -->
-    <string name="export_type_income">Доход (%1$d)</string>
-    <string name="export_type_expense">Расход (%1$d)</string>
-    <string name="export_type_transfers">Переводы (%1$d)</string>
-    <string name="export_advanced">Дополнительно</string>
-    <string name="export_date_range">Диапазон дат</string>
-    <string name="export_date_not_set">Не выбран</string>
-    <string name="export_date_clear_cd">Очистить даты</string>
-    <string name="export_accounts">Счета</string>
-    <string name="export_delimiter">Разделитель</string>
-    <string name="export_delimiter_comma">Запятая (,)</string>
-    <string name="export_delimiter_semicolon">Точка с запятой (;)</string>
-    <!-- BOM нужен Excel, иначе он читает UTF-8 как ANSI. -->
-    <string name="export_bom">UTF-8 с BOM (для Excel)</string>
-    <string name="export_saved">Файл сохранён</string>
-    <string name="export_share">Поделиться</string>
-    <string name="export_error_generic">Не удалось экспортировать данные</string>
+    <string name="export_button">Сохранить копию</string>
+    <string name="export_saving">Сохраняем копию…</string>
+    <string name="export_file_title">Файл .expeisy</string>
+    <string name="export_description">Все финансовые данные с этого устройства, включая удалённые записи, и ваши настройки.</string>
+    <string name="export_sync_note">Изменения с других устройств попадут в копию только после синхронизации.</string>
+    <string name="export_protect">Защитить паролем</string>
+    <string name="export_password">Пароль</string>
+    <string name="export_confirm_password">Повторите пароль</string>
+    <string name="export_mismatch">Пароли не совпадают</string>
+    <string name="export_password_note">Без пароля копию не открыть. Восстановить пароль невозможно.</string>
+    <string name="export_privacy_note">Без пароля файл не зашифрован. Храните его в защищённом месте.</string>
+    <string name="export_saved">Копия сохранена</string>
+    <string name="export_error_generic">Не удалось сохранить копию. Файл может быть неполным. Повторите сохранение.</string>
     <string name="auth_error_generic">Не удалось выполнить вход</string>
     <string name="auth_error_cancelled">Вход отменён</string>
     <string name="family_error_connect">Не удалось подключить семью</string>
