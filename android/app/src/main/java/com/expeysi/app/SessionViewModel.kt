@@ -2,13 +2,17 @@ package com.expeysi.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expeysi.app.data.ledger.CreatedDebt
 import com.expeysi.app.data.ledger.LedgerFailure
 import com.expeysi.app.data.ledger.LedgerFailureException
 import com.expeysi.app.data.ledger.LedgerSessionManager
+import com.expeysi.app.data.ledger.NewParty
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.data.ledger.Template
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.core.ledger.AllocationPart
+import com.expeysi.core.ledger.DebtShare
+import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.Exchange
 import com.expeysi.core.ledger.LedgerError
@@ -204,6 +208,154 @@ class SessionViewModel @Inject constructor(
         manager.deleteOperation(bookId, eventId)
     }
 
+    fun createParty(
+        bookId: UUID,
+        name: String,
+        type: String,
+        note: String,
+        onSuccess: (UUID) -> Unit = {},
+    ) = launchOperation {
+        onSuccess(manager.createParty(bookId, name, type, note))
+    }
+
+    fun updateParty(
+        bookId: UUID,
+        id: UUID,
+        name: String,
+        type: String,
+        note: String,
+        onSuccess: () -> Unit = {},
+    ) = launchOperation {
+        manager.updateParty(bookId, id, name, type, note)
+        onSuccess()
+    }
+
+    fun archiveParty(bookId: UUID, id: UUID, onSuccess: () -> Unit = {}) = launchOperation {
+        manager.archiveParty(bookId, id)
+        onSuccess()
+    }
+
+    fun restoreArchivedParty(bookId: UUID, id: UUID, onSuccess: () -> Unit = {}) = launchOperation {
+        manager.restoreArchivedParty(bookId, id)
+        onSuccess()
+    }
+
+    fun deleteParty(bookId: UUID, id: UUID, onSuccess: () -> Unit = {}) = launchOperation {
+        manager.deleteParty(bookId, id)
+        onSuccess()
+    }
+
+    fun createDebt(
+        bookId: UUID,
+        partyId: UUID?,
+        newParty: NewParty?,
+        currency: String,
+        originalSide: DebtSide,
+        title: String,
+        dueDate: LocalDate?,
+        note: String,
+        openingAmount: LedgerMoney,
+        accountId: UUID?,
+        paymentAmount: LedgerMoney?,
+        date: LocalDate,
+        onSuccess: (CreatedDebt) -> Unit = {},
+    ) = launchOperation {
+        onSuccess(
+            manager.createDebt(
+                bookId,
+                partyId,
+                newParty,
+                currency,
+                originalSide,
+                title,
+                dueDate,
+                note,
+                openingAmount,
+                accountId,
+                paymentAmount,
+                date,
+            ),
+        )
+    }
+
+    fun updateDebt(
+        bookId: UUID,
+        debtId: UUID,
+        title: String,
+        dueDate: LocalDate?,
+        note: String,
+        onSuccess: () -> Unit = {},
+    ) = launchOperation {
+        manager.updateDebt(bookId, debtId, title, dueDate, note)
+        onSuccess()
+    }
+
+    fun editDebtIssue(
+        bookId: UUID,
+        debtId: UUID,
+        eventId: UUID,
+        amount: LedgerMoney,
+        accountId: UUID?,
+        paymentAmount: LedgerMoney?,
+        date: LocalDate,
+        note: String,
+        onSuccess: () -> Unit = {},
+    ) = launchOperation {
+        manager.editDebtIssue(bookId, debtId, eventId, amount, accountId, paymentAmount, date, note)
+        onSuccess()
+    }
+
+    fun saveRepayment(
+        bookId: UUID,
+        eventId: UUID?,
+        accountId: UUID,
+        payment: LedgerMoney,
+        shares: List<DebtShare>,
+        surplus: AllocationPart?,
+        date: LocalDate,
+        note: String,
+        onSuccess: (UUID) -> Unit = {},
+    ) = launchOperation {
+        onSuccess(manager.saveRepayment(bookId, eventId, accountId, payment, shares, surplus, date, note))
+    }
+
+    fun saveWriteOff(
+        bookId: UUID,
+        eventId: UUID?,
+        debtId: UUID,
+        amount: LedgerMoney,
+        categoryId: UUID?,
+        date: LocalDate,
+        note: String,
+        onSuccess: (UUID) -> Unit = {},
+    ) = launchOperation {
+        onSuccess(manager.saveWriteOff(bookId, eventId, debtId, amount, categoryId, date, note))
+    }
+
+    fun saveOffset(
+        bookId: UUID,
+        eventId: UUID?,
+        firstDebtId: UUID,
+        firstAmount: LedgerMoney,
+        secondDebtId: UUID,
+        secondAmount: LedgerMoney,
+        date: LocalDate,
+        note: String,
+        onSuccess: (UUID) -> Unit = {},
+    ) = launchOperation {
+        onSuccess(manager.saveOffset(bookId, eventId, firstDebtId, firstAmount, secondDebtId, secondAmount, date, note))
+    }
+
+    fun deleteDebtEvent(bookId: UUID, eventId: UUID, onSuccess: () -> Unit = {}) = launchOperation {
+        manager.deleteDebtEvent(bookId, eventId)
+        onSuccess()
+    }
+
+    fun removeDebt(bookId: UUID, debtId: UUID, onSuccess: () -> Unit = {}) = launchOperation {
+        manager.removeDebt(bookId, debtId)
+        onSuccess()
+    }
+
     fun showBook(id: UUID) = manager.showBook(id)
 
     fun closeBook() = manager.closeBook()
@@ -243,7 +395,10 @@ class SessionViewModel @Inject constructor(
                     LedgerError.ALLOCATION_MISMATCH -> return UiText.Res(R.string.operation_error_split_sum)
                     LedgerError.COMMENT_TOO_LONG -> return UiText.Res(R.string.operation_error_comment)
                     LedgerError.WRONG_LEDGER -> return UiText.Res(R.string.operation_error_account)
-                    LedgerError.DUPLICATE_ID, LedgerError.DUPLICATE_OPENING, LedgerError.INVALID_SHAPE -> Unit
+                    // Несовместимый вид команды для текущей истории (например, смена
+                    // наличия платежа у выдачи) — действие недоступно в этом состоянии.
+                    LedgerError.DUPLICATE_ID, LedgerError.DUPLICATE_OPENING, LedgerError.INVALID_SHAPE ->
+                        return UiText.Res(R.string.ledger_error_not_allowed)
                 }
             }
             current = current.cause

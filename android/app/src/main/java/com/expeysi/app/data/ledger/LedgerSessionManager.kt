@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 import com.expeysi.app.data.AccountSession
 import com.expeysi.core.ledger.AllocationPart
+import com.expeysi.core.ledger.DebtShare
+import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
 import com.expeysi.core.ledger.Exchange
@@ -187,7 +189,7 @@ class LedgerSessionManager @Inject constructor(
         combine(observedBook, retryTicks) { bookId, _ -> bookId }.collectLatest { bookId ->
             val generation = observeGeneration.incrementAndGet()
             val loaded = bookId?.let { bookLoaded(dao, it) } ?: false
-            // Смена книги сразу очищает прежние справочники и подписки.
+            // Смена книги сразу очищает прежние справочники, долги и подписки.
             updateCatalog {
                 it.copy(
                     bookLoaded = loaded,
@@ -196,6 +198,9 @@ class LedgerSessionManager @Inject constructor(
                     accounts = emptyList(),
                     categories = emptyList(),
                     operations = emptyList(),
+                    parties = emptyList(),
+                    debts = emptyList(),
+                    debtEvents = emptyList(),
                 )
             }
             coroutineScope {
@@ -211,16 +216,24 @@ class LedgerSessionManager @Inject constructor(
                         }
                     }
                     launch {
-                        val store = LedgerStore(database, bookId)
-                        dao.observeEvents(bookId).collect { rows ->
-                            // В списке операций только доходы, расходы и переводы; начальные
-                            // остатки и долговые события формой операции не редактируются.
-                            val operations = rows.mapNotNull { row ->
-                                if (row.type !in OPERATION_TYPES) return@mapNotNull null
-                                store.read(row.id)?.takeIf { !it.header.deleted }?.operationSummary()
-                            }
-                            updateCatalog { it.copy(operations = operations) }
+                        dao.observeParties(bookId).collect { rows ->
+                            updateCatalog { it.copy(parties = rows.map { row -> row.summary() }) }
                         }
+                    }
+                    launch {
+                        val store = LedgerStore(database, bookId)
+                        // Состояние долгов зависит и от строк долгов, и от событий, поэтому
+                        // пересчитываем его вместе с операциями и долговыми событиями.
+                        combine(dao.observeEvents(bookId), dao.observeDebts(bookId)) { events, debts -> events to debts }
+                            .collect { (rows, debtRows) ->
+                                val events = rows.mapNotNull { row -> store.read(row.id)?.takeIf { !it.header.deleted } }
+                                // В операциях только доходы, расходы и переводы; начальные остатки
+                                // и долговые события формой операции не редактируются.
+                                val operations = events.filter { it.type in OPERATION_TYPES }.map { it.operationSummary() }
+                                val debtEvents = events.filter { it.type in DEBT_EVENT_TYPES }.map { it.debtEventSummary() }
+                                val debts = debtSummaries(bookId, events, debtRows, LocalDate.now())
+                                updateCatalog { it.copy(operations = operations, debts = debts, debtEvents = debtEvents) }
+                            }
                     }
                 }
                 val code = appVersionCode()
@@ -594,6 +607,129 @@ class LedgerSessionManager @Inject constructor(
 
     suspend fun deleteOperation(bookId: UUID, eventId: UUID) = bookCommand(bookId) { store, uid, now ->
         store.deleteOperation(eventId, uid, now)
+    }
+
+    /** Создаёт контрагента активной книги; пустое имя отклоняется, одинаковые имена допустимы. */
+    suspend fun createParty(bookId: UUID, name: String, type: String, note: String): UUID {
+        if (name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        val id = UUID.randomUUID()
+        bookCommand(bookId) { store, uid, now -> store.createParty(id, name.trim(), type, note, uid, now) }
+        return id
+    }
+
+    suspend fun updateParty(bookId: UUID, id: UUID, name: String, type: String, note: String) {
+        if (name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        bookCommand(bookId) { store, uid, now -> store.updateParty(id, name.trim(), type, note, uid, now) }
+    }
+
+    suspend fun archiveParty(bookId: UUID, id: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.archiveParty(id, uid, now)
+    }
+
+    suspend fun restoreArchivedParty(bookId: UUID, id: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.restoreArchivedParty(id, uid, now)
+    }
+
+    suspend fun deleteParty(bookId: UUID, id: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.deleteParty(id, uid, now)
+    }
+
+    suspend fun createDebt(
+        bookId: UUID,
+        partyId: UUID?,
+        newParty: NewParty?,
+        currency: String,
+        originalSide: DebtSide,
+        title: String,
+        dueDate: LocalDate?,
+        note: String,
+        openingAmount: LedgerMoney,
+        accountId: UUID?,
+        paymentAmount: LedgerMoney?,
+        date: LocalDate,
+    ): CreatedDebt {
+        if (newParty != null && newParty.name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        val party = newParty?.copy(name = newParty.name.trim())
+        return bookCommand(bookId) { store, uid, now ->
+            store.createDebt(
+                partyId,
+                party,
+                currency,
+                originalSide,
+                title,
+                dueDate,
+                note,
+                openingAmount,
+                accountId,
+                paymentAmount,
+                date,
+                uid,
+                now,
+            )
+        }
+    }
+
+    suspend fun updateDebt(bookId: UUID, debtId: UUID, title: String, dueDate: LocalDate?, note: String) = bookCommand(bookId) { store, uid, now ->
+        store.updateDebt(debtId, title, dueDate, note, uid, now)
+    }
+
+    suspend fun editDebtIssue(
+        bookId: UUID,
+        debtId: UUID,
+        eventId: UUID,
+        amount: LedgerMoney,
+        accountId: UUID?,
+        paymentAmount: LedgerMoney?,
+        date: LocalDate,
+        note: String,
+    ) = bookCommand(bookId) { store, uid, now ->
+        store.editDebtIssue(debtId, eventId, amount, accountId, paymentAmount, date, note, uid, now)
+    }
+
+    suspend fun saveRepayment(
+        bookId: UUID,
+        eventId: UUID?,
+        accountId: UUID,
+        payment: LedgerMoney,
+        shares: List<DebtShare>,
+        surplus: AllocationPart?,
+        date: LocalDate,
+        note: String,
+    ): UUID = bookCommand(bookId) { store, uid, now ->
+        store.saveRepayment(eventId, accountId, payment, shares, surplus, date, note, uid, now)
+    }
+
+    suspend fun saveWriteOff(
+        bookId: UUID,
+        eventId: UUID?,
+        debtId: UUID,
+        amount: LedgerMoney,
+        categoryId: UUID?,
+        date: LocalDate,
+        note: String,
+    ): UUID = bookCommand(bookId) { store, uid, now ->
+        store.saveWriteOff(eventId, debtId, amount, categoryId, date, note, uid, now)
+    }
+
+    suspend fun saveOffset(
+        bookId: UUID,
+        eventId: UUID?,
+        firstDebtId: UUID,
+        firstAmount: LedgerMoney,
+        secondDebtId: UUID,
+        secondAmount: LedgerMoney,
+        date: LocalDate,
+        note: String,
+    ): UUID = bookCommand(bookId) { store, uid, now ->
+        store.saveOffset(eventId, firstDebtId, firstAmount, secondDebtId, secondAmount, date, note, uid, now)
+    }
+
+    suspend fun deleteDebtEvent(bookId: UUID, eventId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.deleteDebtEvent(eventId, uid, now)
+    }
+
+    suspend fun removeDebt(bookId: UUID, debtId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.removeDebt(debtId, uid, now)
     }
 
     /** Открыть книгу: активная становится локально выбранной, архивная — только чтение. */

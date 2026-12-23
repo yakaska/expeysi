@@ -6,6 +6,8 @@ import com.expeysi.app.data.AccountSession
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.CategoryRole
+import com.expeysi.core.ledger.DebtShare
+import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
 import com.expeysi.core.ledger.LedgerMoney
@@ -447,5 +449,313 @@ class LedgerSessionManagerTest {
         waitUntil {
             manager!!.state.value.let { it is SessionState.Family && it.catalog.catalogIssue == LoadIssue.NO_CONNECTION }
         }
+    }
+
+    @Test
+    fun debtStateFollowsObservedBook() = runBlocking(Dispatchers.IO) {
+        val (familyId, first) = createFamilyAndBook()
+        manager!!.showBook(first)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == first &&
+                it.catalog.accounts.size == 2 &&
+                it.catalog.categories.size == 13
+        }
+        val dao = provider.open(userA, familyId).dao()
+
+        // Контрагенты наблюдаются: создание и правка видны в каталоге.
+        val ivan = manager!!.createParty(first, "Ivan", "person", "note")
+        awaitState { it is SessionState.Family && it.catalog.parties.singleOrNull()?.id == ivan }
+        val party = (manager!!.state.value as SessionState.Family).catalog.parties.single()
+        assertEquals("Ivan", party.name)
+        assertEquals("person", party.type)
+        assertEquals("note", party.note)
+        assertFalse(party.archived)
+        manager!!.updateParty(first, ivan, "Ivan Petrov", "person", "edited")
+        awaitState { it is SessionState.Family && it.catalog.parties.singleOrNull()?.name == "Ivan Petrov" }
+
+        val today = LocalDate.now()
+        val date = today
+        val openingAmount = LedgerMoney(50_000_000L, "RUB")
+        val created = manager!!.createDebt(
+            first,
+            ivan,
+            null,
+            "RUB",
+            DebtSide.RECEIVABLE,
+            "Ivan owes",
+            today.plusDays(3),
+            "opening",
+            openingAmount,
+            null,
+            null,
+            date,
+        )
+        assertEquals(ivan, created.partyId)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.singleOrNull()?.id == created.debtId &&
+                it.catalog.debtEvents.size == 1
+        }
+        val debt = (manager!!.state.value as SessionState.Family).catalog.debts.single()
+        assertEquals(ivan, debt.partyId)
+        assertEquals("RUB", debt.currency)
+        assertEquals(DebtSide.RECEIVABLE, debt.originalSide)
+        assertEquals(DebtSide.RECEIVABLE, debt.currentSide)
+        assertEquals(openingAmount.amountMinor, debt.balanceMinor)
+        assertEquals(date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), debt.openingDate)
+        assertEquals(today.plusDays(3).toEpochDay(), debt.dueDate)
+        assertEquals("Ivan owes", debt.title)
+        assertEquals("opening", debt.note)
+        assertFalse(debt.partial)
+        assertFalse(debt.overdue)
+        assertFalse(debt.closed)
+        val openingEvent = (manager!!.state.value as SessionState.Family).catalog.debtEvents.single()
+        assertEquals(EventType.DEBT_OPENING, openingEvent.type)
+        assertEquals(listOf(DebtMovementSummary(created.debtId, openingAmount.amountMinor, "RUB")), openingEvent.debtMovements)
+        assertTrue(openingEvent.accountMovements.isEmpty())
+        assertTrue(openingEvent.categoryAllocations.isEmpty())
+        assertTrue((manager!!.state.value as SessionState.Family).catalog.operations.isEmpty())
+        val cash = dao.accounts(first).single { it.name == "Cash" }
+        assertEquals(0L, dao.balance(first, cash.id))
+
+        // Погашение: остаток, partial и счёт обновляются; в список операций платёж не попадает.
+        val payment = LedgerMoney(20_000_000L, "RUB")
+        val repaymentId = manager!!.saveRepayment(
+            first,
+            null,
+            cash.id,
+            payment,
+            listOf(DebtShare(created.debtId, payment)),
+            null,
+            date,
+            "Repay",
+        )
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.singleOrNull()?.balanceMinor == 30_000_000L &&
+                it.catalog.debtEvents.size == 2
+        }
+        val partial = (manager!!.state.value as SessionState.Family).catalog.debts.single()
+        assertTrue(partial.partial)
+        assertFalse(partial.closed)
+        assertEquals(DebtSide.RECEIVABLE, partial.currentSide)
+        assertTrue(
+            (manager!!.state.value as SessionState.Family).catalog.debtEvents.any {
+                it.id == repaymentId && it.type == EventType.DEBT_REPAYMENT
+            },
+        )
+        assertEquals(
+            payment.amountMinor,
+            (manager!!.state.value as SessionState.Family).catalog.accounts.single { it.id == cash.id }.balanceMinor,
+        )
+        assertTrue((manager!!.state.value as SessionState.Family).catalog.operations.isEmpty())
+
+        // Правка заголовка долга и правка начального события (D09) отражаются в наблюдении.
+        manager!!.updateDebt(first, created.debtId, "Ivan owes me", today.plusDays(5), "debt note")
+        awaitState { it is SessionState.Family && it.catalog.debts.singleOrNull()?.title == "Ivan owes me" }
+        val headerEdited = (manager!!.state.value as SessionState.Family).catalog.debts.single()
+        assertEquals(today.plusDays(5).toEpochDay(), headerEdited.dueDate)
+        assertEquals("debt note", headerEdited.note)
+        assertEquals(30_000_000L, headerEdited.balanceMinor)
+        val editedDay = today.plusDays(1)
+        val newOpening = LedgerMoney(40_000_000L, "RUB")
+        manager!!.editDebtIssue(first, created.debtId, openingEvent.id, newOpening, null, null, editedDay, "edited opening")
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.singleOrNull()?.balanceMinor == 20_000_000L &&
+                it.catalog.debtEvents.any { event -> event.id == openingEvent.id && event.note == "edited opening" }
+        }
+        val editedEvent = (manager!!.state.value as SessionState.Family).catalog.debtEvents.single { it.id == openingEvent.id }
+        assertEquals(editedDay.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), editedEvent.date)
+        assertEquals(listOf(DebtMovementSummary(created.debtId, newOpening.amountMinor, "RUB")), editedEvent.debtMovements)
+
+        // Удаление погашения снова открывает долг полностью (partial снимается).
+        manager!!.deleteDebtEvent(first, repaymentId)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.singleOrNull()?.balanceMinor == 40_000_000L &&
+                it.catalog.debtEvents.size == 1
+        }
+        val reopened = (manager!!.state.value as SessionState.Family).catalog.debts.single()
+        assertFalse(reopened.partial)
+        assertFalse(reopened.closed)
+
+        // Списание закрывает долг: остаток ноль, направление null, отчётное распределение видно.
+        val writeOffId = manager!!.saveWriteOff(first, null, created.debtId, newOpening, null, date, "Forgive")
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.singleOrNull()?.closed == true &&
+                it.catalog.debtEvents.any { event -> event.id == writeOffId }
+        }
+        val closed = (manager!!.state.value as SessionState.Family).catalog.debts.single()
+        assertEquals(0L, closed.balanceMinor)
+        assertTrue(closed.closed)
+        assertNull(closed.currentSide)
+        assertFalse(closed.overdue)
+        val writeOffEvent = (manager!!.state.value as SessionState.Family).catalog.debtEvents.single { it.id == writeOffId }
+        assertEquals(EventType.DEBT_WRITE_OFF, writeOffEvent.type)
+        assertEquals(Direction.EXPENSE, writeOffEvent.categoryAllocations.single().direction)
+        assertTrue((manager!!.state.value as SessionState.Family).catalog.operations.isEmpty())
+
+        // Архив после закрытия: контрагент остаётся в каталоге с историей; правка запрещена.
+        manager!!.archiveParty(first, ivan)
+        awaitState { it is SessionState.Family && it.catalog.parties.singleOrNull()?.archived == true }
+        assertEquals(1, (manager!!.state.value as SessionState.Family).catalog.debts.size)
+        val archivedEdit = runCatching { manager!!.updateParty(first, ivan, "No", "person", "") }.exceptionOrNull()
+        assertEquals(LedgerFailure.NOT_ALLOWED, (archivedEdit as? LedgerFailureException)?.failure)
+        manager!!.restoreArchivedParty(first, ivan)
+        awaitState { it is SessionState.Family && it.catalog.parties.singleOrNull()?.archived == false }
+
+        // Вторая книга: списки контрагентов и долгов очищаются; возврат их восстанавливает.
+        val secondBook = manager!!.createBook("Second", "star", "blue", false, "RUB", seedTemplates(app), emptyList())
+        waitUntil { cloud.has(Stream(Kind.BOOK), secondBook) }
+        awaitState { it is SessionState.Family && it.catalog.active.size == 2 }
+        manager!!.showBook(secondBook)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == secondBook &&
+                it.catalog.accounts.isEmpty() &&
+                it.catalog.parties.isEmpty() &&
+                it.catalog.debts.isEmpty() &&
+                it.catalog.debtEvents.isEmpty() &&
+                it.catalog.operations.isEmpty()
+        }
+        manager!!.showBook(first)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == first &&
+                it.catalog.parties.size == 1 &&
+                it.catalog.debts.size == 1 &&
+                it.catalog.debtEvents.size == 2
+        }
+        // Полная отмена долга убирает его и события из наблюдения; контрагент остаётся.
+        manager!!.removeDebt(first, created.debtId)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.isEmpty() &&
+                it.catalog.debtEvents.isEmpty()
+        }
+        assertEquals(1, (manager!!.state.value as SessionState.Family).catalog.parties.size)
+        // Контрагент без долгов удаляется и исчезает из наблюдения.
+        manager!!.deleteParty(first, ivan)
+        awaitState { it is SessionState.Family && it.catalog.parties.isEmpty() }
+        Unit
+    }
+
+    @Test
+    fun managerDebtCommandsKeepSignsGroupsAndOffsetAcrossCurrencies() = runBlocking(Dispatchers.IO) {
+        val (familyId, bookId) = createFamilyAndBook()
+        manager!!.showBook(bookId)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == bookId &&
+                it.catalog.accounts.size == 2 &&
+                it.catalog.categories.size == 13
+        }
+        val dao = provider.open(userA, familyId).dao()
+        val card = dao.accounts(bookId).single { it.name == "Card" }
+        val usdAccount = manager!!.createAccount(bookId, "USD", "USD", "savings", "green", 0)
+        awaitState { it is SessionState.Family && it.catalog.accounts.size == 3 }
+        val date = LocalDate.of(2026, 12, 22)
+
+        // Новый контрагент создаётся вместе с долгом и выдачей одной группой.
+        val lend = manager!!.createDebt(
+            bookId,
+            null,
+            NewParty("Petr", "person", "lender"),
+            "RUB",
+            DebtSide.RECEIVABLE,
+            "Petr owes",
+            null,
+            "lend",
+            LedgerMoney(30_000_000L, "RUB"),
+            card.id,
+            LedgerMoney(30_000_000L, "RUB"),
+            date,
+        )
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.parties.singleOrNull()?.id == lend.partyId &&
+                it.catalog.debts.singleOrNull()?.id == lend.debtId &&
+                it.catalog.debtEvents.size == 1
+        }
+        val credit = manager!!.createDebt(
+            bookId,
+            lend.partyId,
+            null,
+            "USD",
+            DebtSide.PAYABLE,
+            "I owe Petr",
+            null,
+            "borrow",
+            LedgerMoney(1_000_000L, "USD"),
+            null,
+            null,
+            date,
+        )
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.size == 2 &&
+                it.catalog.debtEvents.size == 2
+        }
+        val createdGroup = requireNotNull(
+            requireNotNull(dao.event(bookId, dao.claimEvents(bookId, lend.debtId).single())).revision.changeGroupId,
+        )
+        assertEquals(createdGroup, requireNotNull(dao.party(bookId, lend.partyId)).revision.changeGroupId)
+        assertEquals(createdGroup, requireNotNull(dao.debt(bookId, lend.debtId)).revision.changeGroupId)
+        assertEquals(-30_000_000L, dao.balance(bookId, card.id))
+        val afterLend = (manager!!.state.value as SessionState.Family).catalog
+        assertEquals(30_000_000L, afterLend.debts.single { it.id == lend.debtId }.balanceMinor)
+        assertEquals(DebtSide.RECEIVABLE, afterLend.debts.single { it.id == lend.debtId }.currentSide)
+        assertEquals(-1_000_000L, afterLend.debts.single { it.id == credit.debtId }.balanceMinor)
+        assertEquals(DebtSide.PAYABLE, afterLend.debts.single { it.id == credit.debtId }.currentSide)
+        assertEquals(0L, dao.balance(bookId, usdAccount))
+
+        // Зачёт разных валют: 10 000 ₽ против 100 USD; остатки 20 000 ₽ и 0 USD.
+        val offsetId = manager!!.saveOffset(
+            bookId,
+            null,
+            lend.debtId,
+            LedgerMoney(10_000_000L, "RUB"),
+            credit.debtId,
+            LedgerMoney(1_000_000L, "USD"),
+            date,
+            "Cross offset",
+        )
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.single { debt -> debt.id == lend.debtId }.balanceMinor == 20_000_000L &&
+                it.catalog.debts.single { debt -> debt.id == credit.debtId }.closed
+        }
+        val offsetEvent = (manager!!.state.value as SessionState.Family).catalog.debtEvents.single { it.id == offsetId }
+        assertEquals(EventType.DEBT_OFFSET, offsetEvent.type)
+        assertEquals(2, offsetEvent.debtMovements.size)
+        assertTrue(offsetEvent.accountMovements.isEmpty())
+        assertTrue(offsetEvent.categoryAllocations.isEmpty())
+        assertEquals(-30_000_000L, dao.balance(bookId, card.id))
+        assertEquals(0L, dao.balance(bookId, usdAccount))
+
+        // Удаление зачёта возвращает обе стороны к состоянию без него.
+        manager!!.deleteDebtEvent(bookId, offsetId)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.single { debt -> debt.id == lend.debtId }.balanceMinor == 30_000_000L &&
+                it.catalog.debts.single { debt -> debt.id == credit.debtId }.balanceMinor == -1_000_000L
+        }
+        assertEquals(2, (manager!!.state.value as SessionState.Family).catalog.debtEvents.size)
+        assertFalse((manager!!.state.value as SessionState.Family).catalog.debts.single { it.id == credit.debtId }.closed)
+
+        // Полная отмена долга возвращает счёт и убирает только его события.
+        manager!!.removeDebt(bookId, lend.debtId)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.debts.size == 1 &&
+                it.catalog.debts.single().id == credit.debtId &&
+                it.catalog.debtEvents.size == 1
+        }
+        assertEquals(0L, dao.balance(bookId, card.id))
+        assertEquals(-1_000_000L, (manager!!.state.value as SessionState.Family).catalog.debts.single().balanceMinor)
+        assertEquals(1, (manager!!.state.value as SessionState.Family).catalog.parties.size)
     }
 }

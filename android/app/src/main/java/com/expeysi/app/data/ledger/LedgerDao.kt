@@ -183,6 +183,12 @@ internal interface LedgerDao {
     @Query("SELECT * FROM CategoryRow WHERE book = :book AND deleted = 0 AND archived = 0 ORDER BY direction, name COLLATE NOCASE, id")
     fun selectableCategories(book: UUID): List<CategoryRow>
 
+    @Query("SELECT * FROM PartyRow WHERE book = :book AND deleted = 0 ORDER BY name COLLATE NOCASE, id")
+    fun observeParties(book: UUID): Flow<List<PartyRow>>
+
+    @Query("SELECT * FROM DebtRow WHERE book = :book AND deleted = 0 ORDER BY id")
+    fun observeDebts(book: UUID): Flow<List<DebtRow>>
+
     @Query("SELECT * FROM AccountRow WHERE book=:book AND deleted=0")
     fun accounts(book: UUID): List<AccountRow>
 
@@ -194,6 +200,21 @@ internal interface LedgerDao {
 
     @Query("SELECT * FROM DebtRow WHERE book=:book AND partyId=:party AND deleted=0")
     fun debts(book: UUID, party: UUID): List<DebtRow>
+
+    @Query("SELECT * FROM DebtRow WHERE book=:book AND deleted=0")
+    fun debtRows(book: UUID): List<DebtRow>
+
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM ClaimRow c
+            JOIN EventRow e ON e.book = c.book AND e.id = c.eventId
+            JOIN DebtRow d ON d.book = c.book AND d.id = c.debtId
+            WHERE d.book = :book AND d.partyId = :party AND e.deleted = 0
+        )
+        """,
+    )
+    fun partyHasEvents(book: UUID, party: UUID): Boolean
 
     @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 ORDER BY date DESC, id DESC LIMIT :limit")
     fun firstPage(book: UUID, limit: Int): List<EventRow>

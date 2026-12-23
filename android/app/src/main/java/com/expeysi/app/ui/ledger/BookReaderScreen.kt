@@ -61,6 +61,7 @@ import java.util.UUID
 private const val TAB_ACCOUNTS = 0
 private const val TAB_CATEGORIES = 1
 private const val TAB_OPERATIONS = 2
+private const val TAB_DEBTS = 3
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +91,14 @@ fun BookReaderScreen(
     onCreateTransfer: () -> Unit,
     onEditOperation: (UUID) -> Unit,
     onDeleteOperation: (UUID) -> Unit,
+    onAddDebt: () -> Unit,
+    onAddParty: () -> Unit,
+    onOpenDebt: (UUID) -> Unit,
+    onEditParty: (UUID) -> Unit,
+    onArchiveParty: (UUID) -> Unit,
+    onRestoreParty: (UUID) -> Unit,
+    onDeleteParty: (UUID) -> Unit,
+    onOffset: () -> Unit,
 ) {
     DisposableEffect(bookId) {
         onShowBook(bookId)
@@ -136,7 +145,7 @@ fun BookReaderScreen(
             )
         },
         floatingActionButton = {
-            if (book != null && !readOnly && !busy && tab != TAB_OPERATIONS) {
+            if (book != null && !readOnly && !busy && (tab == TAB_ACCOUNTS || tab == TAB_CATEGORIES)) {
                 ExtendedFloatingActionButton(
                     onClick = { if (tab == TAB_ACCOUNTS) onCreateAccount() else onCreateCategory() },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -197,6 +206,11 @@ fun BookReaderScreen(
                         onClick = { tab = TAB_OPERATIONS },
                         text = { Text(stringResource(R.string.references_operations_tab)) },
                     )
+                    Tab(
+                        selected = tab == TAB_DEBTS,
+                        onClick = { tab = TAB_DEBTS },
+                        text = { Text(stringResource(R.string.references_debts_tab)) },
+                    )
                 }
                 when (tab) {
                     TAB_ACCOUNTS -> AccountsTab(
@@ -215,7 +229,7 @@ fun BookReaderScreen(
                         onRestore = onRestoreArchivedCategory,
                         onDelete = onDeleteCategory,
                     )
-                    else -> OperationsTab(
+                    TAB_OPERATIONS -> OperationsTab(
                         operations = catalog.operations,
                         accounts = catalog.accounts,
                         categories = catalog.categories,
@@ -225,6 +239,19 @@ fun BookReaderScreen(
                         onAddTransfer = onCreateTransfer,
                         onEdit = onEditOperation,
                         onDelete = onDeleteOperation,
+                    )
+                    else -> DebtsTab(
+                        parties = catalog.parties,
+                        debts = catalog.debts,
+                        readOnly = readOnly,
+                        onAddDebt = onAddDebt,
+                        onAddParty = onAddParty,
+                        onOpenDebt = onOpenDebt,
+                        onEditParty = onEditParty,
+                        onArchiveParty = onArchiveParty,
+                        onRestoreParty = onRestoreParty,
+                        onDeleteParty = onDeleteParty,
+                        onOffset = onOffset,
                     )
                 }
             }

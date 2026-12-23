@@ -1,7 +1,10 @@
 package com.expeysi.app.data.ledger
 
+import com.expeysi.core.ledger.AccountMovement
 import com.expeysi.core.ledger.AllocationRole
+import com.expeysi.core.ledger.CategoryAllocation
 import com.expeysi.core.ledger.CategoryRole
+import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
 import com.expeysi.core.ledger.FinancialEvent
@@ -37,6 +40,9 @@ data class BookCatalog(
     val accounts: List<AccountSummary> = emptyList(),
     val categories: List<CategorySummary> = emptyList(),
     val operations: List<OperationSummary> = emptyList(),
+    val parties: List<PartySummary> = emptyList(),
+    val debts: List<DebtSummary> = emptyList(),
+    val debtEvents: List<DebtEventSummary> = emptyList(),
 )
 
 /** Счёт открытой книги; остаток считается по неудалённым событиям, включая архивные счета. */
@@ -99,6 +105,64 @@ data class OperationSummary(
     val updatedAt: Long,
 )
 
+/** Контрагент открытой книги; архивный остаётся в истории и не участвует в новом выборе. */
+data class PartySummary(
+    val id: UUID,
+    val name: String,
+    val type: String,
+    val note: String,
+    val archived: Boolean,
+)
+
+/** Вклад одного события в обязательство; знак — изменение требования семьи. */
+data class DebtMovementSummary(
+    val debtId: UUID,
+    val amountMinor: Long,
+    val currency: String,
+)
+
+/**
+ * Сохранённое долговое событие: выдача, получение, погашение, списание или зачёт.
+ * Движения счёта и распределения — те же по смыслу, что у обычной операции.
+ */
+data class DebtEventSummary(
+    val id: UUID,
+    val type: EventType,
+    val date: Long,
+    val note: String,
+    val accountMovements: List<OperationMovement>,
+    val categoryAllocations: List<OperationAllocation>,
+    val debtMovements: List<DebtMovementSummary>,
+    val updatedAt: Long,
+)
+
+/**
+ * Обязательство в том виде, в котором его показывает UI. Остаток, направление,
+ * частичное погашение, просрочка и закрытие вычисляются по актуальным событиям.
+ * Дата начального события — epoch millis для сортировки oldest-first.
+ */
+data class DebtSummary(
+    val id: UUID,
+    val partyId: UUID,
+    val currency: String,
+    val originalSide: DebtSide,
+    val title: String,
+    val dueDate: Long?,
+    val note: String,
+    val balanceMinor: Long,
+    val partial: Boolean,
+    val overdue: Boolean,
+    val closed: Boolean,
+    val currentSide: DebtSide?,
+    val openingDate: Long?,
+)
+
+/** Параметры нового контрагента при совместном создании с долгом. */
+data class NewParty(val name: String, val type: String, val note: String)
+
+/** Идентификаторы созданной пары «контрагент — обязательство». */
+data class CreatedDebt(val debtId: UUID, val partyId: UUID)
+
 internal fun BookRow.summary() = BookSummary(
     id = id,
     name = name,
@@ -130,25 +194,50 @@ internal fun CategoryWithUsage.summary() = CategorySummary(
     used = used,
 )
 
+internal fun PartyRow.summary() = PartySummary(
+    id = id,
+    name = name,
+    type = type,
+    note = note,
+    archived = archived,
+)
+
+private fun AccountMovement.summary() = OperationMovement(
+    accountId = accountId,
+    amountMinor = amount.amountMinor,
+    currency = amount.currencyCode,
+)
+
+private fun CategoryAllocation.summary() = OperationAllocation(
+    categoryId = categoryId,
+    amountMinor = amount.amountMinor,
+    currency = amount.currencyCode,
+    direction = direction,
+    role = role,
+)
+
 internal fun FinancialEvent.operationSummary() = OperationSummary(
     id = header.id,
     type = type,
     date = header.date.toEpochMilli(),
     note = header.note,
-    accountMovements = accountMovements.map {
-        OperationMovement(
-            accountId = it.accountId,
+    accountMovements = accountMovements.map { it.summary() },
+    categoryAllocations = categoryAllocations.map { it.summary() },
+    updatedAt = header.updatedAt.toEpochMilli(),
+)
+
+internal fun FinancialEvent.debtEventSummary() = DebtEventSummary(
+    id = header.id,
+    type = type,
+    date = header.date.toEpochMilli(),
+    note = header.note,
+    accountMovements = accountMovements.map { it.summary() },
+    categoryAllocations = categoryAllocations.map { it.summary() },
+    debtMovements = debtMovements.map {
+        DebtMovementSummary(
+            debtId = it.debtId,
             amountMinor = it.amount.amountMinor,
             currency = it.amount.currencyCode,
-        )
-    },
-    categoryAllocations = categoryAllocations.map {
-        OperationAllocation(
-            categoryId = it.categoryId,
-            amountMinor = it.amount.amountMinor,
-            currency = it.amount.currencyCode,
-            direction = it.direction,
-            role = it.role,
         )
     },
     updatedAt = header.updatedAt.toEpochMilli(),

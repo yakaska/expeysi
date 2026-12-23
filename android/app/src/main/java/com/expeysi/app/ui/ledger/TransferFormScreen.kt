@@ -120,6 +120,7 @@ fun TransferFormScreen(
     var dateEpochDay by rememberSaveable(event?.id) {
         mutableLongStateOf((event?.date?.let { millisToLocalDate(it).toEpochDay() } ?: LocalDate.now().toEpochDay()))
     }
+    // TODO(время операции): форма этапа 7 редактирует только день; нужно добавить выбор и хранение времени.
     val quote = Quote.valueOf(quoteName)
     var showSourcePicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }

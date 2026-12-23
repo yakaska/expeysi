@@ -107,6 +107,7 @@ fun OperationFormScreen(
     var dateEpochDay by rememberSaveable(event?.id) {
         mutableLongStateOf((event?.date?.let { millisToLocalDate(it).toEpochDay() } ?: LocalDate.now().toEpochDay()))
     }
+    // TODO(время операции): форма этапа 7 редактирует только день; нужно добавить выбор и хранение времени.
     var singleCategoryId by rememberSaveable(event?.id) {
         mutableStateOf(
             event?.categoryAllocations?.firstOrNull()?.categoryId?.toString()

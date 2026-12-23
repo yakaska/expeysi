@@ -195,6 +195,14 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                         navController.navigate("book/$id/operations/$eventId/edit")
                     },
                     onDeleteOperation = { eventId -> viewModel.deleteOperation(id, eventId) },
+                    onAddDebt = { navController.navigate("book/$id/debt/new") },
+                    onAddParty = { navController.navigate("book/$id/party/new") },
+                    onOpenDebt = { debtId -> navController.navigate("book/$id/debt/$debtId") },
+                    onEditParty = { partyId -> navController.navigate("book/$id/party/$partyId/edit") },
+                    onArchiveParty = { partyId -> viewModel.archiveParty(id, partyId) },
+                    onRestoreParty = { partyId -> viewModel.restoreArchivedParty(id, partyId) },
+                    onDeleteParty = { partyId -> viewModel.deleteParty(id, partyId) },
+                    onOffset = { navController.navigate("book/$id/debt/offset") },
                 )
             }
         }
@@ -480,6 +488,316 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             viewModel.saveExpense(book.id, event.id, accountId, amount, parts, date, note) {
                                 navController.popBackStack()
                             }
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/party/new",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                PartyFormScreen(
+                    parties = family.catalog.parties,
+                    party = null,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { name, type, note ->
+                        viewModel.createParty(book.id, name, type, note) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/party/{partyId}/edit",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("partyId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val partyId = entry.arguments?.getString("partyId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val party = partyId?.let { wanted -> family.catalog.parties.firstOrNull { it.id == wanted } }
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                party == null || party.archived -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.party_unavailable_title),
+                    body = stringResource(R.string.party_unavailable_body),
+                    onBack = ::back,
+                )
+                else -> PartyFormScreen(
+                    parties = family.catalog.parties,
+                    party = party,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { name, type, note ->
+                        viewModel.updateParty(book.id, party.id, name, type, note) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debt/new",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                DebtFormScreen(
+                    accounts = family.catalog.accounts,
+                    parties = family.catalog.parties,
+                    debt = null,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { partyId, currency, side, title, dueDate, note, openingAmount, accountId, paymentAmount, date ->
+                        viewModel.createDebt(
+                            book.id,
+                            partyId,
+                            null,
+                            currency,
+                            side,
+                            title,
+                            dueDate,
+                            note,
+                            openingAmount,
+                            accountId,
+                            paymentAmount,
+                            date,
+                        ) {
+                            navController.popBackStack()
+                        }
+                    },
+                    onUpdate = { _, _, _, _ -> },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debt/offset",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                OffsetFormScreen(
+                    debts = family.catalog.debts,
+                    parties = family.catalog.parties,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { firstId, firstAmount, secondId, secondAmount, date, note ->
+                        viewModel.saveOffset(
+                            book.id,
+                            null,
+                            firstId,
+                            firstAmount,
+                            secondId,
+                            secondAmount,
+                            date,
+                            note,
+                        ) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debt/{debtId}",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("debtId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val debtId = entry.arguments?.getString("debtId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val debt = debtId?.let { wanted -> family.catalog.debts.firstOrNull { it.id == wanted } }
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                debt == null -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.debt_unavailable_title),
+                    body = stringResource(R.string.debt_unavailable_body),
+                    onBack = ::back,
+                )
+                else -> DebtCardScreen(
+                    debt = debt,
+                    party = family.catalog.parties.firstOrNull { it.id == debt.partyId },
+                    events = family.catalog.debtEvents,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onEdit = { navController.navigate("book/${book.id}/debt/${debt.id}/edit") },
+                    onRepay = { navController.navigate("book/${book.id}/debt/${debt.id}/repay") },
+                    onWriteOff = { navController.navigate("book/${book.id}/debt/${debt.id}/write-off") },
+                    onDeleteDebt = {
+                        viewModel.removeDebt(book.id, debt.id) {
+                            navController.popBackStack()
+                        }
+                    },
+                    onDeleteEvent = { eventId -> viewModel.deleteDebtEvent(book.id, eventId) },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debt/{debtId}/edit",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("debtId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val debtId = entry.arguments?.getString("debtId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val debt = debtId?.let { wanted -> family.catalog.debts.firstOrNull { it.id == wanted } }
+            val party = debt?.let { item -> family.catalog.parties.firstOrNull { it.id == item.partyId } }
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                debt == null -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.debt_unavailable_title),
+                    body = stringResource(R.string.debt_unavailable_body),
+                    onBack = ::back,
+                )
+                party?.archived == true -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.party_unavailable_title),
+                    body = stringResource(R.string.party_unavailable_body),
+                    onBack = ::back,
+                )
+                else -> DebtFormScreen(
+                    accounts = family.catalog.accounts,
+                    parties = family.catalog.parties,
+                    debt = debt,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { _, _, _, _, _, _, _, _, _, _ -> },
+                    onUpdate = { id, title, dueDate, note ->
+                        viewModel.updateDebt(book.id, id, title, dueDate, note) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debt/{debtId}/repay",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("debtId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val debtId = entry.arguments?.getString("debtId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val debt = debtId?.let { wanted -> family.catalog.debts.firstOrNull { it.id == wanted } }
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                debt == null || debt.closed -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.debt_unavailable_title),
+                    body = stringResource(R.string.debt_unavailable_body),
+                    onBack = ::back,
+                )
+                else -> RepaymentFormScreen(
+                    debt = debt,
+                    party = family.catalog.parties.firstOrNull { it.id == debt.partyId },
+                    debts = family.catalog.debts,
+                    accounts = family.catalog.accounts,
+                    categories = family.catalog.categories,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { accountId, payment, shares, surplus, date, note ->
+                        viewModel.saveRepayment(
+                            book.id,
+                            null,
+                            accountId,
+                            payment,
+                            shares,
+                            surplus,
+                            date,
+                            note,
+                        ) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debt/{debtId}/write-off",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("debtId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val debtId = entry.arguments?.getString("debtId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val debt = debtId?.let { wanted -> family.catalog.debts.firstOrNull { it.id == wanted } }
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                debt == null || debt.closed -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.debt_unavailable_title),
+                    body = stringResource(R.string.debt_unavailable_body),
+                    onBack = ::back,
+                )
+                else -> WriteOffFormScreen(
+                    debt = debt,
+                    categories = family.catalog.categories,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { amount, categoryId, date, note ->
+                        viewModel.saveWriteOff(book.id, null, debt.id, amount, categoryId, date, note) {
+                            navController.popBackStack()
                         }
                     },
                 )
