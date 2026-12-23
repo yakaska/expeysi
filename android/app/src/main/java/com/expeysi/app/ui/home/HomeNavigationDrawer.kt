@@ -22,25 +22,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -49,7 +47,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -93,27 +90,42 @@ private val SholomFontFamily = FontFamily(Font(R.font.sholom))
 /** Страница проекта на GitHub: открывается из блока «О приложении» в drawer. */
 private const val GITHUB_URL = "https://github.com/yakaska/expeysi"
 
+internal enum class HomeDestination(val title: Int, val icon: ImageVector) {
+    HOME(R.string.drawer_home, Icons.Filled.Home),
+    EXPENSES(R.string.drawer_expenses_report, Icons.Filled.ReceiptLong),
+    INCOMES(R.string.drawer_incomes_report, Icons.Filled.Payments),
+    TRANSFERS(R.string.drawer_transfers_report, Icons.Filled.SwapHoriz),
+    ANALYSIS(R.string.analysis_title, Icons.Filled.PieChart),
+    COMPARISON(R.string.drawer_category_comparison, Icons.AutoMirrored.Filled.CompareArrows),
+    BOOKS(R.string.books_title, Icons.Filled.MenuBook),
+    HISTORY(R.string.home_transaction_history, Icons.Filled.History),
+    OPERATIONS(R.string.references_operations_tab, Icons.Filled.ReceiptLong),
+    CATEGORIES(R.string.history_mode_categories, Icons.Filled.Category),
+    ACCOUNTS(R.string.home_accounts, Icons.Filled.AccountBalanceWallet),
+    DEBTS(R.string.references_debts_tab, Icons.Filled.Handshake),
+}
+
 @Composable
-fun HomeNavigationDrawer(
+private fun DrawerLinks(selected: HomeDestination, onNavigate: (HomeDestination) -> Unit, vararg links: HomeDestination) {
+    links.forEach { link ->
+        NavigationDrawerItem(
+            label = { Text(stringResource(link.title)) },
+            selected = selected == link,
+            icon = { Icon(link.icon, contentDescription = null) },
+            onClick = { onNavigate(link) },
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
+}
+
+@Composable
+internal fun HomeNavigationDrawer(
     drawerState: DrawerState,
-    importing: Boolean,
-    leavingFamily: Boolean,
-    onHomeClick: () -> Unit,
-    onAnalysisClick: () -> Unit,
-    onCategoryComparisonClick: () -> Unit,
-    onExpensesReportClick: () -> Unit,
-    onIncomesReportClick: () -> Unit,
-    onTransfersReportClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onExportClick: () -> Unit,
-    onCategoriesClick: () -> Unit,
-    onAccountsClick: () -> Unit,
-    onInviteClick: () -> Unit,
-    onLeaveFamilyClick: () -> Unit,
+    selected: HomeDestination,
+    onNavigate: (HomeDestination) -> Unit,
     familyCode: String? = null,
     content: @Composable () -> Unit,
 ) {
-    var showLeaveConfirmation by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showReminderPicker by remember { mutableStateOf(false) }
@@ -121,9 +133,6 @@ fun HomeNavigationDrawer(
     // Версия приложения — versionName из манифеста (задаётся в defaultConfig);
     // читается один раз на контекст, элемент без версии просто не показывается.
     val appVersionName = remember(context) { context.readAppVersionName() }
-    val copiedMessage = stringResource(R.string.home_family_code_copied)
-    val copyLabel = stringResource(R.string.common_copy)
-    val copyToClipboard = rememberClipboardCopy()
     val themeViewModel: ThemeViewModel = hiltViewModel()
     val themeMode by themeViewModel.mode.collectAsStateWithLifecycle()
     val reminderViewModel: ReminderViewModel = hiltViewModel()
@@ -179,109 +188,21 @@ fun HomeNavigationDrawer(
                 // задаёт стиль явно, поэтому остаётся как был.
                 CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RectangleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.expeysi_icon),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape),
-                                )
-                                Spacer(Modifier.size(12.dp))
-                                Column {
-                                    Text(
-                                        stringResource(R.string.app_name),
-                                        style = MaterialTheme.typography.headlineSmall
-                                            .copy(fontFamily = SholomFontFamily),
-                                    )
-                                    familyCode?.let { code ->
-                                        Text(
-                                            stringResource(R.string.home_family_code, code),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.clickable(
-                                                onClickLabel = copyLabel,
-                                            ) {
-                                                copyToClipboard("family code", code)
-                                                Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        FamilyHeader(familyCode)
+                        if (selected != HomeDestination.BOOKS) {
                         DrawerSection(stringResource(R.string.drawer_section_reports))
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_home)) },
-                            selected = true,
-                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                            onClick = onHomeClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_expenses_report)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.ReceiptLong, contentDescription = null) },
-                            onClick = onExpensesReportClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_incomes_report)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.Payments, contentDescription = null) },
-                            onClick = onIncomesReportClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_transfers_report)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.SwapHoriz, contentDescription = null) },
-                            onClick = onTransfersReportClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                        DrawerLinks(
+                            selected, onNavigate, HomeDestination.HOME, HomeDestination.EXPENSES,
+                            HomeDestination.INCOMES, HomeDestination.TRANSFERS,
                         )
                         DrawerSection(stringResource(R.string.drawer_section_analytics))
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.analysis_title)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.PieChart, contentDescription = null) },
-                            onClick = onAnalysisClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_category_comparison)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.CompareArrows, contentDescription = null) },
-                            onClick = onCategoryComparisonClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+                        DrawerLinks(selected, onNavigate, HomeDestination.ANALYSIS, HomeDestination.COMPARISON)
                         DrawerSection(stringResource(R.string.drawer_section_data))
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_data_export)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.FileDownload, contentDescription = null) },
-                            onClick = onExportClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_data_import)) },
-                            selected = false,
-                            icon = {
-                                if (importing) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                                } else {
-                                    Icon(Icons.Filled.FileUpload, contentDescription = null)
-                                }
-                            },
-                            onClick = { if (!importing) onImportClick() },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+                        DrawerLinks(selected, onNavigate, HomeDestination.BOOKS, HomeDestination.HISTORY, HomeDestination.OPERATIONS)
+                        } else {
+                            DrawerSection(stringResource(R.string.drawer_section_data))
+                            DrawerLinks(selected, onNavigate, HomeDestination.BOOKS)
+                        }
                         DrawerSection(stringResource(R.string.drawer_section_interface))
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.drawer_language)) },
@@ -335,46 +256,10 @@ fun HomeNavigationDrawer(
                             },
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
+                        if (selected != HomeDestination.BOOKS) {
                         DrawerSection(stringResource(R.string.drawer_section_misc))
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.history_mode_categories)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.Category, contentDescription = null) },
-                            onClick = onCategoriesClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.home_accounts)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null) },
-                            onClick = onAccountsClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        DrawerSection(stringResource(R.string.drawer_section_family))
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.drawer_invite)) },
-                            selected = false,
-                            icon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
-                            onClick = onInviteClick,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.family_leave_action)) },
-                            selected = false,
-                            icon = {
-                                if (leavingFamily) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                                } else {
-                                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                                }
-                            },
-                            onClick = { if (!leavingFamily) showLeaveConfirmation = true },
-                            colors = NavigationDrawerItemDefaults.colors(
-                                unselectedTextColor = MaterialTheme.colorScheme.error,
-                                unselectedIconColor = MaterialTheme.colorScheme.error,
-                            ),
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+                        DrawerLinks(selected, onNavigate, HomeDestination.CATEGORIES, HomeDestination.ACCOUNTS, HomeDestination.DEBTS)
+                        }
                         DrawerSection(stringResource(R.string.drawer_section_about))
                         appVersionName?.let { version ->
                             DrawerInfoItem(
@@ -395,32 +280,6 @@ fun HomeNavigationDrawer(
         },
         content = content,
     )
-    if (showLeaveConfirmation) {
-        AlertDialog(
-            onDismissRequest = { if (!leavingFamily) showLeaveConfirmation = false },
-            title = { Text(stringResource(R.string.family_leave_action)) },
-            text = { Text(stringResource(R.string.family_leave_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLeaveConfirmation = false
-                        onLeaveFamilyClick()
-                    },
-                    enabled = !leavingFamily,
-                ) {
-                    Text(stringResource(R.string.family_leave_action))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showLeaveConfirmation = false },
-                    enabled = !leavingFamily,
-                ) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            },
-        )
-    }
     if (showLanguagePicker) {
         LanguagePickerDialog(onDismiss = { showLanguagePicker = false })
     }
@@ -633,3 +492,49 @@ private fun Context.readAppVersionName(): String? = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
     }
 }.getOrNull()
+
+@Composable
+private fun FamilyHeader(familyCode: String?) {
+    val context = LocalContext.current
+    val copiedMessage = stringResource(R.string.home_family_code_copied)
+    val copyLabel = stringResource(R.string.common_copy)
+    val copyToClipboard = rememberClipboardCopy(sensitive = true)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RectangleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.expeysi_icon),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape),
+            )
+            Spacer(Modifier.size(12.dp))
+            Column {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall
+                        .copy(fontFamily = SholomFontFamily),
+                )
+                familyCode?.let { code ->
+                    Text(
+                        stringResource(R.string.home_family_code, stringResource(R.string.drawer_invite_mask, code.takeLast(4))),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.clickable(
+                            onClickLabel = copyLabel,
+                        ) {
+                            copyToClipboard(copyLabel, code)
+                            if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}

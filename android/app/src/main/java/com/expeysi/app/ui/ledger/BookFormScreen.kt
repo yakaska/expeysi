@@ -150,23 +150,15 @@ fun BookFormScreen(
             if (busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BalanceIcon(
-                    name = name,
-                    iconKey = iconKey,
-                    colorKey = colorKey,
-                    size = 52.dp,
-                )
-                Text(
-                    text = name.ifBlank { stringResource(R.string.book_new_title) },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            BookListItem(
+                BookSummary(
+                    book?.id ?: java.util.UUID(0L, 0L),
+                    name.ifBlank { stringResource(R.string.book_new_title) },
+                    iconKey, colorKey, archived = false, deleted = false,
+                ),
+                current = false,
+                onClick = null,
+            )
             OutlinedTextField(
                 value = name,
                 onValueChange = {

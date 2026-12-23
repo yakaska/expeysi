@@ -233,7 +233,8 @@
     <string name="add_date">Date</string>
     <string name="add_category">Category</string>
     <!-- %1$s — символ валюты. -->
-    <string name="add_amount_label">Amount, %1$s</string>
+<string name="add_amount_label">Amount, %1$s</string>
+<string name="add_amount_plain">Amount</string>
     <string name="add_note_label">Note (optional)</string>
     <string name="add_title_new">New transaction</string>
     <string name="add_title_edit">Edit transaction</string>
@@ -257,7 +258,11 @@
     <string name="add_transfer_rate_direction_cd">Change rate direction</string>
     <!-- %1$s — код валюты списания. -->
     <string name="add_transfer_fee">Fee, %1$s</string>
-    <string name="add_transfer_add_fee">Add fee</string>
+<string name="add_transfer_add_fee">Add fee</string>
+<string name="add_transfer_fee_source">Source fee, %1$s</string>
+<string name="add_transfer_fee_target">Destination fee, %1$s</string>
+<string name="add_transfer_total_debit">Total debit: %1$s</string>
+<string name="add_transfer_total_credit">Total credit: %1$s</string>
     <string name="add_transfer_swap_cd">Swap accounts</string>
     <string name="add_transfer_error_same_account">Select different accounts for the transfer</string>
     <string name="add_transfer_error_rate">Rate must be greater than zero</string>
@@ -427,33 +432,35 @@
     <string name="accounts_add">New account</string>
     <string name="accounts_empty_title">No accounts yet</string>
     <string name="accounts_empty_body">Create an account to start tracking money in this book.</string>
-    <string name="account_new_title">New account</string>
-    <string name="account_edit_title">Edit account</string>
     <string name="account_create_action">Create account</string>
     <string name="account_currency_fixed_hint">The account currency can’t be changed after creation.</string>
     <string name="account_opening_hint">Optional. Positive or negative; leave empty for zero.</string>
     <string name="account_opening_error">Enter a valid amount</string>
     <string name="account_archived_badge">Archived</string>
     <string name="account_used_hint">Used in operations</string>
-    <string name="account_delete_body">The account will be removed from the book. This is possible only without operations and with a zero balance.</string>
+    <string name="account_archive_confirm_title">Archive account “%1$s”?</string>
+    <string name="account_archive_confirm_text">The account stays in the book total and history, but disappears from selection for new operations.</string>
+    <string name="account_delete_body">The account “%1$s” will be removed from the book. This is possible only without transactions and with a zero balance.</string>
     <string name="account_unavailable_title">Account unavailable</string>
     <string name="account_unavailable_body">This account was archived or deleted. Restore it before editing.</string>
     <string name="categories_add">New category</string>
     <string name="categories_empty_title">No categories yet</string>
     <string name="categories_empty_body">Create an income or expense category for this book.</string>
+    <string name="categories_empty_expense">No expense categories yet</string>
+    <string name="categories_empty_income">No income categories yet</string>
     <string name="categories_expense_section">Expenses</string>
     <string name="categories_income_section">Income</string>
     <string name="categories_archived_section">Archived</string>
     <string name="categories_system_badge">System</string>
-    <string name="category_new_title">New category</string>
-    <string name="category_edit_title">Edit category</string>
     <string name="category_create_action">Create category</string>
     <string name="category_direction_title">Type</string>
     <string name="category_direction_expense">Expense</string>
     <string name="category_direction_income">Income</string>
     <string name="category_system_hint">A system category keeps its role. It can’t be archived or deleted, and its type can’t be changed.</string>
     <string name="category_used_hint">This category is used in operations, so its type can’t be changed. You can still rename it or change its icon and color.</string>
-    <string name="category_delete_body">The category will be removed. This is possible only for an unused, non-system category.</string>
+    <string name="category_archive_confirm_title">Archive category “%1$s”?</string>
+    <string name="category_archive_confirm_text">The category stays in history and reports, but disappears from selection for new operations.</string>
+    <string name="category_delete_body">The category “%1$s” will be removed. This is possible only for an unused, non-system category.</string>
     <string name="category_unavailable_title">Category unavailable</string>
     <string name="category_unavailable_body">This category was archived or deleted. Restore it before editing.</string>
     <string name="common_list_separator">, </string>
@@ -475,7 +482,9 @@
     <string name="operation_edit_transfer">Edit transfer</string>
     <string name="operation_add_category">Add category</string>
     <string name="operation_remove_category_cd">Remove category row</string>
-    <string name="operation_split_categories">Split by categories</string>
+<string name="operation_split_categories">Split by categories</string>
+<string name="operation_single_category">Single category</string>
+<string name="operation_preferred_currency_missing">No active account in the selected currency. Choose an account below or add a new one.</string>
     <string name="operation_split_hint">Split the total between categories. The amounts must add up to the total.</string>
     <string name="operation_unavailable_title">Operation unavailable</string>
     <string name="operation_unavailable_body">This operation was deleted or its account or category was archived. It can’t be edited.</string>
@@ -607,4 +616,12 @@
     <string name="journal_expense">Expenses · %1$s</string>
     <string name="journal_compare_hint">Select a date range to compare categories with the preceding period.</string>
     <string name="journal_fee">Fee · %1$s</string>
+    <string name="drawer_invite_mask" translatable="false">•••• %1$s</string>
+    <string name="books_manage">Manage books</string>
+    <string name="books_restore_info">This book is in the trash. Restoring it makes it available to the family again.</string>
+    <string name="books_trash_family">Move “%1$s” to the trash for the whole family? The book and its entries can be restored.</string>
+    <string name="history_source_fee">Source fee</string>
+    <string name="history_target_fee">Destination fee</string>
+    <string name="history_net">Net change</string>
 </resources>
+

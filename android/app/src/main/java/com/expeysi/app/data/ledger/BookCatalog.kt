@@ -28,6 +28,10 @@ data class BookSummary(
  * локальные состояния устройства, они не синхронизируются между участниками.
  */
 data class BookCatalog(
+    val localReady: Boolean = false,
+    val dataBook: UUID? = null,
+    val currencies: List<String> = emptyList(),
+    val currency: String? = null,
     val active: List<BookSummary> = emptyList(),
     val archived: List<BookSummary> = emptyList(),
     val trash: List<BookSummary> = emptyList(),

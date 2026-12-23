@@ -2,7 +2,6 @@ package com.expeysi.app.ui.ledger
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -12,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,20 +28,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.ui.common.CurrencyLabels
+import com.expeysi.app.ui.common.EntityPreview
 import com.expeysi.app.ui.common.SaveButton
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
-import com.expeysi.app.ui.icons.BalanceIcon
+import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.ColorGrid
 import com.expeysi.app.ui.icons.IconCatalog
@@ -52,7 +50,6 @@ import java.util.Currency
 
 private const val DEFAULT_ACCOUNT_ICON = "wallet"
 private const val DEFAULT_ACCOUNT_COLOR = "orange"
-private const val DEFAULT_ACCOUNT_CURRENCY = "RUB"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +61,8 @@ fun AccountFormScreen(
     onClearError: () -> Unit,
     onCreate: (name: String, currency: String, iconKey: String, colorKey: String, openingMinor: Long) -> Unit,
     onUpdate: (name: String, iconKey: String, colorKey: String) -> Unit,
+    preferredCurrency: String? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val editing = account != null
     var name by rememberSaveable(account?.id) { mutableStateOf(account?.name.orEmpty()) }
@@ -73,11 +72,14 @@ fun AccountFormScreen(
     var colorKey by rememberSaveable(account?.id) {
         mutableStateOf(account?.colorKey?.ifBlank { DEFAULT_ACCOUNT_COLOR } ?: DEFAULT_ACCOUNT_COLOR)
     }
-    var currency by rememberSaveable { mutableStateOf(account?.currency ?: DEFAULT_ACCOUNT_CURRENCY) }
+    // Пустая строка — валюта ещё не выбрана (создание без предпочтительной валюты).
+    var currency by rememberSaveable { mutableStateOf(account?.currency ?: preferredCurrency.orEmpty()) }
     var opening by rememberSaveable { mutableStateOf("") }
     var showNameError by remember { mutableStateOf(false) }
     var openingError by remember { mutableStateOf(false) }
     var showCurrency by remember { mutableStateOf(false) }
+    // Подтверждение удаления счёта из шапки формы.
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     val nameError = showNameError && name.isBlank()
     val errorText = error?.asString()
 
@@ -93,6 +95,19 @@ fun AccountFormScreen(
         )
     }
 
+    if (showDeleteConfirm && account != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.account_delete_title),
+            text = stringResource(R.string.account_delete_body, account.name),
+            confirm = stringResource(R.string.common_delete),
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete?.invoke()
+            },
+            onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
     fun clearErrors() {
         if (error != null) onClearError()
     }
@@ -102,7 +117,7 @@ fun AccountFormScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(if (editing) R.string.account_edit_title else R.string.account_new_title),
+                        text = stringResource(if (editing) R.string.account_title_edit else R.string.account_title_new),
                         style = MaterialTheme.typography.titleLarge,
                     )
                 },
@@ -114,17 +129,29 @@ fun AccountFormScreen(
                         )
                     }
                 },
+                actions = {
+                    // Удаление доступно только неиспользуемым счетам с нулевым остатком.
+                    if (account != null && onDelete != null && account.canDelete) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.common_delete),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                },
             )
         },
         bottomBar = {
             SaveButton(
-                enabled = name.isNotBlank() && !busy,
+                enabled = name.isNotBlank() && (editing || currency.isNotBlank()) && !busy,
                 onClick = {
                     if (name.isBlank()) {
                         showNameError = true
                     } else if (editing) {
                         onUpdate(name.trim(), iconKey, colorKey)
-                    } else {
+                    } else if (currency.isNotBlank()) {
                         val minor = if (opening.isBlank()) {
                             0L
                         } else {
@@ -157,17 +184,8 @@ fun AccountFormScreen(
             if (busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BalanceIcon(name = name, iconKey = iconKey, colorKey = colorKey, size = 52.dp)
-                Text(
-                    text = name.ifBlank { stringResource(R.string.account_new_title) },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            EntityPreview(name = name) {
+                CategoryIcon(iconKey = iconKey, colorKey = colorKey, size = 48.dp)
             }
             OutlinedTextField(
                 value = name,
@@ -207,10 +225,16 @@ fun AccountFormScreen(
                         onClick = { showCurrency = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(CurrencyLabels.title(currency))
+                        Text(
+                            if (currency.isBlank()) {
+                                stringResource(R.string.common_select)
+                            } else {
+                                CurrencyLabels.title(currency)
+                            },
+                        )
                     }
                 }
-                OutlinedTextField(
+                LedgerMoneyTextField(
                     value = opening,
                     onValueChange = {
                         opening = it
@@ -227,11 +251,6 @@ fun AccountFormScreen(
                             ),
                         )
                     },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done,
-                    ),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

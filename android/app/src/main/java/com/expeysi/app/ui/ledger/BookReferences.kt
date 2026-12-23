@@ -1,27 +1,26 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,28 +38,45 @@ import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
-import com.expeysi.app.ui.icons.BalanceIcon
+import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.LedgerMoney
 import java.util.Locale
 import java.util.UUID
 
+/** Форматирование денег в минимальных единицах валюты; используется соседними экранами. */
 internal fun formatMoney(minor: Long, currency: String): String = LedgerMoney(minor, currency).format(Locale.getDefault())
 
 @Composable
 internal fun AccountsTab(
     accounts: List<AccountSummary>,
     readOnly: Boolean,
+    onAccount: (UUID) -> Unit,
     onEdit: (UUID) -> Unit,
     onArchive: (UUID) -> Unit,
     onRestore: (UUID) -> Unit,
     onDelete: (UUID) -> Unit,
 ) {
+    var archiveTarget by remember { mutableStateOf<AccountSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<AccountSummary?>(null) }
+    // Счёт, для которого открыта шторка действий; архивирование и удаление из неё идут через подтверждение.
+    var actionsTarget by remember { mutableStateOf<AccountSummary?>(null) }
+    archiveTarget?.let { account ->
+        ConfirmDialog(
+            title = stringResource(R.string.account_archive_confirm_title, account.name),
+            text = stringResource(R.string.account_archive_confirm_text),
+            confirm = stringResource(R.string.common_archive),
+            onConfirm = {
+                archiveTarget = null
+                onArchive(account.id)
+            },
+            onDismiss = { archiveTarget = null },
+        )
+    }
     deleteTarget?.let { account ->
         ConfirmDialog(
             title = stringResource(R.string.account_delete_title),
-            text = stringResource(R.string.account_delete_body),
+            text = stringResource(R.string.account_delete_body, account.name),
             confirm = stringResource(R.string.common_delete),
             onConfirm = {
                 deleteTarget = null
@@ -69,11 +85,64 @@ internal fun AccountsTab(
             onDismiss = { deleteTarget = null },
         )
     }
-    val sorted = remember(accounts) { accounts.sortedWith(compareBy({ it.archived }, { it.name.lowercase() })) }
+    actionsTarget?.let { account ->
+        // Порядок: шторка закрывается, затем при необходимости показывается диалог подтверждения.
+        // Набор действий прежний: архивному элементу доступно только восстановление,
+        // у активного удаление зависит от модели.
+        val actions = buildList {
+            if (account.archived) {
+                add(GroupSheetAction(stringResource(R.string.common_restore)) {
+                    actionsTarget = null
+                    onRestore(account.id)
+                })
+            } else {
+                add(GroupSheetAction(stringResource(R.string.common_edit)) {
+                    actionsTarget = null
+                    onEdit(account.id)
+                })
+                add(GroupSheetAction(stringResource(R.string.common_archive)) {
+                    actionsTarget = null
+                    archiveTarget = account
+                })
+                if (account.canDelete) {
+                    add(GroupSheetAction(stringResource(R.string.common_delete)) {
+                        actionsTarget = null
+                        deleteTarget = account
+                    })
+                }
+            }
+        }
+        if (actions.isNotEmpty()) {
+            GroupActionsSheet(
+                name = account.name,
+                actions = actions,
+                onDismiss = { actionsTarget = null },
+            )
+        }
+    }
+    // Активные счета по валютам: группы в порядке кода валюты, внутри — по имени.
+    val activeGroups = remember(accounts) {
+        accounts.filterNot { it.archived }
+            .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+            .groupBy { it.currency }
+            .toSortedMap()
+    }
+    // Архивные счета группируются так же, но итоги в заголовках не повторяются: валюта уже посчитана в активной группе.
+    val archivedGroups = remember(accounts) {
+        accounts.filter { it.archived }
+            .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+            .groupBy { it.currency }
+            .toSortedMap()
+    }
+    // Итог валюты считается по всем её счетам, включая архивные из секции ниже.
+    val totals = remember(accounts) {
+        accounts.groupBy { it.currency }.mapValues { (_, items) -> items.sumOf { it.balanceMinor } }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        state = rememberLazyListState(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         if (accounts.isEmpty()) {
             item {
@@ -84,146 +153,122 @@ internal fun AccountsTab(
                 )
             }
         } else {
-            item(key = "totals") { AccountsTotal(accounts) }
-            items(sorted, key = { it.id }) { account ->
-                AccountCard(
-                    account = account,
-                    readOnly = readOnly,
-                    onEdit = { onEdit(account.id) },
-                    onArchive = { onArchive(account.id) },
-                    onRestore = { onRestore(account.id) },
-                    onDelete = { deleteTarget = account },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountsTotal(accounts: List<AccountSummary>) {
-    val totals = remember(accounts) {
-        accounts.groupBy { it.currency }
-            .mapValues { (_, items) -> items.sumOf { it.balanceMinor } }
-            .toSortedMap()
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.accounts_total_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            totals.forEach { (currency, total) ->
-                Text(
-                    text = stringResource(R.string.accounts_total_row, currency, formatMoney(total, currency)),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountCard(
-    account: AccountSummary,
-    readOnly: Boolean,
-    onEdit: () -> Unit,
-    onArchive: () -> Unit,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BalanceIcon(
-                name = account.name,
-                iconKey = account.iconKey,
-                colorKey = account.colorKey,
-                size = 44.dp,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = account.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.accounts_balance_row, formatMoney(account.balanceMinor, account.currency), account.currency),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (account.archived) {
-                    Text(
-                        text = stringResource(R.string.account_archived_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (account.used) {
-                    Text(
-                        text = stringResource(R.string.account_used_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (!readOnly) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.references_more_cd),
+            // Одна группа — один элемент списка: заголовок снаружи, под ним карточка.
+            activeGroups.entries.forEach { (currency, list) ->
+                item(key = "currency-$currency") {
+                    val total = totals[currency] ?: 0L
+                    Column {
+                        GroupHeaderRow(
+                            label = CurrencyLabels.title(currency),
+                            total = homeMoney(total, currency),
+                            negative = total < 0,
                         )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (account.archived) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.common_restore)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onRestore()
-                                },
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.common_edit)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onEdit()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.common_archive)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onArchive()
-                                },
-                            )
-                            if (account.canDelete) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.common_delete)) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onDelete()
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(GroupCardCornerSize),
+                            colors = CardDefaults.cardColors(containerColor = GroupCardContentColor),
+                        ) {
+                            list.forEachIndexed { index, account ->
+                                // В режиме просмотра действий нет: работает только тап.
+                                val onShowActions: (() -> Unit)?
+                                if (readOnly) {
+                                    onShowActions = null
+                                } else {
+                                    onShowActions = { actionsTarget = account }
+                                }
+                                GroupItemRow(
+                                    iconKey = account.iconKey,
+                                    colorKey = account.colorKey,
+                                    headline = account.name,
+                                    onClick = { onAccount(account.id) },
+                                    onLongClick = onShowActions,
+                                    subtitle = {
+                                        // Бейдж виден только у архивного счёта.
+                                        if (account.archived) {
+                                            Text(
+                                                text = stringResource(R.string.account_archived_badge),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
                                     },
+                                    trailing = {
+                                        // Название и сумма одного размера (16sp); длинное имя не перекрывает сумму.
+                                        Text(
+                                            text = homeMoney(account.balanceMinor, account.currency),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = if (account.balanceMinor < 0) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
+                                if (index < list.lastIndex) {
+                                    GroupCardDivider()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (archivedGroups.isNotEmpty()) {
+                item(key = "archived-header") {
+                    GroupHeaderRow(label = stringResource(R.string.categories_archived_section))
+                }
+                archivedGroups.entries.forEach { (currency, list) ->
+                    item(key = "archived-currency-$currency") {
+                        Column {
+                            GroupHeaderRow(label = CurrencyLabels.title(currency))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(GroupCardCornerSize),
+                                colors = CardDefaults.cardColors(containerColor = GroupCardContentColor),
+                            ) {
+                                list.forEachIndexed { index, account ->
+                                    // В режиме просмотра действий нет: работает только тап.
+                                    val onShowActions: (() -> Unit)?
+                                    if (readOnly) {
+                                        onShowActions = null
+                                    } else {
+                                        onShowActions = { actionsTarget = account }
+                                    }
+                                    GroupItemRow(
+                                        iconKey = account.iconKey,
+                                        colorKey = account.colorKey,
+                                        headline = account.name,
+                                        onClick = { onAccount(account.id) },
+                                        onLongClick = onShowActions,
+                                        subtitle = {
+                                            // Бейдж виден только у архивного счёта.
+                                            if (account.archived) {
+                                                Text(
+                                                    text = stringResource(R.string.account_archived_badge),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        },
+                                        trailing = {
+                                            // Название и сумма одного размера (16sp); длинное имя не перекрывает сумму.
+                                            Text(
+                                                text = homeMoney(account.balanceMinor, account.currency),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = if (account.balanceMinor < 0) {
+                                                    MaterialTheme.colorScheme.error
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                            )
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    if (index < list.lastIndex) {
+                                        GroupCardDivider()
+                                    }
+                                }
                             }
                         }
                     }
@@ -234,6 +279,7 @@ private fun AccountCard(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun CategoriesTab(
     categories: List<CategorySummary>,
     readOnly: Boolean,
@@ -242,11 +288,26 @@ internal fun CategoriesTab(
     onRestore: (UUID) -> Unit,
     onDelete: (UUID) -> Unit,
 ) {
+    var archiveTarget by remember { mutableStateOf<CategorySummary?>(null) }
     var deleteTarget by remember { mutableStateOf<CategorySummary?>(null) }
+    // Категория, для которой открыта шторка действий; архивирование и удаление из неё идут через подтверждение.
+    var actionsTarget by remember { mutableStateOf<CategorySummary?>(null) }
+    archiveTarget?.let { category ->
+        ConfirmDialog(
+            title = stringResource(R.string.category_archive_confirm_title, category.name),
+            text = stringResource(R.string.category_archive_confirm_text),
+            confirm = stringResource(R.string.common_archive),
+            onConfirm = {
+                archiveTarget = null
+                onArchive(category.id)
+            },
+            onDismiss = { archiveTarget = null },
+        )
+    }
     deleteTarget?.let { category ->
         ConfirmDialog(
             title = stringResource(R.string.category_delete_title),
-            text = stringResource(R.string.category_delete_body),
+            text = stringResource(R.string.category_delete_body, category.name),
             confirm = stringResource(R.string.common_delete),
             onConfirm = {
                 deleteTarget = null
@@ -255,17 +316,59 @@ internal fun CategoriesTab(
             onDismiss = { deleteTarget = null },
         )
     }
-    val active = remember(categories) {
-        categories.filterNot { it.archived }
-            .sortedWith(compareBy({ it.isSystem }, { it.name.lowercase() }))
+    actionsTarget?.let { category ->
+        // Порядок: шторка закрывается, затем при необходимости показывается диалог подтверждения.
+        // Набор действий прежний: системная категория не архивируется, использованная — не удаляется.
+        val actions = buildList {
+            if (category.archived) {
+                add(GroupSheetAction(stringResource(R.string.common_restore)) {
+                    actionsTarget = null
+                    onRestore(category.id)
+                })
+            } else {
+                add(GroupSheetAction(stringResource(R.string.common_edit)) {
+                    actionsTarget = null
+                    onEdit(category.id)
+                })
+                if (category.canArchive) {
+                    add(GroupSheetAction(stringResource(R.string.common_archive)) {
+                        actionsTarget = null
+                        archiveTarget = category
+                    })
+                }
+                if (category.canDelete) {
+                    add(GroupSheetAction(stringResource(R.string.common_delete)) {
+                        actionsTarget = null
+                        deleteTarget = category
+                    })
+                }
+            }
+        }
+        if (actions.isNotEmpty()) {
+            GroupActionsSheet(
+                name = category.name,
+                actions = actions,
+                onDismiss = { actionsTarget = null },
+            )
+        }
+    }
+    // Активные категории по направлениям; обычные по имени, системные внизу списка.
+    val expense = remember(categories) {
+        categories.filter { !it.archived && it.direction == Direction.EXPENSE }
+            .sortedWith(compareBy({ it.isSystem }, { it.name.lowercase() }, { it.id }))
+    }
+    val income = remember(categories) {
+        categories.filter { !it.archived && it.direction == Direction.INCOME }
+            .sortedWith(compareBy({ it.isSystem }, { it.name.lowercase() }, { it.id }))
     }
     val archived = remember(categories) {
-        categories.filter { it.archived }.sortedBy { it.name.lowercase() }
+        categories.filter { it.archived }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        state = rememberLazyListState(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (categories.isEmpty()) {
             item {
@@ -276,156 +379,86 @@ internal fun CategoriesTab(
                 )
             }
         } else {
-            listOf(
-                Direction.EXPENSE to R.string.categories_expense_section,
-                Direction.INCOME to R.string.categories_income_section,
-            ).forEach { (direction, titleRes) ->
-                val group = active.filter { it.direction == direction }
-                if (group.isNotEmpty()) {
-                    item(key = "header-$direction") { ReferenceSectionHeader(stringResource(titleRes)) }
-                    items(group, key = { it.id }) { category ->
-                        CategoryCard(
-                            category = category,
-                            readOnly = readOnly,
-                            showDirection = false,
-                            onEdit = { onEdit(category.id) },
-                            onArchive = { onArchive(category.id) },
-                            onRestore = { onRestore(category.id) },
-                            onDelete = { deleteTarget = category },
-                        )
-                    }
-                }
-            }
-            if (archived.isNotEmpty()) {
-                item(key = "header-archived") { ReferenceSectionHeader(stringResource(R.string.categories_archived_section)) }
-                items(archived, key = { it.id }) { category ->
-                    CategoryCard(
-                        category = category,
-                        readOnly = readOnly,
-                        showDirection = true,
-                        onEdit = { onEdit(category.id) },
-                        onArchive = { onArchive(category.id) },
-                        onRestore = { onRestore(category.id) },
-                        onDelete = { deleteTarget = category },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryCard(
-    category: CategorySummary,
-    readOnly: Boolean,
-    showDirection: Boolean,
-    onEdit: () -> Unit,
-    onArchive: () -> Unit,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BalanceIcon(
-                name = category.name,
-                iconKey = category.iconKey,
-                colorKey = category.colorKey,
-                size = 44.dp,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = category.name,
+            // «Расходы»: заголовок группы снаружи, под ним строки в общей заливке карточки.
+            item(key = "header-expense") {
+                GroupHeaderRow(
+                    label = stringResource(R.string.categories_expense_section),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
                 )
-                if (category.isSystem) {
-                    Text(
-                        text = stringResource(R.string.categories_system_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (category.archived) {
-                    Text(
-                        text = stringResource(R.string.account_archived_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (showDirection) {
-                    Text(
-                        text = stringResource(
-                            if (category.direction == Direction.EXPENSE) {
-                                R.string.category_direction_expense
-                            } else {
-                                R.string.category_direction_income
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (category.used) {
-                    Text(
-                        text = stringResource(R.string.account_used_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
-            if (!readOnly) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.references_more_cd),
+            if (expense.isEmpty()) {
+                item(key = "empty-expense") {
+                    Text(
+                        text = stringResource(R.string.categories_empty_expense),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                expense.forEachIndexed { index, category ->
+                    item(key = category.id) {
+                        CategoryGroupRowItem(
+                            category = category,
+                            isFirst = index == 0,
+                            isLast = index == expense.lastIndex,
+                            readOnly = readOnly,
+                            onEdit = { onEdit(category.id) },
+                            onShowActions = { actionsTarget = category },
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (category.archived) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.common_restore)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onRestore()
-                                },
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.common_edit)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onEdit()
-                                },
-                            )
-                            if (category.canArchive) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.common_archive)) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onArchive()
-                                    },
-                                )
-                            }
-                            if (category.canDelete) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.common_delete)) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onDelete()
-                                    },
-                                )
-                            }
-                        }
+                }
+            }
+            // Отступ между группами, как между карточками счетов.
+            item(key = "gap-income") { Spacer(modifier = Modifier.height(24.dp)) }
+            // «Доходы».
+            item(key = "header-income") {
+                GroupHeaderRow(
+                    label = stringResource(R.string.categories_income_section),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (income.isEmpty()) {
+                item(key = "empty-income") {
+                    Text(
+                        text = stringResource(R.string.categories_empty_income),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                income.forEachIndexed { index, category ->
+                    item(key = category.id) {
+                        CategoryGroupRowItem(
+                            category = category,
+                            isFirst = index == 0,
+                            isLast = index == income.lastIndex,
+                            readOnly = readOnly,
+                            onEdit = { onEdit(category.id) },
+                            onShowActions = { actionsTarget = category },
+                        )
+                    }
+                }
+            }
+            // «В архиве»: секция появляется только при наличии архивных категорий.
+            if (archived.isNotEmpty()) {
+                item(key = "gap-archived") { Spacer(modifier = Modifier.height(24.dp)) }
+                item(key = "header-archived") {
+                    GroupHeaderRow(
+                        label = stringResource(R.string.categories_archived_section),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                archived.forEachIndexed { index, category ->
+                    // Архивная категория не открывается: действия — только восстановление.
+                    item(key = "archived-" + category.id) {
+                        CategoryGroupRowItem(
+                            category = category,
+                            isFirst = index == 0,
+                            isLast = index == archived.lastIndex,
+                            readOnly = readOnly,
+                            onEdit = {},
+                            onShowActions = { actionsTarget = category },
+                        )
                     }
                 }
             }
@@ -433,17 +466,106 @@ private fun CategoryCard(
     }
 }
 
+/**
+ * Строка категории в карточке группы: заливку и скругления даёт сам контейнер,
+ * isFirst/isLast задают скругление краёв у первой и последней строки.
+ */
 @Composable
-private fun ReferenceSectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun CategoryGroupRowItem(
+    category: CategorySummary,
+    isFirst: Boolean,
+    isLast: Boolean,
+    readOnly: Boolean,
+    onEdit: () -> Unit,
+    onShowActions: () -> Unit,
+) {
+    // Контейнер-колонка (не Box): строка и разделитель под ней складываются вертикально,
+    // иначе разделитель накладывался бы на верх кромки строки.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, start = 4.dp),
-    )
+            .background(GroupCardContentColor, groupCardRowShape(isFirst, isLast)),
+    ) {
+        if (category.archived) {
+            // Архивная категория не открывается: долгое нажатие показывает восстановление (если не readOnly).
+            GroupItemRow(
+                iconKey = category.iconKey,
+                colorKey = category.colorKey,
+                headline = category.name,
+                onClick = null,
+                onLongClick = if (readOnly) null else onShowActions,
+                subtitle = {
+                    // В архивной секции показываем бейдж и направление.
+                    Column {
+                        Text(
+                            text = stringResource(R.string.account_archived_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = stringResource(
+                                if (category.direction == Direction.EXPENSE) {
+                                    R.string.category_direction_expense
+                                } else {
+                                    R.string.category_direction_income
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else if (readOnly) {
+            // Архивная книга: строка без действий.
+            GroupItemRow(
+                iconKey = category.iconKey,
+                colorKey = category.colorKey,
+                headline = category.name,
+                onClick = null,
+                onLongClick = null,
+                // Бейдж «Система» в ряд с названием, высоту строки не увеличивает.
+                badge = if (category.isSystem) {
+                    {
+                        Text(
+                            text = stringResource(R.string.categories_system_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            GroupItemRow(
+                iconKey = category.iconKey,
+                colorKey = category.colorKey,
+                headline = category.name,
+                // Тап открывает редактирование, долгое нажатие — шторку действий.
+                onClick = onEdit,
+                onLongClick = onShowActions,
+                // Бейдж «Система» в ряд с названием, высоту строки не увеличивает.
+                badge = if (category.isSystem) {
+                    {
+                        Text(
+                            text = stringResource(R.string.categories_system_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (!isLast) {
+            GroupCardDivider()
+        }
+    }
 }
 
 @Composable

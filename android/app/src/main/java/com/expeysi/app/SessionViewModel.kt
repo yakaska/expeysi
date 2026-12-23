@@ -67,10 +67,9 @@ class SessionViewModel @Inject constructor(
         currency: String,
         categories: List<Template>,
         accountNames: List<String>,
-        onSuccess: () -> Unit,
+        onSuccess: (UUID) -> Unit,
     ) = launchOperation {
-        manager.createBook(name, iconKey, colorKey, seedAccounts, currency, categories, accountNames)
-        onSuccess()
+        onSuccess(manager.createBook(name, iconKey, colorKey, seedAccounts, currency, categories, accountNames))
     }
 
     fun updateBook(id: UUID, name: String, iconKey: String, colorKey: String, onSuccess: () -> Unit) = launchOperation {
@@ -119,8 +118,9 @@ class SessionViewModel @Inject constructor(
         manager.restoreArchivedAccount(bookId, accountId)
     }
 
-    fun deleteAccount(bookId: UUID, accountId: UUID) = launchOperation {
+    fun deleteAccount(bookId: UUID, accountId: UUID, onSuccess: () -> Unit = {}) = launchOperation {
         manager.deleteAccount(bookId, accountId)
+        onSuccess()
     }
 
     fun createCategory(
@@ -156,8 +156,9 @@ class SessionViewModel @Inject constructor(
         manager.restoreArchivedCategory(bookId, categoryId)
     }
 
-    fun deleteCategory(bookId: UUID, categoryId: UUID) = launchOperation {
+    fun deleteCategory(bookId: UUID, categoryId: UUID, onSuccess: () -> Unit = {}) = launchOperation {
         manager.deleteCategory(bookId, categoryId)
+        onSuccess()
     }
 
     fun saveIncome(
@@ -204,8 +205,9 @@ class SessionViewModel @Inject constructor(
         onSuccess()
     }
 
-    fun deleteOperation(bookId: UUID, eventId: UUID) = launchOperation {
+    fun deleteOperation(bookId: UUID, eventId: UUID, onSuccess: () -> Unit = {}) = launchOperation {
         manager.deleteOperation(bookId, eventId)
+        onSuccess()
     }
 
     fun createParty(
@@ -357,9 +359,13 @@ class SessionViewModel @Inject constructor(
         onSuccess()
     }
 
+    fun operation(book: UUID, id: UUID) = manager.eventDetails(book, id)
+
     fun journal(filter: com.expeysi.app.data.ledger.JournalFilter, cursor: com.expeysi.app.data.ledger.JournalCursor?) = manager.journal(filter, cursor)
 
     fun moreOperations() = manager.moreOperations()
+
+    fun chooseCurrency(book: UUID, code: String) = manager.chooseCurrency(book, code)
 
     fun showBook(id: UUID) = manager.showBook(id)
 

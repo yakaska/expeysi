@@ -2,7 +2,6 @@ package com.expeysi.app.ui.ledger
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,46 +12,41 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ImportExport
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,28 +55,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.BookSummary
 import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.home.HomeDestination
+import com.expeysi.app.ui.home.HomeNavigationDrawer
 import com.expeysi.app.ui.icons.BalanceIcon
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private const val TAB_ACTIVE = 0
-private const val TAB_ARCHIVE = 1
-private const val TAB_TRASH = 2
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BooksScreen(
+    onBack: (() -> Unit)? = null,
     family: SessionState.Family,
     busy: Boolean,
     error: UiText?,
     onClearError: () -> Unit,
     onRetry: () -> Unit,
-    onInvite: () -> Unit,
     onCreateBook: () -> Unit,
     onEditBook: (UUID) -> Unit,
     onOpenBook: (UUID) -> Unit,
@@ -90,20 +83,18 @@ fun BooksScreen(
     onRestoreArchivedBook: (UUID) -> Unit,
     onTrashBook: (UUID) -> Unit,
     onRestoreTrashedBook: (UUID) -> Unit,
-    onLeaveFamily: () -> Unit,
-    onSignOut: () -> Unit,
     onNavigateMigration: () -> Unit,
 ) {
     val catalog = family.catalog
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val errorText = error?.asString()
-    var tab by rememberSaveable { mutableIntStateOf(TAB_ACTIVE) }
-    var menuOpen by remember { mutableStateOf(false) }
+    // Книга, для которой открыта шторка действий.
+    var actionsTarget by remember { mutableStateOf<BookSummary?>(null) }
+    // Цели подтверждений: архивирование, перемещение в корзину, восстановление из корзины.
     var archiveTarget by remember { mutableStateOf<UUID?>(null) }
     var trashTarget by remember { mutableStateOf<UUID?>(null) }
-    var showLeave by remember { mutableStateOf(false) }
-    var showSignOut by remember { mutableStateOf(false) }
+    var restoreTarget by remember { mutableStateOf<UUID?>(null) }
 
     LaunchedEffect(errorText) {
         if (errorText != null) {
@@ -127,7 +118,7 @@ fun BooksScreen(
     trashTarget?.let { id ->
         ConfirmDialog(
             title = stringResource(R.string.books_trash_dialog_title),
-            text = stringResource(R.string.books_trash_dialog_text),
+            text = stringResource(R.string.books_trash_family, (catalog.active + catalog.archived).firstOrNull { it.id == id }?.name.orEmpty()),
             confirm = stringResource(R.string.books_action_trash),
             onConfirm = {
                 trashTarget = null
@@ -136,71 +127,102 @@ fun BooksScreen(
             onDismiss = { trashTarget = null },
         )
     }
-    if (showLeave) {
+    restoreTarget?.let { id ->
+        // Восстановление из корзины возвращает книгу семье; подтверждение с названием книги.
         ConfirmDialog(
-            title = stringResource(R.string.ledger_family_leave_title),
-            text = stringResource(R.string.ledger_family_leave_confirmation),
-            confirm = stringResource(R.string.family_leave_action),
+            title = catalog.trash.firstOrNull { it.id == id }?.name.orEmpty(),
+            text = stringResource(R.string.books_restore_info),
+            confirm = stringResource(R.string.books_action_restore_trash),
             onConfirm = {
-                showLeave = false
-                onLeaveFamily()
+                restoreTarget = null
+                onRestoreTrashedBook(id)
             },
-            onDismiss = { showLeave = false },
+            onDismiss = { restoreTarget = null },
         )
     }
-    if (showSignOut) {
-        ConfirmDialog(
-            title = stringResource(R.string.auth_sign_out_title),
-            text = stringResource(R.string.auth_sign_out_confirmation),
-            confirm = stringResource(R.string.auth_sign_out_action),
-            onConfirm = {
-                showSignOut = false
-                onSignOut()
-            },
-            onDismiss = { showSignOut = false },
-        )
+    actionsTarget?.let { book ->
+        // Состав действий зависит от состояния книги: из корзины только восстановление,
+        // архивная восстанавливается сразу, активная — полное меню. Порядок прежний:
+        // шторка закрывается, затем при необходимости показывается диалог подтверждения.
+        val actions = buildList {
+            when {
+                // Книга в корзине.
+                book.deleted -> {
+                    add(
+                        GroupSheetAction(stringResource(R.string.books_action_restore_trash)) {
+                            actionsTarget = null
+                            restoreTarget = book.id
+                        },
+                    )
+                }
+                // Книга в архиве.
+                book.archived -> {
+                    add(
+                        GroupSheetAction(stringResource(R.string.books_action_restore_archive)) {
+                            actionsTarget = null
+                            onRestoreArchivedBook(book.id)
+                        },
+                    )
+                    add(
+                        GroupSheetAction(stringResource(R.string.books_action_trash)) {
+                            actionsTarget = null
+                            trashTarget = book.id
+                        },
+                    )
+                }
+                // Активная книга.
+                else -> {
+                    add(
+                        GroupSheetAction(stringResource(R.string.books_action_edit)) {
+                            actionsTarget = null
+                            onEditBook(book.id)
+                        },
+                    )
+                    add(
+                        GroupSheetAction(stringResource(R.string.books_action_archive)) {
+                            actionsTarget = null
+                            archiveTarget = book.id
+                        },
+                    )
+                    add(
+                        GroupSheetAction(stringResource(R.string.books_action_trash)) {
+                            actionsTarget = null
+                            trashTarget = book.id
+                        },
+                    )
+                }
+            }
+        }
+        if (actions.isNotEmpty()) {
+            GroupActionsSheet(
+                name = book.name,
+                actions = actions,
+                onDismiss = { actionsTarget = null },
+            )
+        }
     }
 
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    androidx.activity.compose.BackHandler(enabled = drawer.isOpen) {
+        snackbarScope.launch { drawer.close() }
+    }
+    val content: @Composable () -> Unit = {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.books_title), style = MaterialTheme.typography.titleLarge) },
-                actions = {
-                    IconButton(onClick = onInvite) {
-                        Icon(
-                            Icons.Outlined.PersonAdd,
-                            contentDescription = stringResource(R.string.books_invite_cd),
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.books_more_cd),
-                            )
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.family_leave_action)) },
-                                onClick = {
-                                    menuOpen = false
-                                    showLeave = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.auth_sign_out_action)) },
-                                onClick = {
-                                    menuOpen = false
-                                    showSignOut = true
-                                },
-                            )
-                        }
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
+                    } else IconButton(onClick = { snackbarScope.launch { drawer.open() } }) {
+                        Icon(Icons.Filled.Menu, stringResource(R.string.home_open_menu))
                     }
                 },
+                title = { Text(stringResource(R.string.books_title), style = MaterialTheme.typography.titleLarge) },
             )
         },
         floatingActionButton = {
-            if (tab == TAB_ACTIVE && catalog.catalogLoaded) {
+            // Вкладок больше нет: кнопка видна всегда, когда каталог загружен.
+            if (catalog.catalogLoaded) {
                 ExtendedFloatingActionButton(
                     onClick = { if (!busy) onCreateBook() },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -215,55 +237,189 @@ fun BooksScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            TabRow(selectedTabIndex = tab) {
-                Tab(
-                    selected = tab == TAB_ACTIVE,
-                    onClick = { tab = TAB_ACTIVE },
-                    text = { Text(stringResource(R.string.books_tab_active)) },
-                )
-                Tab(
-                    selected = tab == TAB_ARCHIVE,
-                    onClick = { tab = TAB_ARCHIVE },
-                    text = { Text(stringResource(R.string.books_tab_archive)) },
-                )
-                Tab(
-                    selected = tab == TAB_TRASH,
-                    onClick = { tab = TAB_TRASH },
-                    text = { Text(stringResource(R.string.books_tab_trash)) },
-                )
-            }
-
-            when {
-                !catalog.catalogLoaded -> CatalogUnavailable(
+            if (!catalog.catalogLoaded) {
+                CatalogUnavailable(
                     issue = catalog.catalogIssue,
                     onRetry = onRetry,
                 )
-                else -> {
-                    val issue = catalog.catalogIssue
-                    if (issue != null) {
-                        CatalogIssueBanner(issue, onRetry)
+            } else {
+                val issue = catalog.catalogIssue
+                if (issue != null) {
+                    CatalogIssueBanner(issue, onRetry)
+                }
+                BooksCatalog(
+                    catalog = catalog,
+                    onCreateBook = onCreateBook,
+                    onNavigateMigration = onNavigateMigration,
+                    onOpenBook = onOpenBook,
+                    onShowActions = { actionsTarget = it },
+                    onRestoreFromTrash = { restoreTarget = it },
+                )
+            }
+        }
+    }
+    }
+    if (onBack != null) {
+        content()
+    } else {
+        HomeNavigationDrawer(
+            drawerState = drawer,
+            selected = HomeDestination.BOOKS,
+            onNavigate = { snackbarScope.launch { drawer.close() } },
+            content = content,
+        )
+    }
+}
+
+/**
+ * Единый список книг по секциям: активные, архив и корзина — все построчно,
+ * в стиле справочников счетов и категорий.
+ */
+@Composable
+private fun BooksCatalog(
+    catalog: BookCatalog,
+    onCreateBook: () -> Unit,
+    onNavigateMigration: () -> Unit,
+    onOpenBook: (UUID) -> Unit,
+    onShowActions: (BookSummary) -> Unit,
+    onRestoreFromTrash: (UUID) -> Unit,
+) {
+    // Полностью пустой каталог: приветствие первого запуска, без секций.
+    // Вне LazyColumn: содержимое само прокручивается вертикально, внутри элемента списка это запрещено.
+    if (catalog.active.isEmpty() && catalog.archived.isEmpty() && catalog.trash.isEmpty()) {
+        FirstLaunchContent(
+            onCreateBook = onCreateBook,
+            onNavigateMigration = onNavigateMigration,
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) {
+        // «Активные»: секция видна всегда, даже когда все книги в архиве или корзине.
+        item(key = "header-active") {
+            GroupHeaderRow(
+                label = stringResource(R.string.books_tab_active),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        if (catalog.active.isEmpty()) {
+            // Активных нет, но архив или корзина заняты: подсказка вместо пустого места.
+            item(key = "empty-active") {
+                Column {
+                    Text(
+                        text = stringResource(R.string.books_empty_active_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.books_empty_active_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        } else {
+            // Активных книг может быть много — строятся построчно, лениво.
+            catalog.active.forEachIndexed { index, book ->
+                item(key = "book-active-" + book.id) {
+                    val current = catalog.activeBookId == book.id
+                    GroupCardRowItem(
+                        isFirst = index == 0,
+                        isLast = index == catalog.active.lastIndex,
+                    ) {
+                        GroupItemRow(
+                            icon = { BalanceIcon(name = book.name, iconKey = book.iconKey, colorKey = book.colorKey, size = 48.dp) },
+                            iconKey = book.iconKey,
+                            colorKey = book.colorKey,
+                            headline = book.name,
+                            onClick = { onOpenBook(book.id) },
+                            onLongClick = { onShowActions(book) },
+                            subtitle = if (current) {
+                                // Подпись «Текущая» только у активной книги.
+                                {
+                                    Text(
+                                        text = stringResource(R.string.books_current_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            trailing = if (current) {
+                                {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    when (tab) {
-                        TAB_ACTIVE -> ActiveBooks(
-                            family = family,
-                            onOpenBook = onOpenBook,
-                            onEditBook = onEditBook,
-                            onArchive = { archiveTarget = it },
-                            onTrash = { trashTarget = it },
-                            onCreateBook = onCreateBook,
-                            onNavigateMigration = onNavigateMigration,
-                            onOpenArchive = { tab = TAB_ARCHIVE },
-                            onOpenTrash = { tab = TAB_TRASH },
+                }
+            }
+        }
+        // «Архив»: секция появляется только при наличии архивных книг.
+        if (catalog.archived.isNotEmpty()) {
+            item(key = "gap-archive") { Spacer(modifier = Modifier.height(24.dp)) }
+            item(key = "header-archive") {
+                GroupHeaderRow(
+                    label = stringResource(R.string.books_tab_archive),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            // Архивная книга открывается для чтения, действия — по долгому нажатию.
+            catalog.archived.forEachIndexed { index, book ->
+                item(key = "book-archived-" + book.id) {
+                    GroupCardRowItem(
+                        isFirst = index == 0,
+                        isLast = index == catalog.archived.lastIndex,
+                    ) {
+                        GroupItemRow(
+                            icon = { BalanceIcon(name = book.name, iconKey = book.iconKey, colorKey = book.colorKey, size = 48.dp) },
+                            iconKey = book.iconKey,
+                            colorKey = book.colorKey,
+                            headline = book.name,
+                            onClick = { onOpenBook(book.id) },
+                            onLongClick = { onShowActions(book) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        TAB_ARCHIVE -> ArchivedBooks(
-                            books = catalog.archived,
-                            onOpenBook = onOpenBook,
-                            onRestore = onRestoreArchivedBook,
-                            onTrash = { trashTarget = it },
-                        )
-                        else -> TrashBooks(
-                            books = catalog.trash,
-                            onRestore = onRestoreTrashedBook,
+                    }
+                }
+            }
+        }
+        // «Корзина»: секция появляется только при наличии удалённых книг.
+        if (catalog.trash.isNotEmpty()) {
+            item(key = "gap-trash") { Spacer(modifier = Modifier.height(24.dp)) }
+            item(key = "header-trash") {
+                GroupHeaderRow(
+                    label = stringResource(R.string.books_tab_trash),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            // Тап по книге из корзины открывает подтверждение восстановления.
+            catalog.trash.forEachIndexed { index, book ->
+                item(key = "book-trashed-" + book.id) {
+                    GroupCardRowItem(
+                        isFirst = index == 0,
+                        isLast = index == catalog.trash.lastIndex,
+                    ) {
+                        GroupItemRow(
+                            icon = { BalanceIcon(name = book.name, iconKey = book.iconKey, colorKey = book.colorKey, size = 48.dp) },
+                            iconKey = book.iconKey,
+                            colorKey = book.colorKey,
+                            headline = book.name,
+                            onClick = { onRestoreFromTrash(book.id) },
+                            onLongClick = { onShowActions(book) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -358,46 +514,6 @@ private fun CatalogIssueBanner(issue: LoadIssue, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun ActiveBooks(
-    family: SessionState.Family,
-    onOpenBook: (UUID) -> Unit,
-    onEditBook: (UUID) -> Unit,
-    onArchive: (UUID) -> Unit,
-    onTrash: (UUID) -> Unit,
-    onCreateBook: () -> Unit,
-    onNavigateMigration: () -> Unit,
-    onOpenArchive: () -> Unit,
-    onOpenTrash: () -> Unit,
-) {
-    val catalog = family.catalog
-    when {
-        catalog.active.isNotEmpty() -> LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(catalog.active, key = { it.id }) { book ->
-                BookCard(
-                    book = book,
-                    current = catalog.activeBookId == book.id,
-                    onOpen = { onOpenBook(book.id) },
-                    onEdit = { onEditBook(book.id) },
-                    onArchive = { onArchive(book.id) },
-                    onRestoreArchive = null,
-                    onTrash = { onTrash(book.id) },
-                    onRestoreTrash = null,
-                )
-            }
-        }
-        catalog.archived.isEmpty() && catalog.trash.isEmpty() -> FirstLaunchContent(
-            onCreateBook = onCreateBook,
-            onNavigateMigration = onNavigateMigration,
-        )
-        else -> EmptyActiveBooks(onCreateBook, onOpenArchive, onOpenTrash)
-    }
-}
-
-@Composable
 private fun FirstLaunchContent(
     onCreateBook: () -> Unit,
     onNavigateMigration: () -> Unit,
@@ -481,234 +597,6 @@ private fun ChoiceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyActiveBooks(
-    onCreateBook: () -> Unit,
-    onOpenArchive: () -> Unit,
-    onOpenTrash: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.AutoStories,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Text(
-            text = stringResource(R.string.books_empty_active_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        Text(
-            text = stringResource(R.string.books_empty_active_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
-        )
-        Button(onClick = onCreateBook) {
-            Text(stringResource(R.string.books_add))
-        }
-        OutlinedButton(onClick = onOpenArchive, modifier = Modifier.padding(top = 8.dp)) {
-            Text(stringResource(R.string.books_tab_archive))
-        }
-        TextButton(onClick = onOpenTrash) {
-            Text(stringResource(R.string.books_tab_trash))
-        }
-    }
-}
-
-@Composable
-private fun ArchivedBooks(
-    books: List<BookSummary>,
-    onOpenBook: (UUID) -> Unit,
-    onRestore: (UUID) -> Unit,
-    onTrash: (UUID) -> Unit,
-) {
-    if (books.isEmpty()) {
-        BooksEmpty(stringResource(R.string.books_empty_archive))
-        return
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(books, key = { it.id }) { book ->
-            BookCard(
-                book = book,
-                current = false,
-                onOpen = { onOpenBook(book.id) },
-                onEdit = null,
-                onArchive = null,
-                onRestoreArchive = { onRestore(book.id) },
-                onTrash = { onTrash(book.id) },
-                onRestoreTrash = null,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TrashBooks(
-    books: List<BookSummary>,
-    onRestore: (UUID) -> Unit,
-) {
-    if (books.isEmpty()) {
-        BooksEmpty(stringResource(R.string.books_empty_trash))
-        return
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(books, key = { it.id }) { book ->
-            BookCard(
-                book = book,
-                current = false,
-                onOpen = null,
-                onEdit = null,
-                onArchive = null,
-                onRestoreArchive = null,
-                onTrash = null,
-                onRestoreTrash = { onRestore(book.id) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun BooksEmpty(text: String) {
-    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun BookCard(
-    book: BookSummary,
-    current: Boolean,
-    onOpen: (() -> Unit)?,
-    onEdit: (() -> Unit)?,
-    onArchive: (() -> Unit)?,
-    onRestoreArchive: (() -> Unit)?,
-    onTrash: (() -> Unit)?,
-    onRestoreTrash: (() -> Unit)?,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BalanceIcon(
-                name = book.name,
-                iconKey = book.iconKey,
-                colorKey = book.colorKey,
-                size = 44.dp,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = book.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (current && !book.archived && !book.deleted) {
-                    Text(
-                        text = stringResource(R.string.books_current_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (book.archived && !book.deleted) {
-                    Text(
-                        text = stringResource(R.string.book_archived_title),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.books_menu_cd),
-                    )
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (onEdit != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.books_action_edit)) },
-                            onClick = {
-                                menuOpen = false
-                                onEdit()
-                            },
-                        )
-                    }
-                    if (onArchive != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.books_action_archive)) },
-                            onClick = {
-                                menuOpen = false
-                                onArchive()
-                            },
-                        )
-                    }
-                    if (onRestoreArchive != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.books_action_restore_archive)) },
-                            onClick = {
-                                menuOpen = false
-                                onRestoreArchive()
-                            },
-                        )
-                    }
-                    if (onTrash != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.books_action_trash)) },
-                            onClick = {
-                                menuOpen = false
-                                onTrash()
-                            },
-                        )
-                    }
-                    if (onRestoreTrash != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.books_action_restore_trash)) },
-                            onClick = {
-                                menuOpen = false
-                                onRestoreTrash()
-                            },
-                        )
-                    }
-                }
             }
         }
     }

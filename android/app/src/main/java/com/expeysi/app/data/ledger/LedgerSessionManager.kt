@@ -88,6 +88,22 @@ class LedgerSessionManager @Inject constructor(
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun eventDetails(book: UUID, id: UUID) = journalSource.flatMapLatest { source ->
+        if (source == null || source.first != book) {
+            flowOf(null)
+        } else {
+            val db = source.second
+            db.invalidationTracker.createFlow("EventRow", "CashRow", "AllocationRow", "ClaimRow").mapLatest {
+                db.withTransaction {
+                    val dao = db.dao()
+                    val row = dao.event(book, id)?.takeUnless { it.revision.deleted }
+                    dao.project(book, listOfNotNull(row))
+                }
+            }
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun journal(filter: JournalFilter, cursor: JournalCursor?) = journalSource.flatMapLatest { source ->
         if (source == null || source.first != filter.book) {
             flowOf(null)
@@ -221,6 +237,9 @@ class LedgerSessionManager @Inject constructor(
                     bookLoaded = loaded,
                     bookIssue = null,
                     catalogIssue = null,
+                    dataBook = null,
+                    currencies = emptyList(),
+                    currency = null,
                     accounts = emptyList(),
                     categories = emptyList(),
                     operations = emptyList(),
@@ -232,6 +251,18 @@ class LedgerSessionManager @Inject constructor(
             }
             coroutineScope {
                 if (bookId != null) {
+                    launch {
+                        dao.observeCurrencies(bookId).distinctUntilChanged().collect { codes ->
+                            updateCatalog {
+                                val saved = selection.currency(uid, familyId, bookId)
+                                it.copy(
+                                    dataBook = bookId,
+                                    currencies = codes,
+                                    currency = saved?.takeIf(codes::contains) ?: codes.firstOrNull(),
+                                )
+                            }
+                        }
+                    }
                     launch {
                         dao.observeAccounts(bookId).collect { rows ->
                             updateCatalog { it.copy(accounts = rows.map { row -> row.summary() }) }
@@ -348,6 +379,7 @@ class LedgerSessionManager @Inject constructor(
             desiredObserved = readingId ?: activeId
             current.copy(
                 catalog = previous.copy(
+                    localReady = true,
                     active = active,
                     archived = archived,
                     trash = trash,
@@ -778,6 +810,14 @@ class LedgerSessionManager @Inject constructor(
     }
 
     /** Открыть книгу: активная становится локально выбранной, архивная — только чтение. */
+    fun chooseCurrency(book: UUID, code: String) {
+        val uid = currentUid ?: return
+        val family = _state.value as? SessionState.Family ?: return
+        if (book != family.catalog.dataBook || code !in family.catalog.currencies) return
+        selection.saveCurrency(uid, family.familyId, book, code)
+        updateCatalog { if (it.dataBook == book && code in it.currencies) it.copy(currency = code) else it }
+    }
+
     fun showBook(id: UUID) {
         val current = _state.value as? SessionState.Family ?: return
         val uid = currentUid ?: return

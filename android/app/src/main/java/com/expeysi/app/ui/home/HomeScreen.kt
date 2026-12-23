@@ -1,15 +1,8 @@
 package com.expeysi.app.ui.home
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -17,42 +10,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -67,14 +48,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -84,42 +60,24 @@ import com.expeysi.app.data.analysis.CategoryStat
 import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.TransactionEntity
-import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.domain.WindowSums
 import com.expeysi.app.ui.common.DayGroupHeader
-import com.expeysi.app.ui.common.categoriesLabel
 import com.expeysi.app.ui.common.categoryDisplayName
-import com.expeysi.app.ui.common.operationsLabel
 import com.expeysi.app.ui.icons.CategoryIcon
-import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.LocalFinanceColors
-import com.expeysi.app.ui.theme.TopCardShape
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
 
 private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM")
-
-private const val MINUS_SIGN = "\u2212"
-
-private const val TODAY_PERIOD_INDEX = 0
-private const val WEEK_PERIOD_INDEX = 1
-private const val MONTH_PERIOD_INDEX = 2
-
-private val homePeriodLabels = listOf(R.string.home_today, R.string.home_seven_days, R.string.home_thirty_days)
-private val homePeriodDays = listOf(1, 7, 30)
-
-private const val TOP_CATEGORIES_VISIBLE = 3
-private const val VISIBLE_ACCOUNT_CHIPS = 3
 
 data class HomeActions(
     val onMenuClick: () -> Unit,
@@ -179,23 +137,7 @@ fun HomeContent(
     actions: HomeActions,
 ) {
     val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
-    var showScrollToTop by remember { mutableStateOf(false) }
     var balanceSheetOpen by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(listState) {
-        var previousPosition = 0 to 0
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { position ->
-                showScrollToTop = listState.canScrollBackward &&
-                    (
-                        position.first < previousPosition.first ||
-                            position.first == previousPosition.first &&
-                            position.second < previousPosition.second
-                        )
-                previousPosition = position
-            }
-    }
 
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -254,38 +196,7 @@ fun HomeContent(
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    if (showScrollToTop) {
-                        coroutineScope.launch {
-                            val visibleItems = listState.layoutInfo.visibleItemsInfo
-                            val averageItemStride = visibleItems.zipWithNext { first, second ->
-                                second.offset - first.offset
-                            }.average().toFloat().takeIf { it > 0f } ?: visibleItems.first().size.toFloat()
-                            val distance = listState.firstVisibleItemScrollOffset +
-                                listState.firstVisibleItemIndex * averageItemStride
-                            listState.animateScrollBy(
-                                -distance,
-                                animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-                            )
-                            if (listState.canScrollBackward) {
-                                listState.animateScrollToItem(0)
-                            }
-                        }
-                    } else {
-                        actions.onAddClick()
-                    }
-                },
-            ) {
-                Icon(
-                    if (showScrollToTop) Icons.Filled.KeyboardArrowUp else Icons.Filled.Add,
-                    contentDescription = stringResource(
-                        if (showScrollToTop) R.string.home_scroll_to_top else R.string.home_add_transaction,
-                    ),
-                )
-            }
-        },
+        floatingActionButton = { HomeActionButton(listState, actions.onAddClick) },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -519,6 +430,12 @@ fun HomeContent(
         )
     }
 }
+@Composable
+private fun compactFormatter(): (Long) -> String {
+    val million = stringResource(R.string.money_suffix_million)
+    val billion = stringResource(R.string.money_suffix_billion)
+    return { Money.formatCompact(it, million, billion) }
+}
 
 @Composable
 private fun HeroCard(
@@ -531,244 +448,12 @@ private fun HeroCard(
     onBalanceSwitcherClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = TopCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                            Color.Transparent,
-                        ),
-                    ),
-                    shape = TopCardShape,
-                )
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_balance),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                if (selectedBalance != null) {
-                    selectedBalanceChip(
-                        name = selectedBalance.name,
-                        currencyCode = selectedBalance.currencyCode,
-                        onBalanceSwitcherClick = onBalanceSwitcherClick,
-                    )
-                }
-            }
-            Text(
-                text = "${Money.formatAuto(totalBalanceMinor)} $currencySymbol",
-                style = MaterialTheme.typography.displaySmall,
-                color = if (totalBalanceMinor < 0) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-            SingleAccountRow(
-                account = accounts.singleOrNull(),
-                onAccountClick = onAccountClick,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            if (accounts.size > 1) {
-                AccountChipsRow(
-                    accounts = accounts,
-                    onAccountClick = onAccountClick,
-                    onAddAccountClick = onAddAccountClick,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            } else {
-                // Нет единственного счёта (0) или он уже показан строкой выше (1) —
-                // отдельно держим чип быстрого добавления счёта.
-                AddAccountChip(
-                    onClick = onAddAccountClick,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-/** Чип переключателя баланса: имя и код валюты, если его нет в имени. */
-@Composable
-private fun selectedBalanceChip(
-    name: String,
-    currencyCode: String,
-    onBalanceSwitcherClick: () -> Unit,
-) {
-    val chipText = balanceChipText(name, currencyCode)
-    val chipCd = stringResource(R.string.home_select_balance_current, chipText)
-    AssistChip(
-        onClick = onBalanceSwitcherClick,
-        label = {
-            Text(
-                text = chipText,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingIcon = {
-            Icon(
-                Icons.Filled.ArrowDropDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        // Без подложки и обводки: чип растворяется в карточке, подсветка рамки не выбивается.
-        colors = AssistChipDefaults.assistChipColors(containerColor = Color.Transparent),
-        border = null,
-        modifier = Modifier
-            .widthIn(max = 200.dp)
-            .semantics { contentDescription = chipCd },
-    )
-}
-
-/** Текст чипа: «Название» или «Название · КОД», если кода нет в названии. */
-private fun balanceChipText(name: String, currencyCode: String): String {
-    val suffix = chipCurrencyCode(name, currencyCode)
-    return if (suffix.isBlank()) name else "$name · $suffix"
-}
-
-@Composable
-private fun SingleAccountRow(
-    account: AccountBalance?,
-    onAccountClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (account == null) return
-    Row(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable { onAccountClick(account.account.id) }
-            .padding(vertical = 4.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CategoryIcon(account.account.iconKey, account.account.colorKey, size = 24.dp)
-        Text(
-            text = account.account.name,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 8.dp),
-        )
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun AccountChipsRow(
-    accounts: List<AccountBalance>,
-    onAccountClick: (String) -> Unit,
-    onAddAccountClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val millionUnit = stringResource(R.string.money_suffix_million)
-    val billionUnit = stringResource(R.string.money_suffix_billion)
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val visibleAccounts = if (expanded || accounts.size <= VISIBLE_ACCOUNT_CHIPS) {
-        accounts
-    } else {
-        accounts.take(VISIBLE_ACCOUNT_CHIPS)
-    }
-    LazyRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(visibleAccounts, key = { it.account.id }) { balance ->
-            AccountChip(balance = balance, onAccountClick = onAccountClick, millionUnit = millionUnit, billionUnit = billionUnit)
-        }
-        if (!expanded && accounts.size > VISIBLE_ACCOUNT_CHIPS) {
-            item(key = "more-accounts") {
-                AssistChip(
-                    onClick = { expanded = true },
-                    label = {
-                        Text(stringResource(R.string.home_more_accounts, accounts.size - VISIBLE_ACCOUNT_CHIPS))
-                    },
-                )
-            }
-        }
-        item(key = "add-account") {
-            AddAccountChip(onClick = onAddAccountClick)
-        }
-    }
-}
-
-/** Чип быстрого добавления счёта: ведёт на экран создания в выбранном балансе. */
-@Composable
-private fun AddAccountChip(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AssistChip(
-        onClick = onClick,
-        leadingIcon = {
-            Icon(
-                Icons.Filled.Add,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        },
-        label = {
-            Text(
-                text = stringResource(R.string.home_add_account),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun AccountChip(
-    balance: AccountBalance,
-    onAccountClick: (String) -> Unit,
-    millionUnit: String,
-    billionUnit: String,
-) {
-    AssistChip(
-        modifier = Modifier.widthIn(max = 200.dp),
-        onClick = { onAccountClick(balance.account.id) },
-        leadingIcon = {
-            CategoryIcon(
-                balance.account.iconKey,
-                balance.account.colorKey,
-                size = 20.dp,
-            )
-        },
-        label = {
-            Text(
-                text = "${balance.account.name} " +
-                    Money.formatCompact(balance.balanceMinor, millionUnit, billionUnit),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (balance.balanceMinor < 0) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    Color.Unspecified
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+    val format = compactFormatter()
+    BalanceHero(
+        selectedBalance?.let { balanceChipText(it.name, it.currencyCode) },
+        listOf(HomeTotal(stringResource(R.string.accounts_balance_row, Money.formatAuto(totalBalanceMinor), currencySymbol), totalBalanceMinor < 0)),
+        accounts.map { (a, amount) -> HomeAccount(a.id, a.name, a.iconKey, a.colorKey, format(amount), amount < 0) },
+        onAccountClick, onAddAccountClick, onBalanceSwitcherClick, modifier,
     )
 }
 
@@ -782,142 +467,13 @@ private fun PeriodSummaryCard(
     onClick: (TxType, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val financeColors = LocalFinanceColors.current
-    val millionUnit = stringResource(R.string.money_suffix_million)
-    val billionUnit = stringResource(R.string.money_suffix_billion)
-    val periodIndex = when (periodDays) {
-        1 -> TODAY_PERIOD_INDEX
-        7 -> WEEK_PERIOD_INDEX
-        else -> MONTH_PERIOD_INDEX
+    fun WindowSums.selected() = when (periodDays) {
+        1 -> dayMinor
+        7 -> weekMinor
+        else -> monthMinor
     }
-    val days = homePeriodDays[periodIndex]
-    val incomeMinor = when (periodIndex) {
-        TODAY_PERIOD_INDEX -> income.dayMinor
-        WEEK_PERIOD_INDEX -> income.weekMinor
-        else -> income.monthMinor
-    }
-    val expenseMinor = when (periodIndex) {
-        TODAY_PERIOD_INDEX -> expense.dayMinor
-        WEEK_PERIOD_INDEX -> expense.weekMinor
-        else -> expense.monthMinor
-    }
-    val totalMinor = incomeMinor - expenseMinor
-    val totalColor = when {
-        totalMinor == 0L -> MaterialTheme.colorScheme.onSurface
-        totalMinor > 0L -> financeColors.income
-        else -> financeColors.expense
-    }
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = TopCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                homePeriodLabels.forEachIndexed { index, labelRes ->
-                    SegmentedButton(
-                        selected = periodIndex == index,
-                        onClick = { onSelectPeriod(homePeriodDays[index]) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = homePeriodLabels.size),
-                        icon = {},
-                    ) {
-                        Text(stringResource(labelRes))
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryColumn(
-                    title = stringResource(R.string.home_income),
-                    amountMinor = incomeMinor,
-                    text = { amount -> "+${Money.formatCompact(amount, millionUnit, billionUnit)}" },
-                    amountColor = financeColors.income,
-                    onPeriodClick = { onClick(TxType.INCOME, days) },
-                    modifier = Modifier.weight(1f),
-                )
-                SummaryColumn(
-                    title = stringResource(R.string.home_expenses),
-                    amountMinor = expenseMinor,
-                    text = { amount -> "$MINUS_SIGN${Money.formatCompact(amount, millionUnit, billionUnit)}" },
-                    amountColor = financeColors.expense,
-                    onPeriodClick = { onClick(TxType.EXPENSE, days) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.home_total),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                AnimatedAmountText(
-                    amountMinor = totalMinor,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = totalColor,
-                ) { amount ->
-                    amountSignOf(amount) + Money.formatCompact(abs(amount), millionUnit, billionUnit)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryColumn(
-    title: String,
-    amountMinor: Long,
-    text: (Long) -> String,
-    amountColor: Color,
-    onPeriodClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onPeriodClick)
-            .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        AnimatedAmountText(
-            amountMinor = amountMinor,
-            style = MaterialTheme.typography.titleLarge,
-            color = amountColor,
-        ) { amount -> text(amount) }
-    }
-}
-
-@Composable
-private fun AnimatedAmountText(
-    amountMinor: Long,
-    style: TextStyle,
-    color: Color,
-    modifier: Modifier = Modifier,
-    text: (Long) -> String,
-) {
-    AnimatedContent(
-        targetState = amountMinor,
-        modifier = modifier,
-        transitionSpec = {
-            (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 4 }) togetherWith
-                (fadeOut(tween(200)) + slideOutVertically(tween(200)) { it / 4 })
-        },
-        label = "amount-text",
-    ) { amount ->
-        Text(
-            text = text(amount),
-            style = style,
-            color = color,
-        )
-    }
+    PeriodSummary(income.selected(), expense.selected(), periodDays, onSelectPeriod, currencySymbol,
+        { onClick(if (it) TxType.INCOME else TxType.EXPENSE, periodDays) }, compactFormatter(), modifier)
 }
 
 @Composable
@@ -926,125 +482,61 @@ private fun TopExpensesCard(
     onAnalysisClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val millionUnit = stringResource(R.string.money_suffix_million)
-    val billionUnit = stringResource(R.string.money_suffix_billion)
-    val shares = CategoryShares.of(categories.map { it.amountMinor })
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = TopCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClick = onAnalysisClick)
-                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_top_categories),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                categories.take(TOP_CATEGORIES_VISIBLE).forEachIndexed { index, category ->
-                    TopCategoryRow(
-                        category = category,
-                        share = shares.getOrElse(index) { 0f },
-                        millionUnit = millionUnit,
-                        billionUnit = billionUnit,
-                    )
-                }
-            }
-            val rest = categories.drop(TOP_CATEGORIES_VISIBLE)
-            if (rest.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(onClick = onAnalysisClick)
-                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.analysis_more_categories,
-                            categoriesLabel(rest.size),
-                            Money.formatCompact(rest.sumOf { it.amountMinor }, millionUnit, billionUnit),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-    }
+    ExpenseRanking(
+        categories.map { HomeExpense(it.categoryId, categoryDisplayName(it.categoryId, it.name), it.iconKey, it.colorKey, it.amountMinor, it.operationCount) },
+        compactFormatter(), onAnalysisClick = onAnalysisClick, modifier = modifier,
+    )
 }
 
 @Composable
-private fun TopCategoryRow(
-    category: CategoryStat,
-    share: Float,
-    millionUnit: String,
-    billionUnit: String,
-) {
-    val color = CategoryPalette.color(category.colorKey)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        CategoryIcon(category.iconKey, category.colorKey)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = categoryDisplayName(category.categoryId, category.name),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = operationsLabel(category.operationCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LinearProgressIndicator(
-                progress = { share.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
-                    .height(4.dp),
-                color = color,
-                trackColor = color.copy(alpha = 0.18f),
-                strokeCap = StrokeCap.Round,
-                gapSize = 0.dp,
-            )
-        }
-        Text(
-            text = Money.formatCompact(category.amountMinor, millionUnit, billionUnit),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 8.dp),
+internal fun HomeActionButton(listState: androidx.compose.foundation.lazy.LazyListState, onAdd: () -> Unit) {
+    val coroutineScope = rememberCoroutineScope()
+    var showScrollToTop by remember { mutableStateOf(false) }
+
+    LaunchedEffect(listState) {
+        var previousPosition = 0 to 0
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { position ->
+                showScrollToTop = listState.canScrollBackward &&
+                    (
+                        position.first < previousPosition.first ||
+                            position.first == previousPosition.first &&
+                            position.second < previousPosition.second
+                        )
+                previousPosition = position
+            }
+    }
+
+    FloatingActionButton(
+        onClick = {
+            if (showScrollToTop) {
+                coroutineScope.launch {
+                    val visibleItems = listState.layoutInfo.visibleItemsInfo
+                    val averageItemStride = visibleItems.zipWithNext { first, second ->
+                        second.offset - first.offset
+                    }.average().toFloat().takeIf { it > 0f } ?: visibleItems.firstOrNull()?.size?.toFloat() ?: 0f
+                    val distance = listState.firstVisibleItemScrollOffset +
+                        listState.firstVisibleItemIndex * averageItemStride
+                    listState.animateScrollBy(
+                        -distance,
+                        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+                    )
+                    if (listState.canScrollBackward) {
+                        listState.animateScrollToItem(0)
+                    }
+                }
+            } else {
+                onAdd()
+            }
+        },
+    ) {
+        Icon(
+            if (showScrollToTop) Icons.Filled.KeyboardArrowUp else Icons.Filled.Add,
+            contentDescription = stringResource(
+                if (showScrollToTop) R.string.home_scroll_to_top else R.string.home_add_transaction,
+            ),
         )
     }
-}
-
-private fun amountSignOf(value: Long): String = when {
-    value > 0L -> "+"
-    value < 0L -> MINUS_SIGN
-    else -> ""
 }
 
 private val previewHomeActions = HomeActions(

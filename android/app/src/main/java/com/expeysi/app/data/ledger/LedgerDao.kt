@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
+import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
@@ -16,14 +17,37 @@ internal interface LedgerDao {
     @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 AND type LIKE 'DEBT_%' ORDER BY date DESC,id DESC")
     fun observeDebtEvents(book: UUID): Flow<List<EventRow>>
 
+    @Query(
+        "SELECT m.accountId, m.currency, SUM(m.amount) AS net FROM CashRow m " +
+            "WHERE m.book=:book AND (:currency IS NULL OR m.currency=:currency) " +
+            "AND (:account IS NULL OR m.accountId=:account) AND m.eventId IN (SELECT e.id " +
+            JOURNAL_FILTER + ") GROUP BY m.accountId,m.currency ORDER BY net DESC,m.accountId",
+    )
+    fun accountActivity(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean, direction: Direction?, currency: String?): List<AccountActivity>
+
     @Query("SELECT e.* " + JOURNAL_FILTER + " AND (:before IS NULL OR e.date < :before OR (e.date=:before AND e.id<:last)) ORDER BY e.date DESC,e.id DESC LIMIT :limit")
-    fun history(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean, before: Long?, last: UUID?, limit: Int): List<EventRow>
+    fun history(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean, direction: Direction?, before: Long?, last: UUID?, limit: Int, currency: String? = null): List<EventRow>
 
-    @Query("SELECT a.categoryId,a.currency,a.direction,SUM(a.amount) AS total FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId " + REPORT_FILTER + " AND (:category IS NULL OR a.categoryId=:category) AND " + SIDE + " GROUP BY a.categoryId,a.currency,a.direction ORDER BY total DESC")
-    fun reportTotals(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean): List<CategoryTotal>
+    @Query("SELECT a.categoryId,a.currency,a.direction,SUM(a.amount) AS total FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId " + REPORT_FILTER + " AND (:currency IS NULL OR a.currency=:currency) AND (:category IS NULL OR a.categoryId=:category) AND (:direction IS NULL OR a.direction=:direction) AND " + SIDE + " GROUP BY a.categoryId,a.currency,a.direction ORDER BY total DESC")
+    fun reportTotals(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean, direction: Direction?, currency: String? = null): List<CategoryTotal>
 
-    @Query("SELECT m.currency, m.amount<0 AS outgoing, SUM(m.amount) AS total FROM CashRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE e.book=:book AND e.date>=:start AND e.date<:end AND e.deleted=0 AND e.type='TRANSFER' AND (:account IS NULL OR m.accountId=:account) GROUP BY m.currency,m.amount<0")
-    fun transferTotals(book: UUID, start: Long, end: Long, account: UUID?): List<TransferTotal>
+    @Query("SELECT m.currency, m.amount<0 AS outgoing, SUM(m.amount) AS total FROM CashRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE e.book=:book AND e.date>=:start AND e.date<:end AND e.deleted=0 AND e.type='TRANSFER' AND (:account IS NULL OR m.accountId=:account) AND (:currency IS NULL OR m.currency=:currency) GROUP BY m.currency,m.amount<0")
+    fun transferTotals(book: UUID, start: Long, end: Long, account: UUID?, currency: String? = null): List<TransferTotal>
+
+    @Query("""
+        SELECT a.categoryId, COUNT(DISTINCT e.id) AS operations FROM AllocationRow a
+        JOIN EventRow e ON e.book=a.book AND e.id=a.eventId
+        WHERE e.book=:book AND e.deleted=0 AND e.date>=:start AND e.date<:end
+        AND a.currency=:currency AND a.direction='EXPENSE' GROUP BY a.categoryId
+    """)
+    fun expenseCounts(book: UUID, start: Long, end: Long, currency: String): List<ExpenseCount>
+
+    @Query("""
+        SELECT currency FROM AccountRow WHERE book=:book AND deleted=0
+        UNION SELECT a.currency FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId
+        WHERE e.book=:book AND e.deleted=0 ORDER BY currency
+    """)
+    fun observeCurrencies(book: UUID): Flow<List<String>>
 
     @Query("SELECT * FROM CashRow WHERE book=:book AND eventId IN (:ids) ORDER BY rowid")
     fun pageCash(book: UUID, ids: List<UUID>): List<CashRow>

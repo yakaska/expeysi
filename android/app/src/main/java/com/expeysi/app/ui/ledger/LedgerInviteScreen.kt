@@ -46,7 +46,7 @@ fun LedgerInviteScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val copyToClipboard = rememberClipboardCopy()
+    val copyToClipboard = rememberClipboardCopy(sensitive = true)
     val copiedMessage = stringResource(R.string.ledger_invite_copied)
     val clipboardLabel = stringResource(R.string.ledger_invite_code_label)
 

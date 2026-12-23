@@ -229,7 +229,8 @@
     <string name="add_date">Дата</string>
     <string name="add_category">Категория</string>
     <!-- %1$s — символ валюты. -->
-    <string name="add_amount_label">Сумма, %1$s</string>
+<string name="add_amount_label">Сумма, %1$s</string>
+<string name="add_amount_plain">Сумма</string>
     <string name="add_note_label">Комментарий (необязательно)</string>
     <string name="add_title_new">Новая операция</string>
     <string name="add_title_edit">Изменить операцию</string>
@@ -253,7 +254,11 @@
     <string name="add_transfer_rate_direction_cd">Поменять направление курса</string>
     <!-- %1$s — код валюты списания. -->
     <string name="add_transfer_fee">Комиссия, %1$s</string>
-    <string name="add_transfer_add_fee">Добавить комиссию</string>
+<string name="add_transfer_add_fee">Добавить комиссию</string>
+<string name="add_transfer_fee_source">Комиссия списания, %1$s</string>
+<string name="add_transfer_fee_target">Комиссия зачисления, %1$s</string>
+<string name="add_transfer_total_debit">Итого к списанию: %1$s</string>
+<string name="add_transfer_total_credit">Итого к зачислению: %1$s</string>
     <string name="add_transfer_swap_cd">Поменять счета местами</string>
     <string name="add_transfer_error_same_account">Выберите разные счета для перевода</string>
     <string name="add_transfer_error_rate">Курс должен быть больше нуля</string>
@@ -429,33 +434,35 @@
     <string name="accounts_add">Новый счёт</string>
     <string name="accounts_empty_title">Счетов пока нет</string>
     <string name="accounts_empty_body">Создайте счёт, чтобы учитывать деньги в этой книге.</string>
-    <string name="account_new_title">Новый счёт</string>
-    <string name="account_edit_title">Изменить счёт</string>
     <string name="account_create_action">Создать счёт</string>
     <string name="account_currency_fixed_hint">Валюту счёта нельзя изменить после создания.</string>
     <string name="account_opening_hint">Необязательно. Положительный или отрицательный; пусто — ноль.</string>
     <string name="account_opening_error">Введите корректную сумму</string>
     <string name="account_archived_badge">В архиве</string>
     <string name="account_used_hint">Используется в операциях</string>
-    <string name="account_delete_body">Счёт будет удалён из книги. Это возможно только без операций и с нулевым остатком.</string>
+    <string name="account_archive_confirm_title">Архивировать счёт «%1$s»?</string>
+    <string name="account_archive_confirm_text">Счёт останется в итогах и истории, но исчезнет из выбора для новых операций.</string>
+    <string name="account_delete_body">Счёт «%1$s» будет удалён из книги. Возможно это только без операций и с нулевым остатком.</string>
     <string name="account_unavailable_title">Счёт недоступен</string>
     <string name="account_unavailable_body">Этот счёт архивирован или удалён. Верните его перед редактированием.</string>
     <string name="categories_add">Новая категория</string>
     <string name="categories_empty_title">Категорий пока нет</string>
     <string name="categories_empty_body">Создайте категорию дохода или расхода для этой книги.</string>
+    <string name="categories_empty_expense">Расходных категорий пока нет.</string>
+    <string name="categories_empty_income">Доходных категорий пока нет.</string>
     <string name="categories_expense_section">Расходы</string>
     <string name="categories_income_section">Доходы</string>
     <string name="categories_archived_section">В архиве</string>
     <string name="categories_system_badge">Системная</string>
-    <string name="category_new_title">Новая категория</string>
-    <string name="category_edit_title">Изменить категорию</string>
     <string name="category_create_action">Создать категорию</string>
     <string name="category_direction_title">Тип</string>
     <string name="category_direction_expense">Расход</string>
     <string name="category_direction_income">Доход</string>
     <string name="category_system_hint">Системная категория сохраняет роль. Её нельзя архивировать, удалять и менять тип.</string>
     <string name="category_used_hint">Категория используется в операциях, поэтому её тип нельзя изменить. Название, иконку и цвет менять можно.</string>
-    <string name="category_delete_body">Категория будет удалена. Это возможно только для неиспользуемой обычной категории.</string>
+    <string name="category_archive_confirm_title">Архивировать категорию «%1$s»?</string>
+    <string name="category_archive_confirm_text">Категория останется в истории и отчётах, но исчезнет из выбора для новых операций.</string>
+    <string name="category_delete_body">Категория «%1$s» будет удалена. Возможно это только для неиспользуемой категории без системной роли.</string>
     <string name="category_unavailable_title">Категория недоступна</string>
     <string name="category_unavailable_body">Эта категория архивирована или удалена. Верните её перед редактированием.</string>
     <string name="common_list_separator">, </string>
@@ -477,7 +484,9 @@
     <string name="operation_edit_transfer">Изменить перевод</string>
     <string name="operation_add_category">Добавить категорию</string>
     <string name="operation_remove_category_cd">Убрать строку категории</string>
-    <string name="operation_split_categories">Разделить по категориям</string>
+<string name="operation_split_categories">Разделить по категориям</string>
+<string name="operation_single_category">Одна категория</string>
+<string name="operation_preferred_currency_missing">Нет активного счёта в выбранной валюте. Выберите счёт ниже или добавьте новый.</string>
     <string name="operation_split_hint">Распределите сумму по категориям. Суммы долей должны совпадать с общей суммой.</string>
     <string name="operation_unavailable_title">Операция недоступна</string>
     <string name="operation_unavailable_body">Операция удалена или её счёт либо категория архивированы. Её нельзя изменить.</string>
@@ -609,4 +618,10 @@
     <string name="journal_expense">Расходы · %1$s</string>
     <string name="journal_compare_hint">Выберите период для сравнения категорий с предыдущим периодом.</string>
     <string name="journal_fee">Комиссия · %1$s</string>
+    <string name="books_manage">Управление книгами</string>
+    <string name="books_restore_info">Книга в корзине. После восстановления она снова будет доступна семье.</string>
+    <string name="books_trash_family">Переместить «%1$s» в корзину для всей семьи? Книгу можно восстановить вместе со всеми операциями.</string>
+    <string name="history_source_fee">Комиссия при списании</string>
+    <string name="history_target_fee">Комиссия при зачислении</string>
+    <string name="history_net">Изменение за период</string>
 </resources>

@@ -40,6 +40,12 @@ class LedgerSelectionStore @Inject constructor(
         edit.apply()
     }
 
+    fun currency(uid: String, family: String, book: UUID) = prefs.getString("currency.$uid.$family.$book", null)
+
+    fun saveCurrency(uid: String, family: String, book: UUID, code: String) {
+        prefs.edit().putString("currency.$uid.$family.$book", code).apply()
+    }
+
     fun activeBook(uid: String, familyId: String): UUID? = prefs.getString("active.$uid.$familyId", null)
         ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 

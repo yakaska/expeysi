@@ -20,8 +20,12 @@ internal const val SIDE = """
 """
 
 internal const val JOURNAL_FILTER = "FROM EventRow e " + REPORT_FILTER + """
+ AND (:currency IS NULL OR EXISTS (SELECT 1 FROM CashRow c WHERE c.book=e.book AND c.eventId=e.id AND c.currency=:currency)
+ OR (NOT EXISTS (SELECT 1 FROM CashRow c WHERE c.book=e.book AND c.eventId=e.id) AND (
+ EXISTS (SELECT 1 FROM AllocationRow p WHERE p.book=e.book AND p.eventId=e.id AND p.currency=:currency)
+ OR EXISTS (SELECT 1 FROM ClaimRow d WHERE d.book=e.book AND d.eventId=e.id AND d.currency=:currency))))
  AND (:account IS NULL OR EXISTS (SELECT 1 FROM CashRow c WHERE c.book=e.book AND c.eventId=e.id AND c.accountId=:account))
- AND (:category IS NULL OR EXISTS (SELECT 1 FROM AllocationRow a WHERE a.book=e.book AND a.eventId=e.id AND a.categoryId=:category AND
+ AND ((:category IS NULL AND :direction IS NULL) OR EXISTS (SELECT 1 FROM AllocationRow a WHERE a.book=e.book AND a.eventId=e.id AND (:currency IS NULL OR a.currency=:currency) AND (:category IS NULL OR a.categoryId=:category) AND (:direction IS NULL OR a.direction=:direction) AND
 """ + SIDE + "))"
 
 data class TransferTotal(val currency: String, val outgoing: Boolean, val total: Long)
@@ -33,7 +37,12 @@ data class JournalFilter(
     val account: UUID? = null,
     val category: UUID? = null,
     val transfers: Boolean = false,
+    val direction: Direction? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
+    val currency: String? = null,
+    val summaryOnly: Boolean = false,
+    val groupAccounts: Boolean = false,
+    val feedOnly: Boolean = false,
 ) {
     init {
         require((first == null && last == null) || (first != null && last != null && !last.isBefore(first)))
@@ -45,6 +54,10 @@ data class JournalFilter(
 }
 
 data class JournalCursor(val date: Long, val id: UUID)
+data class AccountActivity(val accountId: UUID, val currency: String, val net: Long)
+
+data class ExpenseCount(val categoryId: UUID, val operations: Int)
+
 data class JournalPage(
     val filter: JournalFilter,
     val totals: List<CategoryTotal>,
@@ -53,9 +66,11 @@ data class JournalPage(
     val daily: Map<LocalDate, List<CategoryTotal>>,
     val entries: List<DebtEventSummary>,
     val next: JournalCursor?,
+    val activity: List<AccountActivity> = emptyList(),
+    val counts: Map<UUID, Int> = emptyMap(),
 )
 
-internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID? = null, category: UUID? = null): List<DebtEventSummary> {
+internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID? = null, category: UUID? = null, currency: String? = null): List<DebtEventSummary> {
     if (events.isEmpty()) return emptyList()
     val ids = events.map { it.id }
     val cash = pageCash(book, ids).groupBy { it.eventId }
@@ -64,7 +79,7 @@ internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID
     return events.map { e ->
         val moves = cash[e.id].orEmpty().filter { account == null || it.accountId == account }
         val allocations = parts[e.id].orEmpty().filter { p ->
-            (category == null || p.categoryId == category) &&
+            (currency == null || p.currency == currency) && (category == null || p.categoryId == category) &&
                 (
                     account == null ||
                         moves.any { m ->
@@ -93,19 +108,21 @@ internal suspend fun LedgerDatabase.journal(filter: JournalFilter, cursor: Journ
     require(size in 1..200)
     val dao = dao()
     with(filter) {
-        val rows = dao.history(book, start, end, account, category, transfers, cursor?.date, cursor?.id, size + 1)
-        val entries = dao.project(book, rows.take(size), account, category)
-        fun summary(a: Long, b: Long) = dao.reportTotals(book, a, b, account, category, transfers)
+        val rows = if (summaryOnly) emptyList() else dao.history(book, start, end, account, category, transfers, direction, cursor?.date, cursor?.id, size + 1, currency)
+        val entries = dao.project(book, rows.take(size), account, category, currency)
+        fun summary(a: Long, b: Long) = dao.reportTotals(book, a, b, account, category, transfers, direction, currency)
         // Шапка охватывает и записи за пределами видимой страницы того же дня.
         val days = entries.map { java.time.Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() }.distinct()
         JournalPage(
             filter,
-            summary(start, end),
-            previousStart?.let { summary(it, start) } ?: emptyList(),
-            if (transfers && category == null) dao.transferTotals(book, start, end, account) else emptyList(),
+            if (feedOnly) emptyList() else summary(start, end),
+            previousStart?.takeUnless { summaryOnly }?.let { summary(it, start) } ?: emptyList(),
+            if (transfers && category == null) dao.transferTotals(book, start, end, account, currency) else emptyList(),
             days.associateWith { summary(midnight(it), midnight(it.plusDays(1))) },
             entries,
             if (rows.size > size) entries.last().let { JournalCursor(it.date, it.id) } else null,
+            if (groupAccounts) dao.accountActivity(book, start, end, account, category, transfers, direction, currency) else emptyList(),
+            if (summaryOnly && !groupAccounts && currency != null) dao.expenseCounts(book, start, end, currency).associate { it.categoryId to it.operations } else emptyMap(),
         )
     }
 }

@@ -1,5 +1,13 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.mutableStateOf
+import com.expeysi.app.ui.home.HomeActionButton
+import com.expeysi.app.ui.home.HomeDestination
+import com.expeysi.app.ui.home.HomeNavigationDrawer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
@@ -22,19 +29,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,24 +64,24 @@ import com.expeysi.app.ui.common.asString
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private const val TAB_ACCOUNTS = 1
-private const val TAB_CATEGORIES = 2
-private const val TAB_OPERATIONS = 3
-private const val TAB_DEBTS = 4
-private const val TAB_JOURNAL = 0
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookReaderScreen(
+internal fun BookReaderScreen(
+    onInvite: () -> Unit,
+    onLeaveFamily: () -> Unit,
+    onSignOut: () -> Unit,
     bookId: UUID,
     journal: JournalLoader,
+    eventDetails: EventLoader,
     moreOperations: () -> Unit,
     family: SessionState.Family,
     busy: Boolean,
     error: UiText?,
     onClearError: () -> Unit,
-    onShowBook: (UUID) -> Unit,
-    onCloseBook: () -> Unit,
+    onOpenBook: (UUID) -> Unit,
+    onNewBook: () -> Unit,
+    onManage: () -> Unit,
+    onCurrency: (String) -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onRestoreBook: (UUID) -> Unit,
@@ -103,11 +109,6 @@ fun BookReaderScreen(
     onDeleteParty: (UUID) -> Unit,
     onOffset: () -> Unit,
 ) {
-    DisposableEffect(bookId) {
-        onShowBook(bookId)
-        onDispose { onCloseBook() }
-    }
-
     val catalog = family.catalog
     val activeBook = catalog.active.firstOrNull { it.id == bookId }
     val archivedBook = catalog.archived.firstOrNull { it.id == bookId }
@@ -116,7 +117,113 @@ fun BookReaderScreen(
     val removed = book == null && inTrash
     val missing = book == null && !inTrash
     val readOnly = book?.archived == true
-    var tab by rememberSaveable(bookId) { mutableIntStateOf(TAB_JOURNAL) }
+    var tab by rememberSaveable(bookId) { mutableStateOf(HomeDestination.HOME) }
+    var account by rememberSaveable(bookId) { mutableStateOf<UUID?>(null) }
+    var category by rememberSaveable(bookId) { mutableStateOf<UUID?>(null) }
+    var period by rememberSaveable(bookId) { mutableIntStateOf(0) }
+    var days by rememberSaveable(bookId) { mutableIntStateOf(30) }
+    var adding by rememberSaveable(bookId) { mutableStateOf(false) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
+    var books by remember { mutableStateOf(false) }
+    var currencies by remember { mutableStateOf(false) }
+    // Семейные действия под тремя точками главного экрана: меню и подтверждения.
+    var moreOpen by remember { mutableStateOf(false) }
+    var showLeave by remember { mutableStateOf(false) }
+    var showSignOut by remember { mutableStateOf(false) }
+    if (books) BookPicker(catalog.active, bookId, { books = false }, onOpenBook, onNewBook, onManage)
+    if (currencies) LedgerChoiceDialog(
+        title = stringResource(R.string.book_currency_title),
+        choices = catalog.currencies.map { LedgerChoice(it, it) },
+        selectedKey = catalog.currency.orEmpty(),
+        onSelect = {
+            currencies = false
+            account = null
+            category = null
+            onCurrency(it)
+        },
+        onDismiss = { currencies = false },
+    )
+    val home = tab == HomeDestination.HOME
+    val scope = rememberCoroutineScope()
+    fun navigate(
+        target: HomeDestination,
+        selectedAccount: UUID? = null,
+        selectedCategory: UUID? = null,
+        range: Int = if (target == HomeDestination.COMPARISON) days else 0,
+    ) {
+        if (target == HomeDestination.BOOKS) {
+            onManage()
+            return
+        }
+        account = selectedAccount
+        category = selectedCategory
+        period = range
+        tab = target
+    }
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+    BackHandler(enabled = !home && drawer.isClosed) { navigate(HomeDestination.HOME) }
+    // Меню под тремя точками главного экрана: приглашение, выход из семьи, выход из аккаунта.
+    val moreContent: (@Composable () -> Unit)?
+    if (home && moreOpen) {
+        moreContent = {
+            DropdownMenu(expanded = true, onDismissRequest = { moreOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.invite_title)) },
+                    onClick = {
+                        moreOpen = false
+                        onInvite()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.family_leave_action)) },
+                    onClick = {
+                        moreOpen = false
+                        showLeave = true
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.auth_sign_out_action)) },
+                    onClick = {
+                        moreOpen = false
+                        showSignOut = true
+                    },
+                )
+            }
+        }
+    } else {
+        moreContent = null
+    }
+    if (showLeave) {
+        // Выход из семьи: подтверждение перед командой.
+        ConfirmDialog(
+            title = stringResource(R.string.ledger_family_leave_title),
+            text = stringResource(R.string.ledger_family_leave_confirmation),
+            confirm = stringResource(R.string.family_leave_action),
+            onConfirm = {
+                showLeave = false
+                onLeaveFamily()
+            },
+            onDismiss = { showLeave = false },
+        )
+    }
+    if (showSignOut) {
+        // Выход из аккаунта: подтверждение перед командой.
+        ConfirmDialog(
+            title = stringResource(R.string.auth_sign_out_title),
+            text = stringResource(R.string.auth_sign_out_confirmation),
+            confirm = stringResource(R.string.auth_sign_out_action),
+            onConfirm = {
+                showSignOut = false
+                onSignOut()
+            },
+            onDismiss = { showSignOut = false },
+        )
+    }
+    if (adding && !readOnly && book != null) {
+        AddEntrySheet({ adding = false }, onCreateExpense, onCreateIncome, onCreateTransfer, onAddDebt)
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val errorText = error?.asString()
@@ -128,38 +235,45 @@ fun BookReaderScreen(
         }
     }
 
+    fun closeThen(action: () -> Unit) {
+        scope.launch {
+            drawer.close()
+            action()
+        }
+    }
+    HomeNavigationDrawer(
+        drawerState = drawer,
+        selected = tab,
+        onNavigate = { target -> closeThen { navigate(target) } },
+        familyCode = family.invite.code,
+    ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = book?.name ?: stringResource(R.string.books_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
-                },
+            BookTopBar(
+                title = if (home) book?.name ?: stringResource(R.string.books_title) else stringResource(tab.title),
+                home = home,
+                onMenu = { scope.launch { drawer.open() } },
+                onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
+                onBooks = { books = true },
+                onHistory = { navigate(HomeDestination.HISTORY) },
+                onMore = { moreOpen = true },
+                moreContent = moreContent,
             )
         },
         floatingActionButton = {
-            if (book != null && !readOnly && !busy && (tab == TAB_ACCOUNTS || tab == TAB_CATEGORIES)) {
-                ExtendedFloatingActionButton(
-                    onClick = { if (tab == TAB_ACCOUNTS) onCreateAccount() else onCreateCategory() },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = {
-                        Text(
-                            stringResource(
-                                if (tab == TAB_ACCOUNTS) R.string.accounts_add else R.string.categories_add,
-                            ),
-                        )
-                    },
-                )
+            if (home && book != null && !readOnly && !busy && catalog.bookLoaded) {
+                HomeActionButton(list) { adding = true }
+            } else if (book != null && !readOnly && !busy && (tab == HomeDestination.ACCOUNTS || tab == HomeDestination.CATEGORIES)) {
+                FloatingActionButton(
+                    onClick = { if (tab == HomeDestination.ACCOUNTS) onCreateAccount() else onCreateCategory() },
+                ) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(
+                            if (tab == HomeDestination.ACCOUNTS) R.string.home_add_account else R.string.categories_add_cd,
+                        ),
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -193,42 +307,33 @@ fun BookReaderScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
-                    Tab(selected = tab == TAB_JOURNAL, onClick = { tab = TAB_JOURNAL }, text = { Text(stringResource(R.string.drawer_home)) })
-                    Tab(
-                        selected = tab == TAB_ACCOUNTS,
-                        onClick = { tab = TAB_ACCOUNTS },
-                        text = { Text(stringResource(R.string.references_accounts_tab)) },
-                    )
-                    Tab(
-                        selected = tab == TAB_CATEGORIES,
-                        onClick = { tab = TAB_CATEGORIES },
-                        text = { Text(stringResource(R.string.references_categories_tab)) },
-                    )
-                    Tab(
-                        selected = tab == TAB_OPERATIONS,
-                        onClick = { tab = TAB_OPERATIONS },
-                        text = { Text(stringResource(R.string.references_operations_tab)) },
-                    )
-                    Tab(
-                        selected = tab == TAB_DEBTS,
-                        onClick = { tab = TAB_DEBTS },
-                        text = { Text(stringResource(R.string.references_debts_tab)) },
-                    )
-                }
                 when (tab) {
-                    TAB_JOURNAL -> if (catalog.bookLoaded && catalog.readingBookId == bookId) {
-                        JournalScreen(bookId, catalog, journal)
+                    HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
+                        BookHome(
+                            book, catalog, journal, list, days,
+                            onPeriod = { days = it },
+                            onCurrency = { currencies = true },
+                            onDebts = { navigate(HomeDestination.DEBTS) },
+                            onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
+                            onAddAccount = if (readOnly) null else onCreateAccount,
+                            onSummary = { navigate(if (it) HomeDestination.INCOMES else HomeDestination.EXPENSES, range = days) },
+                            onAnalysis = { navigate(if (it == null) HomeDestination.ANALYSIS else HomeDestination.EXPENSES, selectedCategory = it, range = days) },
+                            onHistory = { navigate(HomeDestination.HISTORY) },
+                            onAdd = if (readOnly) null else ({ adding = true }),
+                            onOperation = onEditOperation,
+                            onDebt = onOpenDebt,
+                        )
                     }
-                    TAB_ACCOUNTS -> AccountsTab(
+                    HomeDestination.ACCOUNTS -> AccountsTab(
                         accounts = catalog.accounts,
                         readOnly = readOnly,
+                        onAccount = { accountId -> navigate(HomeDestination.HISTORY, selectedAccount = accountId) },
                         onEdit = onEditAccount,
                         onArchive = onArchiveAccount,
                         onRestore = onRestoreArchivedAccount,
                         onDelete = onDeleteAccount,
                     )
-                    TAB_CATEGORIES -> CategoriesTab(
+                    HomeDestination.CATEGORIES -> CategoriesTab(
                         categories = catalog.categories,
                         readOnly = readOnly,
                         onEdit = onEditCategory,
@@ -236,7 +341,7 @@ fun BookReaderScreen(
                         onRestore = onRestoreArchivedCategory,
                         onDelete = onDeleteCategory,
                     )
-                    TAB_OPERATIONS -> OperationsTab(
+                    HomeDestination.OPERATIONS -> OperationsTab(
                         operations = catalog.operations,
                         more = catalog.moreOperations,
                         loadMore = moreOperations,
@@ -249,7 +354,7 @@ fun BookReaderScreen(
                         onEdit = onEditOperation,
                         onDelete = onDeleteOperation,
                     )
-                    else -> DebtsTab(
+                    HomeDestination.DEBTS -> DebtsTab(
                         parties = catalog.parties,
                         debts = catalog.debts,
                         readOnly = readOnly,
@@ -262,9 +367,15 @@ fun BookReaderScreen(
                         onDeleteParty = onDeleteParty,
                         onOffset = onOffset,
                     )
+                    else -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
+                        androidx.compose.runtime.key(tab, catalog.currency) {
+                            JournalScreen(bookId, catalog, journal, tab, account, period, category, eventDetails, onEditOperation, onOpenDebt)
+                        }
+                    }
                 }
             }
         }
+    }
     }
 }
 

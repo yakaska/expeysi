@@ -28,12 +28,20 @@ fun DayGroupHeader(
     currencySymbol: String,
     modifier: Modifier = Modifier,
 ) {
-    Text(
-        text = stringResource(
+    DayGroupHeader(
+        stringResource(
             R.string.common_day_header_total,
             dateLabel,
             dayNetTotal(incomeMinor, expenseMinor, currencySymbol),
         ),
+        modifier,
+    )
+}
+
+@Composable
+fun DayGroupHeader(label: String, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         // Отступы (modifier) применяются после фона: плашка закрывает их,

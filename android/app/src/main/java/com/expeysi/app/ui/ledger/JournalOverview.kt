@@ -27,7 +27,7 @@ import com.expeysi.core.ledger.EventType
 import java.util.UUID
 
 @Composable
-private fun money(value: Long, currency: String) = stringResource(R.string.accounts_balance_row, formatMoney(value, currency), currency)
+private fun money(value: Long, currency: String) = homeMoney(value, currency)
 
 @Composable
 private fun AmountLine(label: String, value: String) {
@@ -50,7 +50,7 @@ internal fun JournalOverview(page: JournalPage, catalog: BookCatalog, compare: B
             if (f.category == null && !f.transfers && !compare) {
                 Text(stringResource(R.string.journal_current), style = MaterialTheme.typography.titleMedium)
                 val balances = catalog.currentTotals(f.account)
-                for ((currency, total) in balances.cash) {
+                for ((currency, total) in balances.cash.filterKeys { it == f.currency }) {
                     Text(money(total, currency), style = MaterialTheme.typography.headlineSmall)
                 }
                 for ((currency, total) in balances.receivable) AmountLine(stringResource(R.string.journal_receivable), money(total, currency))
@@ -81,7 +81,7 @@ internal fun JournalOverview(page: JournalPage, catalog: BookCatalog, compare: B
             for (row in section) {
                 val k = row.key
                 Column(Modifier.fillMaxWidth().clickable { select(k.categoryId) }.padding(vertical = 10.dp)) {
-                    AmountLine(categories[k.categoryId]?.name ?: stringResource(R.string.add_category), money(row.current, k.currency))
+                    AmountLine(categories[k.categoryId]?.name ?: stringResource(R.string.category_unavailable_title), money(row.current, k.currency))
                     if (compare && f.first != null) Text(stringResource(R.string.journal_prior, money(row.previous, k.currency)), style = MaterialTheme.typography.bodySmall)
                     LinearProgressIndicator(progress = { row.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
@@ -92,7 +92,7 @@ internal fun JournalOverview(page: JournalPage, catalog: BookCatalog, compare: B
 }
 
 @Composable
-internal fun JournalEntry(entry: DebtEventSummary, catalog: BookCatalog, detail: Boolean) {
+internal fun JournalEntry(entry: DebtEventSummary, catalog: BookCatalog) {
     val title = when (entry.type) {
         EventType.OPENING_BALANCE -> stringResource(R.string.account_opening_balance)
         EventType.INCOME -> stringResource(R.string.home_income)
@@ -103,24 +103,24 @@ internal fun JournalEntry(entry: DebtEventSummary, catalog: BookCatalog, detail:
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.common_day_header_total, title, formatMoment(entry.date)), style = MaterialTheme.typography.titleSmall)
-            if (!detail) {
+            run {
                 for (m in entry.accountMovements) {
-                    val name = catalog.accounts.find { it.id == m.accountId }?.name ?: stringResource(R.string.home_accounts)
+                    val name = catalog.accounts.find { it.id == m.accountId }?.name ?: stringResource(R.string.account_unavailable_title)
                     AmountLine(name, money(m.amountMinor, m.currency))
                 }
             }
             for (part in entry.categoryAllocations) {
-                val name = catalog.categories.find { it.id == part.categoryId }?.name ?: stringResource(R.string.add_category)
+                val name = catalog.categories.find { it.id == part.categoryId }?.name ?: stringResource(R.string.category_unavailable_title)
                 val value = money(part.amountMinor, part.currency)
                 if (part.role != AllocationRole.REGULAR) {
-                    Text(stringResource(R.string.journal_fee, value))
-                } else if (!detail && entry.categoryAllocations.size == 1 && entry.type in setOf(EventType.INCOME, EventType.EXPENSE)) {
+                    AmountLine(stringResource(if (part.role == AllocationRole.SOURCE_FEE) R.string.history_source_fee else R.string.history_target_fee), value)
+                } else if (entry.categoryAllocations.size == 1 && entry.type in setOf(EventType.INCOME, EventType.EXPENSE)) {
                     Text(name)
                 } else {
                     AmountLine(name, value)
                 }
             }
-            if (!detail) {
+            run {
                 for (claim in entry.debtMovements) {
                     val debt = catalog.debts.find { it.id == claim.debtId }
                     val person = catalog.parties.find { it.id == debt?.partyId }
