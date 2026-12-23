@@ -715,7 +715,7 @@ private fun BookCard(
 }
 
 @Composable
-private fun ConfirmDialog(
+internal fun ConfirmDialog(
     title: String,
     text: String,
     confirm: String,

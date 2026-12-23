@@ -3,6 +3,7 @@ package com.expeysi.app.data.ledger
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 import com.expeysi.app.data.AccountSession
+import com.expeysi.core.ledger.Direction
 import com.expeysi.sync.Admission
 import com.expeysi.sync.Kind
 import com.expeysi.sync.MissingReference
@@ -181,21 +182,44 @@ class LedgerSessionManager @Inject constructor(
         combine(observedBook, retryTicks) { bookId, _ -> bookId }.collectLatest { bookId ->
             val generation = observeGeneration.incrementAndGet()
             val loaded = bookId?.let { bookLoaded(dao, it) } ?: false
-            updateCatalog { it.copy(bookLoaded = loaded, bookIssue = null, catalogIssue = null) }
-            val code = appVersionCode()
-            try {
-                val result = session.observe(code, uid, familyId, bookId) { error ->
-                    onSyncStatus(bookId, error, generation)
+            // Смена книги сразу очищает прежние справочники и подписки.
+            updateCatalog {
+                it.copy(
+                    bookLoaded = loaded,
+                    bookIssue = null,
+                    catalogIssue = null,
+                    accounts = emptyList(),
+                    categories = emptyList(),
+                )
+            }
+            coroutineScope {
+                if (bookId != null) {
+                    launch {
+                        dao.observeAccounts(bookId).collect { rows ->
+                            updateCatalog { it.copy(accounts = rows.map { row -> row.summary() }) }
+                        }
+                    }
+                    launch {
+                        dao.observeCategories(bookId).collect { rows ->
+                            updateCatalog { it.copy(categories = rows.map { row -> row.summary() }) }
+                        }
+                    }
                 }
-                when (result) {
-                    Admission.UPDATE -> _state.value = SessionState.UpdateRequired
-                    Admission.FIRST_CONNECTION -> _state.value = SessionState.FirstConnection
-                    Admission.ALLOW -> Unit
+                val code = appVersionCode()
+                try {
+                    val result = session.observe(code, uid, familyId, bookId) { error ->
+                        onSyncStatus(bookId, error, generation)
+                    }
+                    when (result) {
+                        Admission.UPDATE -> _state.value = SessionState.UpdateRequired
+                        Admission.FIRST_CONNECTION -> _state.value = SessionState.FirstConnection
+                        Admission.ALLOW -> Unit
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    onSyncStatus(bookId, e, generation)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                onSyncStatus(bookId, e, generation)
             }
         }
     }
@@ -435,6 +459,82 @@ class LedgerSessionManager @Inject constructor(
     suspend fun trashBook(id: UUID) = bookCommand(id) { store, uid, now -> store.trashBook(uid, now) }
 
     suspend fun restoreTrashedBook(id: UUID) = bookCommand(id) { store, uid, now -> store.restoreTrashedBook(uid, now) }
+
+    suspend fun createAccount(
+        bookId: UUID,
+        name: String,
+        currency: String,
+        iconKey: String,
+        colorKey: String,
+        openingMinor: Long,
+    ): UUID {
+        if (name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        val id = UUID.randomUUID()
+        bookCommand(bookId) { store, uid, now ->
+            store.createAccount(id, name.trim(), currency, iconKey, colorKey, uid, now, openingMinor)
+        }
+        return id
+    }
+
+    suspend fun updateAccount(bookId: UUID, accountId: UUID, name: String, iconKey: String, colorKey: String) {
+        if (name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        bookCommand(bookId) { store, uid, now ->
+            store.updateAccount(accountId, name.trim(), iconKey, colorKey, uid, now)
+        }
+    }
+
+    suspend fun archiveAccount(bookId: UUID, accountId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.archiveAccount(accountId, uid, now)
+    }
+
+    suspend fun restoreArchivedAccount(bookId: UUID, accountId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.restoreArchivedAccount(accountId, uid, now)
+    }
+
+    suspend fun deleteAccount(bookId: UUID, accountId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.deleteAccount(accountId, uid, now)
+    }
+
+    suspend fun createCategory(
+        bookId: UUID,
+        name: String,
+        direction: Direction,
+        iconKey: String,
+        colorKey: String,
+    ): UUID {
+        if (name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        val id = UUID.randomUUID()
+        bookCommand(bookId) { store, uid, now ->
+            store.createCategory(id, name.trim(), direction, iconKey, colorKey, uid, now)
+        }
+        return id
+    }
+
+    suspend fun updateCategory(
+        bookId: UUID,
+        categoryId: UUID,
+        name: String,
+        direction: Direction,
+        iconKey: String,
+        colorKey: String,
+    ) {
+        if (name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        bookCommand(bookId) { store, uid, now ->
+            store.updateCategory(categoryId, name.trim(), direction, iconKey, colorKey, uid, now)
+        }
+    }
+
+    suspend fun archiveCategory(bookId: UUID, categoryId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.archiveCategory(categoryId, uid, now)
+    }
+
+    suspend fun restoreArchivedCategory(bookId: UUID, categoryId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.restoreArchivedCategory(categoryId, uid, now)
+    }
+
+    suspend fun deleteCategory(bookId: UUID, categoryId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.deleteCategory(categoryId, uid, now)
+    }
 
     /** Открыть книгу: активная становится локально выбранной, архивная — только чтение. */
     fun showBook(id: UUID) {

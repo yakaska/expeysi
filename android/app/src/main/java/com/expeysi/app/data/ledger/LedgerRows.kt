@@ -173,3 +173,16 @@ data class CursorRow(
 data class AmountTotal(val currency: String, val total: Long)
 
 data class CategoryTotal(val categoryId: UUID, val direction: Direction, val currency: String, val total: Long)
+
+/** Счёт с вычисляемым остатком и признаком использования в неудалённых событиях. */
+data class AccountWithBalance(
+    @Embedded val account: AccountRow,
+    val balance: Long,
+    val used: Boolean,
+)
+
+/** Категория с признаком использования в распределениях неудалённых событий. */
+data class CategoryWithUsage(
+    @Embedded val category: CategoryRow,
+    val used: Boolean,
+)

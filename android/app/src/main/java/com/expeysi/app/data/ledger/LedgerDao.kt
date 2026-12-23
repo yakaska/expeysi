@@ -139,6 +139,47 @@ internal interface LedgerDao {
     @Query("SELECT * FROM CursorRow WHERE scope=:scope")
     fun cursors(scope: String): List<CursorRow>
 
+    @Query(
+        """
+        SELECT a.*,
+            COALESCE((
+                SELECT SUM(m.amount) FROM CashRow m
+                JOIN EventRow e ON e.book = m.book AND e.id = m.eventId
+                WHERE m.book = a.book AND m.accountId = a.id AND e.deleted = 0
+            ), 0) AS balance,
+            EXISTS(
+                SELECT 1 FROM CashRow m
+                JOIN EventRow e ON e.book = m.book AND e.id = m.eventId
+                WHERE m.book = a.book AND m.accountId = a.id AND e.deleted = 0
+            ) AS used
+        FROM AccountRow a
+        WHERE a.book = :book AND a.deleted = 0
+        ORDER BY a.name COLLATE NOCASE, a.id
+        """,
+    )
+    fun observeAccounts(book: UUID): Flow<List<AccountWithBalance>>
+
+    @Query(
+        """
+        SELECT c.*,
+            EXISTS(
+                SELECT 1 FROM AllocationRow a
+                JOIN EventRow e ON e.book = a.book AND e.id = a.eventId
+                WHERE a.book = c.book AND a.categoryId = c.id AND e.deleted = 0
+            ) AS used
+        FROM CategoryRow c
+        WHERE c.book = :book AND c.deleted = 0
+        ORDER BY c.direction, c.name COLLATE NOCASE, c.id
+        """,
+    )
+    fun observeCategories(book: UUID): Flow<List<CategoryWithUsage>>
+
+    @Query("SELECT * FROM AccountRow WHERE book = :book AND deleted = 0 AND archived = 0 ORDER BY name COLLATE NOCASE, id")
+    fun selectableAccounts(book: UUID): List<AccountRow>
+
+    @Query("SELECT * FROM CategoryRow WHERE book = :book AND deleted = 0 AND archived = 0 ORDER BY direction, name COLLATE NOCASE, id")
+    fun selectableCategories(book: UUID): List<CategoryRow>
+
     @Query("SELECT * FROM AccountRow WHERE book=:book AND deleted=0")
     fun accounts(book: UUID): List<AccountRow>
 

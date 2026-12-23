@@ -150,6 +150,8 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
             arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
         ) { entry ->
             val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
             val id = entry.arguments?.getString("bookId")?.toUuid()
             if (id == null) {
                 LedgerUnavailableScreen(
@@ -161,11 +163,164 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 BookReaderScreen(
                     bookId = id,
                     family = family,
+                    busy = busy,
+                    error = error,
+                    onClearError = viewModel::clearError,
                     onShowBook = viewModel::showBook,
                     onCloseBook = viewModel::closeBook,
                     onBack = ::back,
                     onRetry = viewModel::retry,
-                    onRestore = viewModel::restoreArchivedBook,
+                    onRestoreBook = viewModel::restoreArchivedBook,
+                    onCreateAccount = { navController.navigate("book/$id/accounts/new") },
+                    onEditAccount = { accountId ->
+                        navController.navigate("book/$id/accounts/$accountId/edit")
+                    },
+                    onArchiveAccount = { accountId -> viewModel.archiveAccount(id, accountId) },
+                    onRestoreArchivedAccount = { accountId -> viewModel.restoreArchivedAccount(id, accountId) },
+                    onDeleteAccount = { accountId -> viewModel.deleteAccount(id, accountId) },
+                    onCreateCategory = { navController.navigate("book/$id/categories/new") },
+                    onEditCategory = { categoryId ->
+                        navController.navigate("book/$id/categories/$categoryId/edit")
+                    },
+                    onArchiveCategory = { categoryId -> viewModel.archiveCategory(id, categoryId) },
+                    onRestoreArchivedCategory = { categoryId ->
+                        viewModel.restoreArchivedCategory(id, categoryId)
+                    },
+                    onDeleteCategory = { categoryId -> viewModel.deleteCategory(id, categoryId) },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/accounts/new",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                AccountFormScreen(
+                    account = null,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { name, currency, iconKey, colorKey, openingMinor ->
+                        viewModel.createAccount(book.id, name, currency, iconKey, colorKey, openingMinor) {
+                            navController.popBackStack()
+                        }
+                    },
+                    onUpdate = { _, _, _ -> },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/accounts/{accountId}/edit",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("accountId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val accountId = entry.arguments?.getString("accountId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val account = accountId?.let { wanted ->
+                family.catalog.accounts.firstOrNull { it.id == wanted && !it.archived }
+            }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else if (account == null) {
+                LedgerUnavailableScreen(
+                    title = stringResource(R.string.account_unavailable_title),
+                    body = stringResource(R.string.account_unavailable_body),
+                    onBack = ::back,
+                )
+            } else {
+                AccountFormScreen(
+                    account = account,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { _, _, _, _, _ -> },
+                    onUpdate = { name, iconKey, colorKey ->
+                        viewModel.updateAccount(book.id, account.id, name, iconKey, colorKey) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/categories/new",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                CategoryFormScreen(
+                    category = null,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { name, direction, iconKey, colorKey ->
+                        viewModel.createCategory(book.id, name, direction, iconKey, colorKey) {
+                            navController.popBackStack()
+                        }
+                    },
+                    onUpdate = { _, _, _, _ -> },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/categories/{categoryId}/edit",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("categoryId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val categoryId = entry.arguments?.getString("categoryId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val category = categoryId?.let { wanted ->
+                family.catalog.categories.firstOrNull { it.id == wanted && !it.archived }
+            }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else if (category == null) {
+                LedgerUnavailableScreen(
+                    title = stringResource(R.string.category_unavailable_title),
+                    body = stringResource(R.string.category_unavailable_body),
+                    onBack = ::back,
+                )
+            } else {
+                CategoryFormScreen(
+                    category = category,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { _, _, _, _ -> },
+                    onUpdate = { name, direction, iconKey, colorKey ->
+                        viewModel.updateCategory(book.id, category.id, name, direction, iconKey, colorKey) {
+                            navController.popBackStack()
+                        }
+                    },
                 )
             }
         }

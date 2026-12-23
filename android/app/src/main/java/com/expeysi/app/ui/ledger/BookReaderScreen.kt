@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Sync
@@ -22,15 +23,27 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -40,19 +53,37 @@ import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
-import com.expeysi.app.ui.icons.BalanceIcon
+import com.expeysi.app.ui.common.UiText
+import com.expeysi.app.ui.common.asString
+import kotlinx.coroutines.launch
 import java.util.UUID
+
+private const val TAB_ACCOUNTS = 0
+private const val TAB_CATEGORIES = 1
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookReaderScreen(
     bookId: UUID,
     family: SessionState.Family,
+    busy: Boolean,
+    error: UiText?,
+    onClearError: () -> Unit,
     onShowBook: (UUID) -> Unit,
     onCloseBook: () -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onRestore: (UUID) -> Unit,
+    onRestoreBook: (UUID) -> Unit,
+    onCreateAccount: () -> Unit,
+    onEditAccount: (UUID) -> Unit,
+    onArchiveAccount: (UUID) -> Unit,
+    onRestoreArchivedAccount: (UUID) -> Unit,
+    onDeleteAccount: (UUID) -> Unit,
+    onCreateCategory: () -> Unit,
+    onEditCategory: (UUID) -> Unit,
+    onArchiveCategory: (UUID) -> Unit,
+    onRestoreArchivedCategory: (UUID) -> Unit,
+    onDeleteCategory: (UUID) -> Unit,
 ) {
     DisposableEffect(bookId) {
         onShowBook(bookId)
@@ -66,6 +97,18 @@ fun BookReaderScreen(
     val inTrash = catalog.trash.any { it.id == bookId }
     val removed = book == null && inTrash
     val missing = book == null && !inTrash
+    val readOnly = book?.archived == true
+    var tab by rememberSaveable(bookId) { mutableIntStateOf(TAB_ACCOUNTS) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val errorText = error?.asString()
+
+    LaunchedEffect(errorText) {
+        if (errorText != null) {
+            onClearError()
+            snackbarScope.launch { snackbarHostState.showSnackbar(errorText) }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -86,69 +129,122 @@ fun BookReaderScreen(
                 },
             )
         },
+        floatingActionButton = {
+            if (book != null && !readOnly && !busy) {
+                ExtendedFloatingActionButton(
+                    onClick = { if (tab == TAB_ACCOUNTS) onCreateAccount() else onCreateCategory() },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (tab == TAB_ACCOUNTS) R.string.accounts_add else R.string.categories_add,
+                            ),
+                        )
+                    },
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            when {
-                removed -> ReaderMessage(
-                    title = stringResource(R.string.book_removed_title),
-                    body = stringResource(R.string.book_removed_body),
-                    onBack = onBack,
-                )
-                missing || book == null -> ReaderMessage(
-                    title = stringResource(R.string.book_not_found_title),
-                    body = stringResource(R.string.book_not_found_body),
-                    onBack = onBack,
-                )
-                else -> {
-                    BalanceIcon(
-                        name = book.name,
-                        iconKey = book.iconKey,
-                        colorKey = book.colorKey,
-                        size = 72.dp,
-                    )
-                    Text(
-                        text = book.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (book.archived) {
-                        ReaderNotice(
-                            icon = Icons.Outlined.Lock,
-                            title = stringResource(R.string.book_archived_title),
-                            body = stringResource(R.string.book_archived_body),
-                        )
-                        OutlinedButton(onClick = { onRestore(book.id) }) {
-                            Text(stringResource(R.string.book_restore_action))
-                        }
-                        Text(
-                            text = stringResource(R.string.book_reader_placeholder_archived),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.book_reader_placeholder_active),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+        when {
+            removed -> ReaderMessage(
+                title = stringResource(R.string.book_removed_title),
+                body = stringResource(R.string.book_removed_body),
+                onBack = onBack,
+                modifier = Modifier.padding(innerPadding),
+            )
+            missing || book == null -> ReaderMessage(
+                title = stringResource(R.string.book_not_found_title),
+                body = stringResource(R.string.book_not_found_body),
+                onBack = onBack,
+                modifier = Modifier.padding(innerPadding),
+            )
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                if (book.archived) {
+                    ArchiveBanner(onRestore = { onRestoreBook(book.id) })
+                }
+                if (!catalog.bookLoaded || catalog.bookIssue != null) {
                     SyncStatus(
                         loaded = catalog.bookLoaded,
                         issue = catalog.bookIssue,
                         onRetry = onRetry,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
+                TabRow(selectedTabIndex = tab) {
+                    Tab(
+                        selected = tab == TAB_ACCOUNTS,
+                        onClick = { tab = TAB_ACCOUNTS },
+                        text = { Text(stringResource(R.string.references_accounts_tab)) },
+                    )
+                    Tab(
+                        selected = tab == TAB_CATEGORIES,
+                        onClick = { tab = TAB_CATEGORIES },
+                        text = { Text(stringResource(R.string.references_categories_tab)) },
+                    )
+                }
+                if (tab == TAB_ACCOUNTS) {
+                    AccountsTab(
+                        accounts = catalog.accounts,
+                        readOnly = readOnly,
+                        onEdit = onEditAccount,
+                        onArchive = onArchiveAccount,
+                        onRestore = onRestoreArchivedAccount,
+                        onDelete = onDeleteAccount,
+                    )
+                } else {
+                    CategoriesTab(
+                        categories = catalog.categories,
+                        readOnly = readOnly,
+                        onEdit = onEditCategory,
+                        onArchive = onArchiveCategory,
+                        onRestore = onRestoreArchivedCategory,
+                        onDelete = onDeleteCategory,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArchiveBanner(onRestore: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                Icons.Outlined.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                text = stringResource(R.string.book_archived_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.book_archived_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                textAlign = TextAlign.Center,
+            )
+            OutlinedButton(onClick = onRestore) {
+                Text(stringResource(R.string.book_restore_action))
             }
         }
     }
@@ -159,6 +255,7 @@ private fun SyncStatus(
     loaded: Boolean,
     issue: LoadIssue?,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val textRes = when {
         issue == LoadIssue.NO_CONNECTION && loaded -> R.string.book_sync_offline
@@ -169,12 +266,12 @@ private fun SyncStatus(
         else -> R.string.book_sync_loading
     }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -215,65 +312,43 @@ private fun SyncStatus(
 }
 
 @Composable
-private fun ReaderNotice(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    body: String,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
 private fun ReaderMessage(
     title: String,
     body: String,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Spacer(modifier = Modifier.height(24.dp))
-    Icon(
-        imageVector = Icons.Outlined.CloudOff,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(56.dp),
-    )
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center,
-    )
-    Text(
-        text = body,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Button(onClick = onBack) {
-        Text(stringResource(R.string.books_back_action))
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Spacer(modifier = Modifier.height(24.dp))
+        Icon(
+            imageVector = Icons.Outlined.CloudOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Button(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) {
+            Text(stringResource(R.string.books_back_action))
+        }
     }
 }

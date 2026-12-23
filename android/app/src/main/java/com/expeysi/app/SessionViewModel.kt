@@ -8,6 +8,7 @@ import com.expeysi.app.data.ledger.LedgerSessionManager
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.data.ledger.Template
 import com.expeysi.app.ui.common.UiText
+import com.expeysi.core.ledger.Direction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +75,80 @@ class SessionViewModel @Inject constructor(
     fun trashBook(id: UUID) = launchOperation { manager.trashBook(id) }
 
     fun restoreTrashedBook(id: UUID) = launchOperation { manager.restoreTrashedBook(id) }
+
+    fun createAccount(
+        bookId: UUID,
+        name: String,
+        currency: String,
+        iconKey: String,
+        colorKey: String,
+        openingMinor: Long,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.createAccount(bookId, name, currency, iconKey, colorKey, openingMinor)
+        onSuccess()
+    }
+
+    fun updateAccount(
+        bookId: UUID,
+        accountId: UUID,
+        name: String,
+        iconKey: String,
+        colorKey: String,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.updateAccount(bookId, accountId, name, iconKey, colorKey)
+        onSuccess()
+    }
+
+    fun archiveAccount(bookId: UUID, accountId: UUID) = launchOperation {
+        manager.archiveAccount(bookId, accountId)
+    }
+
+    fun restoreArchivedAccount(bookId: UUID, accountId: UUID) = launchOperation {
+        manager.restoreArchivedAccount(bookId, accountId)
+    }
+
+    fun deleteAccount(bookId: UUID, accountId: UUID) = launchOperation {
+        manager.deleteAccount(bookId, accountId)
+    }
+
+    fun createCategory(
+        bookId: UUID,
+        name: String,
+        direction: Direction,
+        iconKey: String,
+        colorKey: String,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.createCategory(bookId, name, direction, iconKey, colorKey)
+        onSuccess()
+    }
+
+    fun updateCategory(
+        bookId: UUID,
+        categoryId: UUID,
+        name: String,
+        direction: Direction,
+        iconKey: String,
+        colorKey: String,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.updateCategory(bookId, categoryId, name, direction, iconKey, colorKey)
+        onSuccess()
+    }
+
+    fun archiveCategory(bookId: UUID, categoryId: UUID) = launchOperation {
+        manager.archiveCategory(bookId, categoryId)
+    }
+
+    fun restoreArchivedCategory(bookId: UUID, categoryId: UUID) = launchOperation {
+        manager.restoreArchivedCategory(bookId, categoryId)
+    }
+
+    fun deleteCategory(bookId: UUID, categoryId: UUID) = launchOperation {
+        manager.deleteCategory(bookId, categoryId)
+    }
 
     fun showBook(id: UUID) = manager.showBook(id)
 

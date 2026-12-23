@@ -183,6 +183,45 @@ class LedgerSessionManagerTest {
     }
 
     @Test
+    fun referencesFollowObservedBookAndAreClearedOnSwitch() = runBlocking(Dispatchers.IO) {
+        create()
+        awaitState { it is SessionState.FamilyRequired }
+        val invite = manager!!.createFamily()
+        awaitFamily()
+        val first = manager!!.createBook("First", "wallet", "orange", true, "RUB", seedTemplates(app), listOf("Cash", "Card"))
+        val second = manager!!.createBook("Second", "star", "blue", false, "RUB", seedTemplates(app), emptyList())
+        waitUntil { cloud.has(Stream(Kind.BOOK), first) && cloud.has(Stream(Kind.BOOK), second) }
+        awaitState { it is SessionState.Family && it.catalog.active.size == 2 }
+
+        manager!!.showBook(first)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == first &&
+                it.catalog.accounts.size == 2 &&
+                it.catalog.categories.size == 13
+        }
+        assertEquals(2, provider.open(userA, invite.familyId).dao().accounts(first).size)
+        manager!!.createAccount(first, "Extra", "USD", "savings", "green", 0)
+        awaitState { it is SessionState.Family && it.catalog.accounts.size == 3 }
+        assertEquals(3, provider.open(userA, invite.familyId).dao().accounts(first).size)
+
+        // Переключение книги очищает справочники прежней книги и загружает только новую.
+        manager!!.showBook(second)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == second &&
+                it.catalog.accounts.isEmpty() &&
+                it.catalog.categories.size == 13
+        }
+        assertEquals(3, provider.open(userA, invite.familyId).dao().accounts(first).size)
+        assertEquals(0, provider.open(userA, invite.familyId).dao().accounts(second).size)
+
+        manager!!.showBook(first)
+        awaitState { it is SessionState.Family && it.catalog.readingBookId == first && it.catalog.accounts.size == 3 }
+        Unit
+    }
+
+    @Test
     fun pendingSyncSurvivesBookSwitchAndIsSentOnRetry() = runBlocking(Dispatchers.IO) {
         val (familyId, first) = createFamilyAndBook()
         manager!!.showBook(first)

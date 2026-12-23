@@ -63,11 +63,30 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
             LedgerMoney(0, currency)
             accountNames.forEachIndexed { index, title ->
                 val key = if (index == 0) "cash" else "card"
-                dao.put(AccountRow(book, seed("account/$key"), revision(), title, currency))
+                val icon = if (index == 0) "payments" else "credit_card"
+                val color = if (index == 0) "amber" else "blue"
+                dao.put(AccountRow(book, seed("account/$key"), revision(), title, currency, icon, color))
             }
         }
         true
     }
+
+    /** Следующая версия строки; pending-группа сохраняется до подтверждения. */
+    private fun nextRevision(
+        old: Revision,
+        user: String,
+        time: Long,
+        deleted: Boolean = old.deleted,
+    ): Revision = old.copy(
+        updatedAt = maxOf(time, Math.addExact(old.updatedAt, 1L)),
+        updatedBy = user,
+        deleted = deleted,
+        pendingSync = true,
+        mutationId = UUID.randomUUID(),
+        changeGroupId = old.changeGroupId?.takeIf { old.pendingSync },
+        syncedSeconds = null,
+        syncedNanos = null,
+    )
 
     /** Новая ревизия книги; pending-группа первого посева сохраняется до её подтверждения. */
     private fun nextBook(
@@ -80,18 +99,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         iconKey: String = row.iconKey,
         colorKey: String = row.colorKey,
     ): BookRow {
-        val old = row.revision
-        val pendingGroup = old.changeGroupId?.takeIf { old.pendingSync }
-        val revision = old.copy(
-            updatedAt = maxOf(time, Math.addExact(old.updatedAt, 1L)),
-            updatedBy = user,
-            deleted = deleted,
-            pendingSync = true,
-            mutationId = UUID.randomUUID(),
-            changeGroupId = pendingGroup,
-            syncedSeconds = null,
-            syncedNanos = null,
-        )
+        val revision = nextRevision(row.revision, user, time, deleted)
         return row.copy(name = name, iconKey = iconKey, colorKey = colorKey, archived = archived, revision = revision)
     }
 
@@ -132,6 +140,134 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         val row = existingBook()
         require(row.revision.deleted && allowed(member(user), Action.RESTORE, row.archived, row.revision.deleted))
         dao.put(nextBook(row, user, time, deleted = false))
+    }
+
+    suspend fun createAccount(
+        id: UUID,
+        name: String,
+        currency: String,
+        iconKey: String,
+        colorKey: String,
+        user: String,
+        time: Long,
+        openingMinor: Long = 0L,
+    ): Boolean = db.withTransaction {
+        writable()
+        require(name.isNotBlank() && user.isNotBlank() && dao.account(book, id) == null)
+        LedgerMoney(0, currency)
+        val group = UUID.randomUUID()
+        dao.put(AccountRow(book, id, Revision(time, user, changeGroupId = group), name, currency, iconKey, colorKey))
+        if (openingMinor != 0L) {
+            val factory = EventFactory(book, listOf(LedgerAccount(id, book, currency)), emptyList())
+            val header = EventHeader(book, Instant.ofEpochMilli(time), Instant.ofEpochMilli(time), user)
+            replace(factory.opening(header, id, LedgerMoney(openingMinor, currency)), group)
+        }
+        true
+    }
+
+    suspend fun updateAccount(id: UUID, name: String, iconKey: String, colorKey: String, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(name.isNotBlank() && user.isNotBlank())
+        val row = requireNotNull(dao.account(book, id))
+        require(allowed(member(user), Action.WRITE, row.archived, row.revision.deleted))
+        dao.put(row.copy(name = name, iconKey = iconKey, colorKey = colorKey, revision = nextRevision(row.revision, user, time)))
+    }
+
+    suspend fun archiveAccount(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.account(book, id))
+        require(allowed(member(user), Action.ARCHIVE, row.archived, row.revision.deleted))
+        dao.put(row.copy(archived = true, revision = nextRevision(row.revision, user, time)))
+    }
+
+    suspend fun restoreArchivedAccount(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.account(book, id))
+        require(!row.revision.deleted && allowed(member(user), Action.RESTORE, row.archived, row.revision.deleted))
+        dao.put(row.copy(archived = false, revision = nextRevision(row.revision, user, time)))
+    }
+
+    suspend fun deleteAccount(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.account(book, id))
+        require(allowed(member(user), Action.DELETE, row.archived, row.revision.deleted))
+        require(!dao.usesAccount(book, id)) { "Account is used by events" }
+        require(dao.balance(book, id) == 0L) { "Account balance is not zero" }
+        dao.put(row.copy(revision = nextRevision(row.revision, user, time, deleted = true)))
+    }
+
+    suspend fun createCategory(
+        id: UUID,
+        name: String,
+        direction: Direction,
+        iconKey: String,
+        colorKey: String,
+        user: String,
+        time: Long,
+    ): Boolean = db.withTransaction {
+        writable()
+        require(name.isNotBlank() && user.isNotBlank() && dao.category(book, id) == null)
+        dao.put(CategoryRow(book, id, Revision(time, user), name, direction, CategoryRole.NONE, iconKey, colorKey))
+        true
+    }
+
+    suspend fun updateCategory(
+        id: UUID,
+        name: String,
+        direction: Direction,
+        iconKey: String,
+        colorKey: String,
+        user: String,
+        time: Long,
+    ) = db.withTransaction {
+        writable()
+        require(name.isNotBlank() && user.isNotBlank())
+        val row = requireNotNull(dao.category(book, id))
+        require(allowed(member(user), Action.WRITE, row.archived, row.revision.deleted))
+        if (row.role != CategoryRole.NONE) {
+            require(direction == row.direction) { "System category direction is immutable" }
+        } else if (direction != row.direction) {
+            require(!dao.usesCategory(book, id)) { "Category is used by events" }
+        }
+        dao.put(
+            row.copy(
+                name = name,
+                direction = direction,
+                iconKey = iconKey,
+                colorKey = colorKey,
+                revision = nextRevision(row.revision, user, time),
+            ),
+        )
+    }
+
+    suspend fun archiveCategory(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.category(book, id))
+        require(allowed(member(user), Action.ARCHIVE, row.archived, row.revision.deleted))
+        require(row.role == CategoryRole.NONE) { "System category cannot be archived" }
+        dao.put(row.copy(archived = true, revision = nextRevision(row.revision, user, time)))
+    }
+
+    suspend fun restoreArchivedCategory(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.category(book, id))
+        require(!row.revision.deleted && allowed(member(user), Action.RESTORE, row.archived, row.revision.deleted))
+        dao.put(row.copy(archived = false, revision = nextRevision(row.revision, user, time)))
+    }
+
+    suspend fun deleteCategory(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.category(book, id))
+        require(allowed(member(user), Action.DELETE, row.archived, row.revision.deleted))
+        require(row.role == CategoryRole.NONE) { "System category cannot be deleted" }
+        require(!dao.usesCategory(book, id)) { "Category is used by events" }
+        dao.put(row.copy(revision = nextRevision(row.revision, user, time, deleted = true)))
     }
 
     private fun writable() {
