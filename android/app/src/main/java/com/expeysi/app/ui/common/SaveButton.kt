@@ -1,5 +1,6 @@
 package com.expeysi.app.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ fun SaveButton(
     onClick: () -> Unit,
     onDisabledClick: () -> Unit,
     modifier: Modifier = Modifier,
+    @StringRes textRes: Int = R.string.common_save,
 ) {
     Box(modifier = modifier) {
         Button(
@@ -29,7 +31,7 @@ fun SaveButton(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.common_save))
+            Text(stringResource(textRes))
         }
         if (!enabled) {
             // Тап по неактивной кнопке доходит до [onDisabledClick], минуя disabled-состояние.

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
 import com.expeysi.core.ledger.EventType
+import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 @Dao
@@ -131,6 +132,12 @@ internal interface LedgerDao {
 
     @Query("SELECT * FROM BookRow WHERE deleted=:deleted AND archived=:archived")
     fun books(deleted: Boolean = false, archived: Boolean = false): List<BookRow>
+
+    @Query("SELECT * FROM BookRow ORDER BY name COLLATE NOCASE, id")
+    fun observeBooks(): Flow<List<BookRow>>
+
+    @Query("SELECT * FROM CursorRow WHERE scope=:scope")
+    fun cursors(scope: String): List<CursorRow>
 
     @Query("SELECT * FROM AccountRow WHERE book=:book AND deleted=0")
     fun accounts(book: UUID): List<AccountRow>

@@ -28,21 +28,32 @@ internal class RoomReplica(private val db: LedgerDatabase, private val user: Str
     }
 
     override suspend fun pending(): List<Record> = db.withTransaction {
-        val first = dao.firstBook()?.wire()
-            ?: dao.firstAccount()?.wire()
+        val book = dao.firstBook()
+        if (book != null) {
+            val record = book.wire()
+            // Архивную или удалённую книгу отправляем отдельно: правила не разрешают
+            // писать её содержимое, а ожидающие дочерние записи должны пережить
+            // восстановление книги и не блокировать отправку книги.
+            if (book.archived || book.revision.deleted) return@withTransaction listOf(record)
+            val group = record.group?.let(UUID::fromString) ?: return@withTransaction listOf(record)
+            return@withTransaction groupRecords(group)
+        }
+        val first = dao.firstAccount()?.wire()
             ?: dao.firstCategory()?.wire()
             ?: dao.firstParty()?.wire()
             ?: dao.firstDebt()?.wire()
             ?: dao.firstEvent()?.wire(dao) ?: return@withTransaction emptyList()
         val group = first.group?.let(UUID::fromString) ?: return@withTransaction listOf(first)
-        buildList {
-            dao.groupBook(group).forEach { add(it.wire()) }
-            dao.groupAccount(group).forEach { add(it.wire()) }
-            dao.groupCategory(group).forEach { add(it.wire()) }
-            dao.groupParty(group).forEach { add(it.wire()) }
-            dao.groupDebt(group).forEach { add(it.wire()) }
-            dao.groupEvent(group).forEach { add(it.wire(dao)) }
-        }
+        groupRecords(group)
+    }
+
+    private fun groupRecords(group: UUID): List<Record> = buildList {
+        dao.groupBook(group).forEach { add(it.wire()) }
+        dao.groupAccount(group).forEach { add(it.wire()) }
+        dao.groupCategory(group).forEach { add(it.wire()) }
+        dao.groupParty(group).forEach { add(it.wire()) }
+        dao.groupDebt(group).forEach { add(it.wire()) }
+        dao.groupEvent(group).forEach { add(it.wire(dao)) }
     }
 
     override suspend fun confirm(records: List<Record>) {

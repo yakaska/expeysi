@@ -16,6 +16,7 @@ const {
   documentId,
   startAt,
   limit,
+  deleteDoc,
 } = require("firebase/firestore");
 const { randomUUID } = require("node:crypto");
 const assert = require("node:assert/strict");
@@ -173,6 +174,128 @@ async function main() {
     assert.equal(await measure("five"), 205);
     assert.equal(await measure("return"), 5);
     console.log("S11 OK");
+
+    // Этап 5: создание семьи и первого участника одним batch, секрет приглашения,
+    // одинаковые права участников, архив/корзина и запрет доступа постороннему.
+    const c = db("c"),
+      d = db("d"),
+      e = db("e");
+    const family5 = "families/stage5family";
+    const invite5 = randomUUID();
+    const book5 = family5 + "/ledgers/book5";
+    const account5 = book5 + "/accounts/a5";
+    const valueFor = (updatedAt, who, extra = {}) =>
+      value(updatedAt, who, { createdBy: who, ...extra });
+
+    await assertFails(
+      write(c, "families/shortinvite", {
+        schemaVersion: 2,
+        creator: "c",
+        name: "x",
+        invite: "too-short",
+      }),
+    );
+    await assertFails(
+      write(c, "families/wrongcreator", {
+        schemaVersion: 2,
+        creator: "someone-else",
+        name: "x",
+        invite: invite5,
+      }),
+    );
+
+    const createFamily5 = writeBatch(c);
+    createFamily5.set(doc(c, family5), {
+      schemaVersion: 2,
+      creator: "c",
+      name: "stage5",
+      invite: invite5,
+      createdAt: serverTimestamp(),
+    });
+    createFamily5.set(doc(c, family5 + "/members/c"), {
+      invite: invite5,
+      joinedAt: serverTimestamp(),
+    });
+    await assertSucceeds(createFamily5.commit());
+    await assertSucceeds(getDoc(doc(c, family5)));
+    await assertFails(getDoc(doc(d, family5)));
+
+    // Без секрета или с чужим секретом вступить нельзя.
+    await assertFails(write(d, family5 + "/members/d", {}));
+    await assertFails(write(d, family5 + "/members/d", { invite: randomUUID() }));
+    await assertSucceeds(write(d, family5 + "/members/d", { invite: invite5 }));
+    await assertSucceeds(getDoc(doc(d, family5)));
+
+    // Оба участника имеют одинаковые права на книги и их состояния.
+    await assertSucceeds(write(c, book5, valueFor(1, "c")));
+    await assertSucceeds(write(d, book5, valueFor(2, "d")));
+    await assertSucceeds(write(d, account5, valueFor(3, "d")));
+    await assertSucceeds(write(c, book5 + "/categories/c5", valueFor(4, "c")));
+    await assertSucceeds(getDoc(doc(d, account5)));
+
+    // Архив: чтение членом разрешено, запись содержимого и оформления — нет.
+    await assertSucceeds(write(c, book5, valueFor(5, "c", { archived: true })));
+    await assertSucceeds(getDoc(doc(d, account5)));
+    await assertFails(write(d, book5 + "/accounts/a6", valueFor(6, "d")));
+    await assertSucceeds(write(d, book5, valueFor(7, "d", { archived: false })));
+
+    // Корзина: член читает и может восстановить, содержимое писать нельзя.
+    await assertSucceeds(write(c, book5, valueFor(8, "c", { deleted: true })));
+    await assertFails(getDoc(doc(e, family5 + "/members/e")));
+    await assertSucceeds(getDoc(doc(d, account5)));
+    await assertFails(write(d, book5 + "/accounts/a7", valueFor(9, "d")));
+    await assertSucceeds(write(d, book5, valueFor(10, "d", { deleted: false })));
+
+    // Посторонний не читает ни книгу, ни содержимое, ни архив/корзину.
+    await assertFails(getDoc(doc(e, book5)));
+    await assertFails(getDocs(collection(e, book5 + "/accounts")));
+    await assertFails(write(e, book5, valueFor(11, "e")));
+
+    // Текущие правила не разрешают современной семье менять документ или удалять его.
+    await assertFails(
+      write(c, family5, {
+        schemaVersion: 2,
+        creator: "c",
+        name: "renamed",
+        invite: invite5,
+      }),
+    );
+    await assertFails(deleteDoc(doc(c, family5)));
+
+    // S10: конфигурацию минимальной версии читает только аутентифицированный
+    // клиент, изменить её обычный участник не может.
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "config/app"), { minVersionCode: 4 });
+    });
+    await assertSucceeds(getDoc(doc(c, "config/app")));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "config/app")));
+    await assertFails(write(c, "config/app", { minVersionCode: 5 }));
+
+    // Выход: участник удаляет только свой member и после этого теряет доступ.
+    const leaveFamily = "families/stage5leave";
+    const leaveInvite = randomUUID();
+    const g = db("g"),
+      h = db("h");
+    const createLeave = writeBatch(g);
+    createLeave.set(doc(g, leaveFamily), {
+      schemaVersion: 2,
+      creator: "g",
+      name: "leave",
+      invite: leaveInvite,
+    });
+    createLeave.set(doc(g, leaveFamily + "/members/g"), { invite: leaveInvite });
+    await assertSucceeds(createLeave.commit());
+    await assertSucceeds(write(h, leaveFamily + "/members/h", { invite: leaveInvite }));
+    const leaveBook = leaveFamily + "/ledgers/leavebook";
+    await assertSucceeds(write(g, leaveBook, valueFor(20, "g")));
+    await assertSucceeds(getDoc(doc(h, leaveBook)));
+    await assertFails(deleteDoc(doc(h, leaveFamily + "/members/g")));
+    await assertSucceeds(deleteDoc(doc(h, leaveFamily + "/members/h")));
+    await assertFails(getDoc(doc(h, leaveFamily)));
+    await assertFails(getDoc(doc(h, leaveBook)));
+    await assertSucceeds(getDoc(doc(g, leaveBook)));
+
+    console.log("STAGE5 RULES OK");
   } finally {
     await env.cleanup();
   }

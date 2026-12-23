@@ -1,17 +1,12 @@
 package com.expeysi.app.data.ledger
 
-import android.content.Context
-import androidx.core.content.edit
-import com.expeysi.sync.Admission
 import com.expeysi.sync.Bulk
 import com.expeysi.sync.Cloud
-import com.expeysi.sync.LedgerSync
 import com.expeysi.sync.Position
 import com.expeysi.sync.Record
 import com.expeysi.sync.Stamp
 import com.expeysi.sync.Stream
 import com.expeysi.sync.Temporary
-import com.expeysi.sync.admission
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
@@ -27,7 +22,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
-private fun FirebaseFirestoreException.classified() = if (code in setOf(Code.ABORTED, Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED, Code.INTERNAL)) Temporary(this) else this
+internal fun FirebaseFirestoreException.classified(): Throwable = if (code in setOf(Code.ABORTED, Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED, Code.INTERNAL)) Temporary(this) else this
 
 private suspend fun <T> online(block: suspend () -> T): T = try {
     block()
@@ -130,36 +125,5 @@ internal class FirestoreCloud(private val db: FirebaseFirestore, family: String)
             }
             emptyList()
         }
-    }
-}
-
-internal class LedgerSession(private val context: Context, private val firestore: FirebaseFirestore, private val user: String, private val family: String) {
-    private val cache = context.getSharedPreferences("ledger-version", Context.MODE_PRIVATE)
-    suspend fun access(code: Long, now: Long = System.currentTimeMillis()): Admission {
-        val cached = if (cache.contains("minimum")) cache.getLong("minimum", 0) else null
-        if (cached != null && now - cache.getLong("checked", 0) in 0L until 3600000L) return admission(code, cached)
-        return try {
-            val config = online { firestore.document("config/app").get(Source.SERVER).await() }
-            val min = requireNotNull(config.getLong("minVersionCode"))
-            cache.edit {
-                putLong("minimum", min)
-                putLong("checked", now)
-            }
-            admission(code, min)
-        } catch (_: Temporary) {
-            admission(code, cached)
-        }
-    }
-
-    suspend fun observe(code: Long, book: UUID?, status: (Throwable?) -> Unit): Admission {
-        val result = access(code)
-        if (result != Admission.ALLOW) return result
-        val db = LedgerDatabase.open(context, user, family)
-        try {
-            LedgerSync(RoomReplica(db, user), FirestoreCloud(firestore, family)).observe(book, status)
-        } finally {
-            db.close()
-        }
-        return result
     }
 }

@@ -15,12 +15,14 @@ import com.expeysi.core.ledger.FinancialEvent
 import com.expeysi.core.ledger.LedgerAccount
 import com.expeysi.core.ledger.LedgerCategory
 import com.expeysi.core.ledger.LedgerMoney
+import com.expeysi.sync.Action
+import com.expeysi.sync.allowed
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
 /** Названия приходят из локализованных ресурсов при явном создании книги. */
-internal data class Template(
+data class Template(
     val key: String,
     val name: String,
     val icon: String,
@@ -39,13 +41,15 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         categories: List<Template>,
         currency: String? = null,
         accountNames: List<String> = emptyList(),
+        iconKey: String = "",
+        colorKey: String = "",
     ): Boolean = db.withTransaction {
         if (dao.book(book) != null) return@withTransaction false
         require(name.isNotBlank() && user.isNotBlank())
         val group = UUID.randomUUID()
         fun revision() = Revision(time, user, changeGroupId = group)
         fun seed(key: String) = UUID.nameUUIDFromBytes("$book/$key".toByteArray())
-        dao.create(BookRow(book, revision(), name))
+        dao.create(BookRow(book, revision(), name, iconKey, colorKey))
         require(categories.distinctBy { it.key }.size == categories.size)
         for (role in CategoryRole.entries.filterNot { it == CategoryRole.NONE }) {
             val preset = categories.single { it.role == role }
@@ -63,6 +67,71 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
             }
         }
         true
+    }
+
+    /** Новая ревизия книги; pending-группа первого посева сохраняется до её подтверждения. */
+    private fun nextBook(
+        row: BookRow,
+        user: String,
+        time: Long,
+        archived: Boolean = row.archived,
+        deleted: Boolean = row.revision.deleted,
+        name: String = row.name,
+        iconKey: String = row.iconKey,
+        colorKey: String = row.colorKey,
+    ): BookRow {
+        val old = row.revision
+        val pendingGroup = old.changeGroupId?.takeIf { old.pendingSync }
+        val revision = old.copy(
+            updatedAt = maxOf(time, Math.addExact(old.updatedAt, 1L)),
+            updatedBy = user,
+            deleted = deleted,
+            pendingSync = true,
+            mutationId = UUID.randomUUID(),
+            changeGroupId = pendingGroup,
+            syncedSeconds = null,
+            syncedNanos = null,
+        )
+        return row.copy(name = name, iconKey = iconKey, colorKey = colorKey, archived = archived, revision = revision)
+    }
+
+    private fun existingBook(): BookRow = requireNotNull(dao.book(book)) { "Book not found" }
+
+    private fun member(user: String) = user.isNotBlank()
+
+    suspend fun updateBook(name: String, iconKey: String, colorKey: String, user: String, time: Long) = db.withTransaction {
+        require(name.isNotBlank() && user.isNotBlank())
+        val row = existingBook()
+        require(allowed(member(user), Action.WRITE, row.archived, row.revision.deleted))
+        dao.put(nextBook(row, user, time, name = name, iconKey = iconKey, colorKey = colorKey))
+    }
+
+    suspend fun archiveBook(user: String, time: Long) = db.withTransaction {
+        require(user.isNotBlank())
+        val row = existingBook()
+        require(allowed(member(user), Action.ARCHIVE, row.archived, row.revision.deleted))
+        dao.put(nextBook(row, user, time, archived = true))
+    }
+
+    suspend fun restoreArchivedBook(user: String, time: Long) = db.withTransaction {
+        require(user.isNotBlank())
+        val row = existingBook()
+        require(!row.revision.deleted && allowed(member(user), Action.RESTORE, row.archived, row.revision.deleted))
+        dao.put(nextBook(row, user, time, archived = false))
+    }
+
+    suspend fun trashBook(user: String, time: Long) = db.withTransaction {
+        require(user.isNotBlank())
+        val row = existingBook()
+        require(allowed(member(user), Action.DELETE, row.archived, row.revision.deleted))
+        dao.put(nextBook(row, user, time, deleted = true))
+    }
+
+    suspend fun restoreTrashedBook(user: String, time: Long) = db.withTransaction {
+        require(user.isNotBlank())
+        val row = existingBook()
+        require(row.revision.deleted && allowed(member(user), Action.RESTORE, row.archived, row.revision.deleted))
+        dao.put(nextBook(row, user, time, deleted = false))
     }
 
     private fun writable() {

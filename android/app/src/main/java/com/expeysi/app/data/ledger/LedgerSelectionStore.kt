@@ -1,0 +1,51 @@
+package com.expeysi.app.data.ledger
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Локальный выбор новой семьи и активной книги. Ключи привязаны к UID, поэтому
+ * смена аккаунта не переносит чужой выбор; старый family_id из 0.2.0 не читается.
+ */
+@Singleton
+class LedgerSelectionStore @Inject constructor(
+    @ApplicationContext context: Context,
+) {
+    private val prefs = context.getSharedPreferences("ledger-selection", Context.MODE_PRIVATE)
+
+    fun familyId(uid: String): String? = prefs.getString("family.$uid", null)
+
+    fun invite(uid: String): String? = prefs.getString("invite.$uid", null)
+
+    fun isVerified(uid: String, familyId: String): Boolean = prefs.getString("verified.$uid", null) == familyId
+
+    fun saveFamily(uid: String, familyId: String, invite: String, verified: Boolean) {
+        val edit = prefs.edit()
+            .putString("family.$uid", familyId)
+            .putString("invite.$uid", invite)
+        if (verified) edit.putString("verified.$uid", familyId) else edit.remove("verified.$uid")
+        edit.apply()
+    }
+
+    fun clearFamily(uid: String) {
+        val familyId = familyId(uid)
+        val edit = prefs.edit()
+            .remove("family.$uid")
+            .remove("invite.$uid")
+            .remove("verified.$uid")
+        if (familyId != null) edit.remove("active.$uid.$familyId")
+        edit.apply()
+    }
+
+    fun activeBook(uid: String, familyId: String): UUID? = prefs.getString("active.$uid.$familyId", null)
+        ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
+    fun saveActiveBook(uid: String, familyId: String, id: UUID?) {
+        val edit = prefs.edit()
+        if (id == null) edit.remove("active.$uid.$familyId") else edit.putString("active.$uid.$familyId", id.toString())
+        edit.apply()
+    }
+}

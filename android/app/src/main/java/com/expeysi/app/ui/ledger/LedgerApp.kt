@@ -1,0 +1,203 @@
+package com.expeysi.app.ui.ledger
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.expeysi.app.R
+import com.expeysi.app.SessionViewModel
+import com.expeysi.app.data.ledger.SessionState
+import com.expeysi.app.ui.auth.AuthScreen
+import java.util.UUID
+
+@Composable
+fun LedgerRoot(
+    viewModel: SessionViewModel = hiltViewModel(),
+    initialInvite: String? = null,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+
+    when (val current = state) {
+        SessionState.SignedOut -> AuthScreen()
+        SessionState.Checking -> CheckingScreen()
+        SessionState.UpdateRequired -> UpdateRequiredScreen()
+        SessionState.FirstConnection -> ConnectionRequiredScreen(
+            onRetry = viewModel::retry,
+            onSignOut = viewModel::signOut,
+            busy = busy,
+        )
+        SessionState.AccessDenied -> AccessDeniedScreen(
+            onRetry = viewModel::retry,
+            onChooseAnotherFamily = viewModel::forgetFamily,
+            onSignOut = viewModel::signOut,
+            busy = busy,
+        )
+        SessionState.FamilyRequired -> FamilySetupScreen(
+            initialInvite = initialInvite,
+            busy = busy,
+            error = error,
+            onCreate = viewModel::createFamily,
+            onJoin = viewModel::joinFamily,
+            onSignOut = viewModel::signOut,
+            onClearError = viewModel::clearError,
+        )
+        is SessionState.Family -> LedgerNavigation(viewModel = viewModel)
+    }
+}
+
+/**
+ * Состояние семьи читается внутри каждого пункта назначения: изменение каталога
+ * не должно зависеть от того, обновит ли NavHost сохранённый builder графа.
+ */
+@Composable
+private fun currentFamily(viewModel: SessionViewModel): SessionState.Family? = (viewModel.state.collectAsStateWithLifecycle().value as? SessionState.Family)
+
+@Composable
+private fun LedgerNavigation(viewModel: SessionViewModel) {
+    val navController = rememberNavController()
+    fun back() {
+        navController.popBackStack()
+    }
+
+    NavHost(navController = navController, startDestination = "books") {
+        composable("books") {
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            BooksScreen(
+                family = family,
+                busy = busy,
+                error = error,
+                onClearError = viewModel::clearError,
+                onRetry = viewModel::retry,
+                onInvite = { navController.navigate("invite") },
+                onCreateBook = { navController.navigate("book/new") },
+                onEditBook = { navController.navigate("book/$it/edit") },
+                onOpenBook = {
+                    viewModel.showBook(it)
+                    navController.navigate("book/$it")
+                },
+                onArchiveBook = viewModel::archiveBook,
+                onRestoreArchivedBook = viewModel::restoreArchivedBook,
+                onTrashBook = viewModel::trashBook,
+                onRestoreTrashedBook = viewModel::restoreTrashedBook,
+                onLeaveFamily = viewModel::leaveFamily,
+                onSignOut = viewModel::signOut,
+                onNavigateMigration = { navController.navigate("migration") },
+            )
+        }
+        composable("book/new") {
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            BookFormScreen(
+                book = null,
+                busy = busy,
+                error = error,
+                onBack = ::back,
+                onClearError = viewModel::clearError,
+                onCreate = { name, iconKey, colorKey, seedAccounts, currency, categories, accountNames ->
+                    viewModel.createBook(
+                        name = name,
+                        iconKey = iconKey,
+                        colorKey = colorKey,
+                        seedAccounts = seedAccounts,
+                        currency = currency,
+                        categories = categories,
+                        accountNames = accountNames,
+                        onSuccess = { navController.popBackStack() },
+                    )
+                },
+                onUpdate = { _, _, _ -> },
+            )
+        }
+        composable(
+            route = "book/{bookId}/edit",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val id = entry.arguments?.getString("bookId")?.toUuid()
+            val book = id?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            if (book == null) {
+                EditUnavailable(family = family, id = id, onBack = ::back)
+            } else {
+                BookFormScreen(
+                    book = book,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onCreate = { _, _, _, _, _, _, _ -> },
+                    onUpdate = { name, iconKey, colorKey ->
+                        viewModel.updateBook(book.id, name, iconKey, colorKey) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val id = entry.arguments?.getString("bookId")?.toUuid()
+            if (id == null) {
+                LedgerUnavailableScreen(
+                    title = stringResource(R.string.book_not_found_title),
+                    body = stringResource(R.string.book_not_found_body),
+                    onBack = ::back,
+                )
+            } else {
+                BookReaderScreen(
+                    bookId = id,
+                    family = family,
+                    onShowBook = viewModel::showBook,
+                    onCloseBook = viewModel::closeBook,
+                    onBack = ::back,
+                    onRetry = viewModel::retry,
+                    onRestore = viewModel::restoreArchivedBook,
+                )
+            }
+        }
+        composable("invite") {
+            val family = currentFamily(viewModel) ?: return@composable
+            LedgerInviteScreen(invite = family.invite, onBack = ::back)
+        }
+        composable("migration") {
+            MigrationScreen(onBack = ::back)
+        }
+    }
+}
+
+@Composable
+private fun EditUnavailable(
+    family: SessionState.Family,
+    id: UUID?,
+    onBack: () -> Unit,
+) {
+    val archived = id != null && family.catalog.archived.any { it.id == id }
+    val inTrash = id != null && family.catalog.trash.any { it.id == id }
+    val title = when {
+        inTrash -> stringResource(R.string.book_removed_title)
+        archived -> stringResource(R.string.book_archived_title)
+        else -> stringResource(R.string.book_not_found_title)
+    }
+    val body = when {
+        inTrash -> stringResource(R.string.book_removed_body)
+        archived -> stringResource(R.string.book_archived_body)
+        else -> stringResource(R.string.book_not_found_body)
+    }
+    LedgerUnavailableScreen(title = title, body = body, onBack = onBack)
+}
+
+private fun String.toUuid(): UUID? = runCatching { UUID.fromString(this) }.getOrNull()
