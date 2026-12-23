@@ -1,4 +1,4 @@
-package com.expeysi.app.domain.ledger
+package com.expeysi.core.ledger
 
 import java.time.Instant
 import java.util.UUID

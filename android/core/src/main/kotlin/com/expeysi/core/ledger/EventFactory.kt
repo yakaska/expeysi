@@ -1,4 +1,4 @@
-package com.expeysi.app.domain.ledger
+package com.expeysi.core.ledger
 
 import java.util.UUID
 
@@ -24,20 +24,15 @@ class EventFactory(
         ensure(accounts.all { it.ledgerId == ledgerId } && categories.all { it.ledgerId == ledgerId }, LedgerError.WRONG_LEDGER)
     }
 
-    fun opening(header: EventHeader, accountId: UUID, amount: LedgerMoney): FinancialEvent =
-        validate(FinancialEvent(header, EventType.OPENING_BALANCE, listOf(AccountMovement(accountId, amount))))
+    fun opening(header: EventHeader, accountId: UUID, amount: LedgerMoney): FinancialEvent = validate(FinancialEvent(header, EventType.OPENING_BALANCE, listOf(AccountMovement(accountId, amount))))
 
-    fun income(header: EventHeader, accountId: UUID, amount: LedgerMoney, categoryId: UUID): FinancialEvent =
-        income(header, accountId, amount, listOf(AllocationPart(categoryId, amount)))
+    fun income(header: EventHeader, accountId: UUID, amount: LedgerMoney, categoryId: UUID): FinancialEvent = income(header, accountId, amount, listOf(AllocationPart(categoryId, amount)))
 
-    fun expense(header: EventHeader, accountId: UUID, amount: LedgerMoney, categoryId: UUID): FinancialEvent =
-        expense(header, accountId, amount, listOf(AllocationPart(categoryId, amount)))
+    fun expense(header: EventHeader, accountId: UUID, amount: LedgerMoney, categoryId: UUID): FinancialEvent = expense(header, accountId, amount, listOf(AllocationPart(categoryId, amount)))
 
-    fun income(header: EventHeader, accountId: UUID, amount: LedgerMoney, parts: List<AllocationPart>): FinancialEvent =
-        regular(header, accountId, amount, parts, Direction.INCOME)
+    fun income(header: EventHeader, accountId: UUID, amount: LedgerMoney, parts: List<AllocationPart>): FinancialEvent = regular(header, accountId, amount, parts, Direction.INCOME)
 
-    fun expense(header: EventHeader, accountId: UUID, amount: LedgerMoney, parts: List<AllocationPart>): FinancialEvent =
-        regular(header, accountId, amount, parts, Direction.EXPENSE)
+    fun expense(header: EventHeader, accountId: UUID, amount: LedgerMoney, parts: List<AllocationPart>): FinancialEvent = regular(header, accountId, amount, parts, Direction.EXPENSE)
 
     private fun regular(
         header: EventHeader,

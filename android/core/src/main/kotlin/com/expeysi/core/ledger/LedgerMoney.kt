@@ -1,4 +1,4 @@
-package com.expeysi.app.domain.ledger
+package com.expeysi.core.ledger
 
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -88,8 +88,7 @@ data class LedgerMoney(val amountMinor: Long, val currencyCode: String) {
             return LedgerMoney(checked { value.movePointRight(DIGITS).longValueExact() }, currencyCode)
         }
 
-        fun fromLegacyHundredths(value: Long, currencyCode: String): LedgerMoney =
-            LedgerMoney(checked { Math.multiplyExact(value, 100L) }, currencyCode)
+        fun fromLegacyHundredths(value: Long, currencyCode: String): LedgerMoney = LedgerMoney(checked { Math.multiplyExact(value, 100L) }, currencyCode)
 
         /** Для итогов промежуточная сумма может превышать Long даже при допустимом результате. */
         fun sum(currencyCode: String, amounts: Sequence<LedgerMoney>): LedgerMoney {

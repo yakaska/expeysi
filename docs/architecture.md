@@ -27,6 +27,8 @@
 
 ## Границы реализации
 
+`:app` зависит от `:core`. Ядро расположено в [android/core](../android/core) и содержит финансовые правила и их JVM-тесты. Пакет `com.expeysi.core.ledger` не импортирует типы Android. Room, Firebase, Hilt, Compose и адаптеры хранения остаются в `:app`. Изолированная проверка из android/ — `./gradlew :core:test --configure-on-demand`.
+
 ```mermaid
 flowchart TD
   UI["Compose и ViewModel"] --> Commands["Команды домена"]

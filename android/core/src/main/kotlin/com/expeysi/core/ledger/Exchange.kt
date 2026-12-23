@@ -1,4 +1,4 @@
-package com.expeysi.app.domain.ledger
+package com.expeysi.core.ledger
 
 import java.math.BigDecimal
 import java.math.MathContext
@@ -28,11 +28,9 @@ data class Exchange(val source: LedgerMoney, val target: LedgerMoney) {
     }
 
     companion object {
-        fun fromSource(source: LedgerMoney, targetCurrency: String, rate: String, quote: Quote): Exchange =
-            Exchange(source, convert(source, targetCurrency, rate, quote == Quote.TARGET_PER_SOURCE))
+        fun fromSource(source: LedgerMoney, targetCurrency: String, rate: String, quote: Quote): Exchange = Exchange(source, convert(source, targetCurrency, rate, quote == Quote.TARGET_PER_SOURCE))
 
-        fun fromTarget(sourceCurrency: String, target: LedgerMoney, rate: String, quote: Quote): Exchange =
-            Exchange(convert(target, sourceCurrency, rate, quote == Quote.SOURCE_PER_TARGET), target)
+        fun fromTarget(sourceCurrency: String, target: LedgerMoney, rate: String, quote: Quote): Exchange = Exchange(convert(target, sourceCurrency, rate, quote == Quote.SOURCE_PER_TARGET), target)
 
         private fun convert(amount: LedgerMoney, currency: String, text: String, multiply: Boolean): LedgerMoney {
             val rate = decimalInput(text, 8)

@@ -1,4 +1,4 @@
-package com.expeysi.app.domain.ledger
+package com.expeysi.core.ledger
 
 import java.time.LocalDate
 import java.util.UUID
@@ -115,11 +115,10 @@ class DebtJournal(
 
     private fun entries(id: UUID, except: UUID? = null) = history[id].orEmpty().filter { it.header.id != except }
 
-    private fun balance(id: UUID, except: UUID? = null): LedgerMoney =
-        LedgerMoney.sum(
-            debt(id).currencyCode,
-            entries(id, except).asSequence().map { e -> e.debtMovements.single { it.debtId == id }.amount },
-        )
+    private fun balance(id: UUID, except: UUID? = null): LedgerMoney = LedgerMoney.sum(
+        debt(id).currencyCode,
+        entries(id, except).asSequence().map { e -> e.debtMovements.single { it.debtId == id }.amount },
+    )
 
     fun state(id: UUID, today: LocalDate): DebtState {
         val ref = debt(id)
@@ -225,10 +224,9 @@ class DebtJournal(
         return DebtMovement(share.debtId, share.amount.signed(-value.amountMinor.compareTo(0)))
     }
 
-    fun offset(header: EventHeader, first: DebtShare, second: DebtShare): FinancialEvent =
-        checkedEvent(
-            FinancialEvent(header, EventType.DEBT_OFFSET, emptyList(), debtMovements = listOf(reduce(first, header.id), reduce(second, header.id))),
-        )
+    fun offset(header: EventHeader, first: DebtShare, second: DebtShare): FinancialEvent = checkedEvent(
+        FinancialEvent(header, EventType.DEBT_OFFSET, emptyList(), debtMovements = listOf(reduce(first, header.id), reduce(second, header.id))),
+    )
 
     fun writeOff(header: EventHeader, share: DebtShare, categoryId: UUID? = null): FinancialEvent {
         val row = reduce(share, header.id)

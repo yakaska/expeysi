@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "expeysi"
-include(":app")
+include(":app", ":core")

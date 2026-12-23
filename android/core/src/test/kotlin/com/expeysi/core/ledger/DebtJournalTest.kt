@@ -1,4 +1,4 @@
-package com.expeysi.app.domain.ledger
+package com.expeysi.core.ledger
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
