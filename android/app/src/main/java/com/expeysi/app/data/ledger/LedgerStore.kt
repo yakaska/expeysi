@@ -1,0 +1,178 @@
+package com.expeysi.app.data.ledger
+
+import androidx.room.withTransaction
+import com.expeysi.core.ledger.AccountMovement
+import com.expeysi.core.ledger.CategoryAllocation
+import com.expeysi.core.ledger.CategoryRole
+import com.expeysi.core.ledger.Debt
+import com.expeysi.core.ledger.DebtMovement
+import com.expeysi.core.ledger.DebtRemoval
+import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.EventFactory
+import com.expeysi.core.ledger.EventHeader
+import com.expeysi.core.ledger.EventType
+import com.expeysi.core.ledger.FinancialEvent
+import com.expeysi.core.ledger.LedgerAccount
+import com.expeysi.core.ledger.LedgerCategory
+import com.expeysi.core.ledger.LedgerMoney
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/** Названия приходят из локализованных ресурсов при явном создании книги. */
+internal data class Template(
+    val key: String,
+    val name: String,
+    val icon: String,
+    val color: String,
+    val direction: Direction,
+    val role: CategoryRole = CategoryRole.NONE,
+)
+
+internal class LedgerStore(private val db: LedgerDatabase, private val book: UUID) {
+    private val dao = db.dao()
+
+    suspend fun create(
+        name: String,
+        user: String,
+        time: Long,
+        categories: List<Template>,
+        currency: String? = null,
+        accountNames: List<String> = emptyList(),
+    ): Boolean = db.withTransaction {
+        if (dao.book(book) != null) return@withTransaction false
+        require(name.isNotBlank() && user.isNotBlank())
+        val group = UUID.randomUUID()
+        fun revision() = Revision(time, user, changeGroupId = group)
+        fun seed(key: String) = UUID.nameUUIDFromBytes("$book/$key".toByteArray())
+        dao.create(BookRow(book, revision(), name))
+        require(categories.distinctBy { it.key }.size == categories.size)
+        for (role in CategoryRole.entries.filterNot { it == CategoryRole.NONE }) {
+            val preset = categories.single { it.role == role }
+            require(preset.direction == if (role == CategoryRole.DEBT_WRITE_OFF_INCOME) Direction.INCOME else Direction.EXPENSE)
+        }
+        for (item in categories) {
+            dao.put(CategoryRow(book, seed("category/${item.key}"), revision(), item.name, item.direction, item.role, item.icon, item.color))
+        }
+        if (accountNames.isNotEmpty()) {
+            require(accountNames.size == 2 && currency != null)
+            LedgerMoney(0, currency)
+            accountNames.forEachIndexed { index, title ->
+                val key = if (index == 0) "cash" else "card"
+                dao.put(AccountRow(book, seed("account/$key"), revision(), title, currency))
+            }
+        }
+        true
+    }
+
+    private fun writable() {
+        val row = requireNotNull(dao.book(book))
+        check(!row.archived && !row.revision.deleted)
+    }
+
+    private fun factory(
+        cash: List<AccountMovement>,
+        parts: List<CategoryAllocation>,
+        claims: List<DebtMovement>,
+        historical: Boolean,
+        previous: UUID? = null,
+    ): EventFactory {
+        val accounts = cash.map { it.accountId }.distinct().map { id ->
+            val a = requireNotNull(dao.account(book, id))
+            require(historical || !a.revision.deleted)
+            val retained = a.archived && previous != null && dao.cash(book, previous).any { it.accountId == id }
+            LedgerAccount(id, book, a.currency, a.archived && !retained)
+        }
+        val categories = parts.map { it.categoryId }.distinct().map { id ->
+            val c = requireNotNull(dao.category(book, id))
+            require(historical || !c.revision.deleted)
+            val retained = c.archived && previous != null && dao.allocation(book, previous).any { it.categoryId == id }
+            LedgerCategory(id, book, c.direction, c.role, c.archived && !retained)
+        }
+        val debts = claims.map { it.debtId }.distinct().map { id ->
+            val d = requireNotNull(dao.debt(book, id))
+            require(historical || !d.revision.deleted)
+            Debt(id, book, d.partyId, d.currency, d.side, d.title, d.dueDay?.let(LocalDate::ofEpochDay), d.note, d.revision.deleted)
+        }
+        return EventFactory(book, accounts, categories, debts = debts)
+    }
+
+    suspend fun save(event: FinancialEvent, group: UUID? = null) = db.withTransaction {
+        writable()
+        replace(event, group)
+    }
+
+    /** Первое событие и новые справочники становятся видны вместе. */
+    suspend fun createDebt(debt: DebtRow, opening: FinancialEvent, party: PartyRow? = null) = db.withTransaction {
+        writable()
+        require(debt.book == book && !debt.revision.deleted && dao.debt(book, debt.id) == null)
+        require(opening.type in setOf(EventType.DEBT_OPENING, EventType.DEBT_LEND, EventType.DEBT_BORROW))
+        require(opening.debtMovements.single().debtId == debt.id && !opening.header.deleted)
+        require(dao.event(book, opening.header.id) == null)
+        val group = UUID.randomUUID()
+        if (party != null) {
+            require(party.book == book && party.id == debt.partyId && dao.party(book, party.id) == null)
+            dao.put(party.copy(revision = party.revision.copy(changeGroupId = group, pendingSync = true)))
+        }
+        val owner = requireNotNull(dao.party(book, debt.partyId))
+        require(!owner.archived && !owner.revision.deleted)
+        dao.put(debt.copy(revision = debt.revision.copy(changeGroupId = group, pendingSync = true)))
+        replace(opening, group)
+    }
+
+    suspend fun removeDebt(removal: DebtRemoval, time: Long, user: String) = db.withTransaction {
+        writable()
+        require(removal.debt.ledgerId == book && removal.debt.deleted)
+        val previous = requireNotNull(dao.debt(book, removal.debt.id))
+        val group = UUID.randomUUID()
+        require(dao.claimEvents(book, previous.id).toSet() == removal.changes.map { it.header.id }.toSet())
+        removal.changes.forEach {
+            require(it.header.deleted || it.debtMovements.none { row -> row.debtId == previous.id })
+            replace(it, group, historical = true)
+        }
+        val revision = previous.revision.copy(
+            updatedAt = time, updatedBy = user, deleted = true, pendingSync = true,
+            mutationId = UUID.randomUUID(), changeGroupId = group, syncedSeconds = null, syncedNanos = null,
+        )
+        dao.put(previous.copy(revision = revision))
+    }
+
+    private fun replace(event: FinancialEvent, group: UUID?, historical: Boolean = false) {
+        val h = event.header
+        require(h.ledgerId == book)
+        val cash = event.accountMovements
+        val parts = event.categoryAllocations
+        val claims = event.debtMovements
+        val history = historical || h.deleted
+        factory(cash, parts, claims, history, h.id).validate(event, history)
+        if (event.type == EventType.OPENING_BALANCE && !h.deleted) {
+            val old = dao.opening(book, cash.single().accountId)
+            require(old == null || old == h.id)
+        }
+        val revision = Revision(h.createdAt.toEpochMilli(), h.createdBy, h.updatedAt.toEpochMilli(), h.updatedBy, h.deleted, changeGroupId = group)
+        dao.put(EventRow(book, h.id, revision, event.type, h.date.toEpochMilli(), h.note))
+        dao.clearCash(book, h.id)
+        dao.clearClaim(book, h.id)
+        dao.clearAllocation(book, h.id)
+        dao.insertCash(cash.map { CashRow(book, it.id, h.id, it.accountId, it.amount.amountMinor, it.amount.currencyCode) })
+        dao.insertClaim(claims.map { ClaimRow(book, it.id, h.id, it.debtId, it.amount.amountMinor, it.amount.currencyCode) })
+        dao.insertAllocation(parts.map {
+            AllocationRow(book, it.id, h.id, it.categoryId, it.amount.amountMinor, it.amount.currencyCode, it.direction, it.role)
+        })
+    }
+
+    suspend fun read(id: UUID): FinancialEvent? = db.withTransaction {
+        val event = dao.event(book, id) ?: return@withTransaction null
+        val v = event.revision
+        val header = EventHeader(
+            book, Instant.ofEpochMilli(event.date), Instant.ofEpochMilli(v.createdAt), v.createdBy, event.note,
+            id, Instant.ofEpochMilli(v.updatedAt), v.updatedBy, v.deleted,
+        )
+        val cash = dao.cash(book, id).map { AccountMovement(it.accountId, LedgerMoney(it.amount, it.currency), it.id) }
+        val parts = dao.allocation(book, id).map {
+            CategoryAllocation(it.categoryId, LedgerMoney(it.amount, it.currency), it.direction, it.role, it.id)
+        }
+        val claims = dao.claim(book, id).map { DebtMovement(it.debtId, LedgerMoney(it.amount, it.currency), it.id) }
+        factory(cash, parts, claims, true).restore(header, event.type, cash, parts, claims)
+    }
+}

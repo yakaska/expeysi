@@ -1,0 +1,1293 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "76b13dfda63e5b8ad6acfca3b29e684e",
+    "entities": [
+      {
+        "tableName": "BookRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `iconKey` TEXT NOT NULL, `colorKey` TEXT NOT NULL, `archived` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, `mutationId` BLOB NOT NULL, `changeGroupId` BLOB, `syncedSeconds` INTEGER, `syncedNanos` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iconKey",
+            "columnName": "iconKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorKey",
+            "columnName": "colorKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archived",
+            "columnName": "archived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedBy",
+            "columnName": "updatedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.mutationId",
+            "columnName": "mutationId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.changeGroupId",
+            "columnName": "changeGroupId",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "revision.syncedSeconds",
+            "columnName": "syncedSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision.syncedNanos",
+            "columnName": "syncedNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_BookRow_pendingSync_id",
+            "unique": false,
+            "columnNames": [
+              "pendingSync",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_BookRow_pendingSync_id` ON `${TABLE_NAME}` (`pendingSync`, `id`)"
+          },
+          {
+            "name": "index_BookRow_changeGroupId",
+            "unique": false,
+            "columnNames": [
+              "changeGroupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_BookRow_changeGroupId` ON `${TABLE_NAME}` (`changeGroupId`)"
+          },
+          {
+            "name": "index_BookRow_deleted_archived",
+            "unique": false,
+            "columnNames": [
+              "deleted",
+              "archived"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_BookRow_deleted_archived` ON `${TABLE_NAME}` (`deleted`, `archived`)"
+          }
+        ]
+      },
+      {
+        "tableName": "AccountRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `name` TEXT NOT NULL, `currency` TEXT NOT NULL, `iconKey` TEXT NOT NULL, `colorKey` TEXT NOT NULL, `archived` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, `mutationId` BLOB NOT NULL, `changeGroupId` BLOB, `syncedSeconds` INTEGER, `syncedNanos` INTEGER, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`) REFERENCES `BookRow`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iconKey",
+            "columnName": "iconKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorKey",
+            "columnName": "colorKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archived",
+            "columnName": "archived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedBy",
+            "columnName": "updatedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.mutationId",
+            "columnName": "mutationId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.changeGroupId",
+            "columnName": "changeGroupId",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "revision.syncedSeconds",
+            "columnName": "syncedSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision.syncedNanos",
+            "columnName": "syncedNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_AccountRow_pendingSync_book",
+            "unique": false,
+            "columnNames": [
+              "pendingSync",
+              "book"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_AccountRow_pendingSync_book` ON `${TABLE_NAME}` (`pendingSync`, `book`)"
+          },
+          {
+            "name": "index_AccountRow_changeGroupId",
+            "unique": false,
+            "columnNames": [
+              "changeGroupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_AccountRow_changeGroupId` ON `${TABLE_NAME}` (`changeGroupId`)"
+          },
+          {
+            "name": "index_AccountRow_deleted_archived",
+            "unique": false,
+            "columnNames": [
+              "deleted",
+              "archived"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_AccountRow_deleted_archived` ON `${TABLE_NAME}` (`deleted`, `archived`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "BookRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "CategoryRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `name` TEXT NOT NULL, `direction` TEXT NOT NULL, `role` TEXT NOT NULL, `iconKey` TEXT NOT NULL, `colorKey` TEXT NOT NULL, `archived` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, `mutationId` BLOB NOT NULL, `changeGroupId` BLOB, `syncedSeconds` INTEGER, `syncedNanos` INTEGER, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`) REFERENCES `BookRow`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "direction",
+            "columnName": "direction",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iconKey",
+            "columnName": "iconKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorKey",
+            "columnName": "colorKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archived",
+            "columnName": "archived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedBy",
+            "columnName": "updatedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.mutationId",
+            "columnName": "mutationId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.changeGroupId",
+            "columnName": "changeGroupId",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "revision.syncedSeconds",
+            "columnName": "syncedSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision.syncedNanos",
+            "columnName": "syncedNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_CategoryRow_pendingSync_book",
+            "unique": false,
+            "columnNames": [
+              "pendingSync",
+              "book"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CategoryRow_pendingSync_book` ON `${TABLE_NAME}` (`pendingSync`, `book`)"
+          },
+          {
+            "name": "index_CategoryRow_changeGroupId",
+            "unique": false,
+            "columnNames": [
+              "changeGroupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CategoryRow_changeGroupId` ON `${TABLE_NAME}` (`changeGroupId`)"
+          },
+          {
+            "name": "index_CategoryRow_deleted_archived",
+            "unique": false,
+            "columnNames": [
+              "deleted",
+              "archived"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CategoryRow_deleted_archived` ON `${TABLE_NAME}` (`deleted`, `archived`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "BookRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "PartyRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `note` TEXT NOT NULL, `archived` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, `mutationId` BLOB NOT NULL, `changeGroupId` BLOB, `syncedSeconds` INTEGER, `syncedNanos` INTEGER, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`) REFERENCES `BookRow`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archived",
+            "columnName": "archived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedBy",
+            "columnName": "updatedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.mutationId",
+            "columnName": "mutationId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.changeGroupId",
+            "columnName": "changeGroupId",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "revision.syncedSeconds",
+            "columnName": "syncedSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision.syncedNanos",
+            "columnName": "syncedNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_PartyRow_pendingSync_book",
+            "unique": false,
+            "columnNames": [
+              "pendingSync",
+              "book"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_PartyRow_pendingSync_book` ON `${TABLE_NAME}` (`pendingSync`, `book`)"
+          },
+          {
+            "name": "index_PartyRow_changeGroupId",
+            "unique": false,
+            "columnNames": [
+              "changeGroupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_PartyRow_changeGroupId` ON `${TABLE_NAME}` (`changeGroupId`)"
+          },
+          {
+            "name": "index_PartyRow_deleted_archived",
+            "unique": false,
+            "columnNames": [
+              "deleted",
+              "archived"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_PartyRow_deleted_archived` ON `${TABLE_NAME}` (`deleted`, `archived`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "BookRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "DebtRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `partyId` BLOB NOT NULL, `currency` TEXT NOT NULL, `side` TEXT NOT NULL, `title` TEXT NOT NULL, `dueDay` INTEGER, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, `mutationId` BLOB NOT NULL, `changeGroupId` BLOB, `syncedSeconds` INTEGER, `syncedNanos` INTEGER, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`) REFERENCES `BookRow`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`book`, `partyId`) REFERENCES `PartyRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partyId",
+            "columnName": "partyId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "side",
+            "columnName": "side",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dueDay",
+            "columnName": "dueDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedBy",
+            "columnName": "updatedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.mutationId",
+            "columnName": "mutationId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.changeGroupId",
+            "columnName": "changeGroupId",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "revision.syncedSeconds",
+            "columnName": "syncedSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision.syncedNanos",
+            "columnName": "syncedNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_DebtRow_pendingSync_book",
+            "unique": false,
+            "columnNames": [
+              "pendingSync",
+              "book"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_DebtRow_pendingSync_book` ON `${TABLE_NAME}` (`pendingSync`, `book`)"
+          },
+          {
+            "name": "index_DebtRow_changeGroupId",
+            "unique": false,
+            "columnNames": [
+              "changeGroupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_DebtRow_changeGroupId` ON `${TABLE_NAME}` (`changeGroupId`)"
+          },
+          {
+            "name": "index_DebtRow_book_partyId_currency",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "partyId",
+              "currency"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_DebtRow_book_partyId_currency` ON `${TABLE_NAME}` (`book`, `partyId`, `currency`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "BookRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "PartyRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "partyId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "EventRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `type` TEXT NOT NULL, `date` INTEGER NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, `mutationId` BLOB NOT NULL, `changeGroupId` BLOB, `syncedSeconds` INTEGER, `syncedNanos` INTEGER, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`) REFERENCES `BookRow`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.updatedBy",
+            "columnName": "updatedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.mutationId",
+            "columnName": "mutationId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision.changeGroupId",
+            "columnName": "changeGroupId",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "revision.syncedSeconds",
+            "columnName": "syncedSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision.syncedNanos",
+            "columnName": "syncedNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_EventRow_pendingSync_book",
+            "unique": false,
+            "columnNames": [
+              "pendingSync",
+              "book"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_EventRow_pendingSync_book` ON `${TABLE_NAME}` (`pendingSync`, `book`)"
+          },
+          {
+            "name": "index_EventRow_changeGroupId",
+            "unique": false,
+            "columnNames": [
+              "changeGroupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_EventRow_changeGroupId` ON `${TABLE_NAME}` (`changeGroupId`)"
+          },
+          {
+            "name": "index_EventRow_book_deleted_date_id",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "deleted",
+              "date",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_EventRow_book_deleted_date_id` ON `${TABLE_NAME}` (`book`, `deleted`, `date`, `id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "BookRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "CashRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `eventId` BLOB NOT NULL, `accountId` BLOB NOT NULL, `amount` INTEGER NOT NULL, `currency` TEXT NOT NULL, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`, `eventId`) REFERENCES `EventRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`book`, `accountId`) REFERENCES `AccountRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_CashRow_book_eventId",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CashRow_book_eventId` ON `${TABLE_NAME}` (`book`, `eventId`)"
+          },
+          {
+            "name": "index_CashRow_book_accountId_eventId",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "accountId",
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CashRow_book_accountId_eventId` ON `${TABLE_NAME}` (`book`, `accountId`, `eventId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "EventRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "eventId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          },
+          {
+            "table": "AccountRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "accountId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ClaimRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `eventId` BLOB NOT NULL, `debtId` BLOB NOT NULL, `amount` INTEGER NOT NULL, `currency` TEXT NOT NULL, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`, `eventId`) REFERENCES `EventRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`book`, `debtId`) REFERENCES `DebtRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "debtId",
+            "columnName": "debtId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ClaimRow_book_eventId",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ClaimRow_book_eventId` ON `${TABLE_NAME}` (`book`, `eventId`)"
+          },
+          {
+            "name": "index_ClaimRow_book_debtId_eventId",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "debtId",
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ClaimRow_book_debtId_eventId` ON `${TABLE_NAME}` (`book`, `debtId`, `eventId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "EventRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "eventId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          },
+          {
+            "table": "DebtRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "debtId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "AllocationRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`book` BLOB NOT NULL, `id` BLOB NOT NULL, `eventId` BLOB NOT NULL, `categoryId` BLOB NOT NULL, `amount` INTEGER NOT NULL, `currency` TEXT NOT NULL, `direction` TEXT NOT NULL, `role` TEXT NOT NULL, PRIMARY KEY(`book`, `id`), FOREIGN KEY(`book`, `eventId`) REFERENCES `EventRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`book`, `categoryId`) REFERENCES `CategoryRow`(`book`, `id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryId",
+            "columnName": "categoryId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "direction",
+            "columnName": "direction",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "book",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_AllocationRow_book_eventId",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_AllocationRow_book_eventId` ON `${TABLE_NAME}` (`book`, `eventId`)"
+          },
+          {
+            "name": "index_AllocationRow_book_categoryId_eventId",
+            "unique": false,
+            "columnNames": [
+              "book",
+              "categoryId",
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_AllocationRow_book_categoryId_eventId` ON `${TABLE_NAME}` (`book`, `categoryId`, `eventId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "EventRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "eventId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          },
+          {
+            "table": "CategoryRow",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "book",
+              "categoryId"
+            ],
+            "referencedColumns": [
+              "book",
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "CursorRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `collection` TEXT NOT NULL, `seconds` INTEGER NOT NULL, `nanos` INTEGER NOT NULL, `lastId` TEXT NOT NULL, `complete` INTEGER NOT NULL, PRIMARY KEY(`scope`, `collection`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "collection",
+            "columnName": "collection",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seconds",
+            "columnName": "seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nanos",
+            "columnName": "nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastId",
+            "columnName": "lastId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "complete",
+            "columnName": "complete",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "collection"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '76b13dfda63e5b8ad6acfca3b29e684e')"
+    ]
+  }
+}

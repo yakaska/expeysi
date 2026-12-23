@@ -24,6 +24,18 @@ class EventFactory(
         ensure(accounts.all { it.ledgerId == ledgerId } && categories.all { it.ledgerId == ledgerId }, LedgerError.WRONG_LEDGER)
     }
 
+    /** Собираем хранимую версию целиком, сохраняя исходные идентификаторы строк. */
+    fun restore(
+        header: EventHeader,
+        type: EventType,
+        movements: List<AccountMovement>,
+        allocations: List<CategoryAllocation>,
+        claims: List<DebtMovement>,
+    ): FinancialEvent = validate(
+        FinancialEvent(header, type, movements.toList(), allocations.toList(), claims.toList()),
+        historical = true,
+    )
+
     fun opening(header: EventHeader, accountId: UUID, amount: LedgerMoney): FinancialEvent = validate(FinancialEvent(header, EventType.OPENING_BALANCE, listOf(AccountMovement(accountId, amount))))
 
     fun income(header: EventHeader, accountId: UUID, amount: LedgerMoney, categoryId: UUID): FinancialEvent = income(header, accountId, amount, listOf(AllocationPart(categoryId, amount)))

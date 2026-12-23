@@ -1,0 +1,168 @@
+package com.expeysi.app.data.ledger
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Upsert
+import com.expeysi.core.ledger.EventType
+import java.util.UUID
+
+@Dao
+internal interface LedgerDao {
+    @Insert
+    fun create(row: BookRow)
+
+    @Upsert
+    fun put(row: BookRow)
+
+    @Query("SELECT * FROM BookRow WHERE id = :id")
+    fun book(id: UUID): BookRow?
+
+    @Query("SELECT * FROM BookRow WHERE pendingSync = 1 LIMIT :limit")
+    fun pendingBook(limit: Int): List<BookRow>
+
+    @Query("UPDATE BookRow SET pendingSync = 0, syncedSeconds = :seconds, syncedNanos = :nanos WHERE id = :id AND mutationId = :mutation")
+    fun acknowledgeBook(id: UUID, mutation: UUID, seconds: Long, nanos: Int): Int
+
+    @Upsert
+    fun put(row: AccountRow)
+
+    @Query("SELECT * FROM AccountRow WHERE book = :book AND id = :id")
+    fun account(book: UUID, id: UUID): AccountRow?
+
+    @Query("SELECT * FROM AccountRow WHERE pendingSync = 1 AND book = :book LIMIT :limit")
+    fun pendingAccount(book: UUID, limit: Int): List<AccountRow>
+
+    @Query("UPDATE AccountRow SET pendingSync = 0, syncedSeconds = :seconds, syncedNanos = :nanos WHERE book = :book AND id = :id AND mutationId = :mutation")
+    fun acknowledgeAccount(book: UUID, id: UUID, mutation: UUID, seconds: Long, nanos: Int): Int
+
+    @Upsert
+    fun put(row: CategoryRow)
+
+    @Query("SELECT * FROM CategoryRow WHERE book = :book AND id = :id")
+    fun category(book: UUID, id: UUID): CategoryRow?
+
+    @Query("SELECT * FROM CategoryRow WHERE pendingSync = 1 AND book = :book LIMIT :limit")
+    fun pendingCategory(book: UUID, limit: Int): List<CategoryRow>
+
+    @Query("UPDATE CategoryRow SET pendingSync = 0, syncedSeconds = :seconds, syncedNanos = :nanos WHERE book = :book AND id = :id AND mutationId = :mutation")
+    fun acknowledgeCategory(book: UUID, id: UUID, mutation: UUID, seconds: Long, nanos: Int): Int
+
+    @Upsert
+    fun put(row: PartyRow)
+
+    @Query("SELECT * FROM PartyRow WHERE book = :book AND id = :id")
+    fun party(book: UUID, id: UUID): PartyRow?
+
+    @Query("SELECT * FROM PartyRow WHERE pendingSync = 1 AND book = :book LIMIT :limit")
+    fun pendingParty(book: UUID, limit: Int): List<PartyRow>
+
+    @Query("UPDATE PartyRow SET pendingSync = 0, syncedSeconds = :seconds, syncedNanos = :nanos WHERE book = :book AND id = :id AND mutationId = :mutation")
+    fun acknowledgeParty(book: UUID, id: UUID, mutation: UUID, seconds: Long, nanos: Int): Int
+
+    @Upsert
+    fun put(row: DebtRow)
+
+    @Query("SELECT * FROM DebtRow WHERE book = :book AND id = :id")
+    fun debt(book: UUID, id: UUID): DebtRow?
+
+    @Query("SELECT * FROM DebtRow WHERE pendingSync = 1 AND book = :book LIMIT :limit")
+    fun pendingDebt(book: UUID, limit: Int): List<DebtRow>
+
+    @Query("UPDATE DebtRow SET pendingSync = 0, syncedSeconds = :seconds, syncedNanos = :nanos WHERE book = :book AND id = :id AND mutationId = :mutation")
+    fun acknowledgeDebt(book: UUID, id: UUID, mutation: UUID, seconds: Long, nanos: Int): Int
+
+    @Upsert
+    fun put(row: EventRow)
+
+    @Query("SELECT * FROM EventRow WHERE book = :book AND id = :id")
+    fun event(book: UUID, id: UUID): EventRow?
+
+    @Query("SELECT * FROM EventRow WHERE pendingSync = 1 AND book = :book LIMIT :limit")
+    fun pendingEvent(book: UUID, limit: Int): List<EventRow>
+
+    @Query("UPDATE EventRow SET pendingSync = 0, syncedSeconds = :seconds, syncedNanos = :nanos WHERE book = :book AND id = :id AND mutationId = :mutation")
+    fun acknowledgeEvent(book: UUID, id: UUID, mutation: UUID, seconds: Long, nanos: Int): Int
+
+    @Insert
+    fun insertCash(rows: List<CashRow>)
+
+    @Query("SELECT * FROM CashRow WHERE book = :book AND eventId = :id ORDER BY rowid")
+    fun cash(book: UUID, id: UUID): List<CashRow>
+
+    @Query("DELETE FROM CashRow WHERE book = :book AND eventId = :id")
+    fun clearCash(book: UUID, id: UUID)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM CashRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.accountId=:id AND e.deleted=0)")
+    fun usesAccount(book: UUID, id: UUID): Boolean
+
+    @Insert
+    fun insertClaim(rows: List<ClaimRow>)
+
+    @Query("SELECT * FROM ClaimRow WHERE book = :book AND eventId = :id ORDER BY rowid")
+    fun claim(book: UUID, id: UUID): List<ClaimRow>
+
+    @Query("DELETE FROM ClaimRow WHERE book = :book AND eventId = :id")
+    fun clearClaim(book: UUID, id: UUID)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM ClaimRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.debtId=:id AND e.deleted=0)")
+    fun usesDebt(book: UUID, id: UUID): Boolean
+
+    @Insert
+    fun insertAllocation(rows: List<AllocationRow>)
+
+    @Query("SELECT * FROM AllocationRow WHERE book = :book AND eventId = :id ORDER BY rowid")
+    fun allocation(book: UUID, id: UUID): List<AllocationRow>
+
+    @Query("DELETE FROM AllocationRow WHERE book = :book AND eventId = :id")
+    fun clearAllocation(book: UUID, id: UUID)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM AllocationRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.categoryId=:id AND e.deleted=0)")
+    fun usesCategory(book: UUID, id: UUID): Boolean
+
+
+    @Query("SELECT m.eventId FROM ClaimRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.debtId=:id AND e.deleted=0")
+    fun claimEvents(book: UUID, id: UUID): List<UUID>
+
+    @Upsert
+    fun put(row: CursorRow)
+
+    @Query("SELECT * FROM CursorRow WHERE scope=:scope AND collection=:collection")
+    fun cursor(scope: String, collection: String): CursorRow?
+
+    @Query("SELECT * FROM BookRow WHERE deleted=:deleted AND archived=:archived")
+    fun books(deleted: Boolean = false, archived: Boolean = false): List<BookRow>
+
+    @Query("SELECT * FROM AccountRow WHERE book=:book AND deleted=0")
+    fun accounts(book: UUID): List<AccountRow>
+
+    @Query("SELECT * FROM CategoryRow WHERE book=:book AND deleted=0")
+    fun categories(book: UUID): List<CategoryRow>
+
+    @Query("SELECT * FROM PartyRow WHERE book=:book AND deleted=0")
+    fun parties(book: UUID): List<PartyRow>
+
+    @Query("SELECT * FROM DebtRow WHERE book=:book AND partyId=:party AND deleted=0")
+    fun debts(book: UUID, party: UUID): List<DebtRow>
+
+    @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 ORDER BY date DESC, id DESC LIMIT :limit")
+    fun firstPage(book: UUID, limit: Int): List<EventRow>
+
+    @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 AND date<=:date AND (date<:date OR id<:id) ORDER BY date DESC, id DESC LIMIT :limit")
+    fun nextPage(book: UUID, date: Long, id: UUID, limit: Int): List<EventRow>
+
+    @Query("SELECT e.id FROM EventRow e JOIN CashRow c ON c.book=e.book AND c.eventId=e.id WHERE e.book=:book AND c.accountId=:account AND e.deleted=0 AND e.type=:type LIMIT 1")
+    fun opening(book: UUID, account: UUID, type: EventType = EventType.OPENING_BALANCE): UUID?
+
+    @Query("SELECT m.currency, SUM(m.amount) AS total FROM CashRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND e.deleted=0 GROUP BY m.currency")
+    fun totals(book: UUID): List<AmountTotal>
+
+    @Query("SELECT COALESCE(SUM(m.amount),0) FROM CashRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.accountId=:id AND e.deleted=0")
+    fun balance(book: UUID, id: UUID): Long
+
+    @Query("SELECT COALESCE(SUM(m.amount),0) FROM ClaimRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.debtId=:id AND e.deleted=0")
+    fun outstanding(book: UUID, id: UUID): Long
+
+    @Query("SELECT a.categoryId, a.direction, a.currency, SUM(a.amount) AS total FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId WHERE a.book=:book AND e.deleted=0 AND e.date>=:start AND e.date<:end GROUP BY a.categoryId, a.direction, a.currency")
+    fun allocations(book: UUID, start: Long, end: Long): List<CategoryTotal>
+}
