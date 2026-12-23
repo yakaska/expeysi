@@ -61,7 +61,7 @@ fun OffsetFormScreen(
         firstAmount: LedgerMoney,
         secondDebtId: UUID,
         secondAmount: LedgerMoney,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
     ) -> Unit,
 ) {
@@ -108,6 +108,7 @@ fun OffsetFormScreen(
     val second = debts.firstOrNull { it.id.toString() == secondId }
     val sameCurrency = first != null && second != null && first.currency == second.currency
     val date = LocalDate.ofEpochDay(dateEpochDay)
+    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
 
     fun defaultAmounts(firstDebt: DebtSummary?, secondDebt: DebtSummary?) {
         if (firstDebt == null || secondDebt == null) {
@@ -204,7 +205,7 @@ fun OffsetFormScreen(
             LedgerMoney(firstMinor, firstDebt.currency),
             secondDebt.id,
             LedgerMoney(secondMinor, secondDebt.currency),
-            date,
+            date.atTime(clock),
             note,
         )
     }
@@ -434,6 +435,7 @@ fun OffsetFormScreen(
                 value = formatOperationDate(date),
                 onClick = { showDatePicker = true },
             )
+            ClockField(clock) { clock = it }
             OutlinedTextField(
                 value = note,
                 onValueChange = { value ->

@@ -67,7 +67,7 @@ fun DebtFormScreen(
         openingAmount: LedgerMoney,
         accountId: java.util.UUID?,
         paymentAmount: LedgerMoney?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
     ) -> Unit,
     onUpdate: (debtId: java.util.UUID, title: String, dueDate: LocalDate?, note: String) -> Unit,
 ) {
@@ -103,6 +103,7 @@ fun DebtFormScreen(
     val selectedParty = parties.firstOrNull { it.id.toString() == partyId }
     val selectedAccount = accounts.firstOrNull { it.id.toString() == accountId }
     val date = LocalDate.ofEpochDay(dateEpochDay)
+    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
     val dueDate = dueEpochDay?.let { LocalDate.ofEpochDay(it) }
     val crossCurrencyPayment = selectedAccount != null && selectedAccount.currency != currency
 
@@ -164,7 +165,7 @@ fun DebtFormScreen(
             LedgerMoney(amountMinor, currency),
             selectedAccount?.id,
             paymentMinor?.let { LedgerMoney(it, selectedAccount?.currency.orEmpty()) },
-            date,
+            date.atTime(clock),
         )
     }
 
@@ -444,6 +445,7 @@ fun DebtFormScreen(
                     value = formatOperationDate(date),
                     onClick = { showDatePicker = true },
                 )
+                ClockField(clock) { clock = it }
             }
             FieldButton(
                 label = stringResource(R.string.debt_due_date),

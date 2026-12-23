@@ -276,7 +276,7 @@ fun DebtCardScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = formatOperationDate(millisToLocalDate(event.date)),
+                                    text = formatMoment(event.date),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

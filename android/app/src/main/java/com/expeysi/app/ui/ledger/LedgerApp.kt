@@ -162,6 +162,8 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 )
             } else {
                 BookReaderScreen(
+                    journal = viewModel::journal,
+                    moreOperations = viewModel::moreOperations,
                     bookId = id,
                     family = family,
                     busy = busy,

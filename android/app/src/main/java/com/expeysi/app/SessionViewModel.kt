@@ -166,11 +166,11 @@ class SessionViewModel @Inject constructor(
         accountId: UUID,
         amount: LedgerMoney,
         categoryId: UUID,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
         onSuccess: () -> Unit,
     ) = launchOperation {
-        manager.saveIncome(bookId, eventId, accountId, amount, categoryId, date, note)
+        manager.saveIncome(bookId, eventId, accountId, amount, categoryId, date.toLocalDate(), note, date.toLocalTime())
         onSuccess()
     }
 
@@ -180,11 +180,11 @@ class SessionViewModel @Inject constructor(
         accountId: UUID,
         amount: LedgerMoney,
         parts: List<AllocationPart>,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
         onSuccess: () -> Unit,
     ) = launchOperation {
-        manager.saveExpense(bookId, eventId, accountId, amount, parts, date, note)
+        manager.saveExpense(bookId, eventId, accountId, amount, parts, date.toLocalDate(), note, date.toLocalTime())
         onSuccess()
     }
 
@@ -196,11 +196,11 @@ class SessionViewModel @Inject constructor(
         exchange: Exchange,
         sourceFee: LedgerMoney,
         targetFee: LedgerMoney,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
         onSuccess: () -> Unit,
     ) = launchOperation {
-        manager.saveTransfer(bookId, eventId, sourceAccountId, targetAccountId, exchange, sourceFee, targetFee, date, note)
+        manager.saveTransfer(bookId, eventId, sourceAccountId, targetAccountId, exchange, sourceFee, targetFee, date.toLocalDate(), note, date.toLocalTime())
         onSuccess()
     }
 
@@ -257,7 +257,7 @@ class SessionViewModel @Inject constructor(
         openingAmount: LedgerMoney,
         accountId: UUID?,
         paymentAmount: LedgerMoney?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         onSuccess: (CreatedDebt) -> Unit = {},
     ) = launchOperation {
         onSuccess(
@@ -273,7 +273,8 @@ class SessionViewModel @Inject constructor(
                 openingAmount,
                 accountId,
                 paymentAmount,
-                date,
+                date.toLocalDate(),
+                date.toLocalTime(),
             ),
         )
     }
@@ -312,11 +313,11 @@ class SessionViewModel @Inject constructor(
         payment: LedgerMoney,
         shares: List<DebtShare>,
         surplus: AllocationPart?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
         onSuccess: (UUID) -> Unit = {},
     ) = launchOperation {
-        onSuccess(manager.saveRepayment(bookId, eventId, accountId, payment, shares, surplus, date, note))
+        onSuccess(manager.saveRepayment(bookId, eventId, accountId, payment, shares, surplus, date.toLocalDate(), note, date.toLocalTime()))
     }
 
     fun saveWriteOff(
@@ -325,11 +326,11 @@ class SessionViewModel @Inject constructor(
         debtId: UUID,
         amount: LedgerMoney,
         categoryId: UUID?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
         onSuccess: (UUID) -> Unit = {},
     ) = launchOperation {
-        onSuccess(manager.saveWriteOff(bookId, eventId, debtId, amount, categoryId, date, note))
+        onSuccess(manager.saveWriteOff(bookId, eventId, debtId, amount, categoryId, date.toLocalDate(), note, date.toLocalTime()))
     }
 
     fun saveOffset(
@@ -339,11 +340,11 @@ class SessionViewModel @Inject constructor(
         firstAmount: LedgerMoney,
         secondDebtId: UUID,
         secondAmount: LedgerMoney,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
         onSuccess: (UUID) -> Unit = {},
     ) = launchOperation {
-        onSuccess(manager.saveOffset(bookId, eventId, firstDebtId, firstAmount, secondDebtId, secondAmount, date, note))
+        onSuccess(manager.saveOffset(bookId, eventId, firstDebtId, firstAmount, secondDebtId, secondAmount, date.toLocalDate(), note, date.toLocalTime()))
     }
 
     fun deleteDebtEvent(bookId: UUID, eventId: UUID, onSuccess: () -> Unit = {}) = launchOperation {
@@ -355,6 +356,10 @@ class SessionViewModel @Inject constructor(
         manager.removeDebt(bookId, debtId)
         onSuccess()
     }
+
+    fun journal(filter: com.expeysi.app.data.ledger.JournalFilter, cursor: com.expeysi.app.data.ledger.JournalCursor?) = manager.journal(filter, cursor)
+
+    fun moreOperations() = manager.moreOperations()
 
     fun showBook(id: UUID) = manager.showBook(id)
 

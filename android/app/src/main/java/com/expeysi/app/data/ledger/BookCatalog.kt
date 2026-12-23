@@ -39,6 +39,7 @@ data class BookCatalog(
     val bookIssue: LoadIssue? = null,
     val accounts: List<AccountSummary> = emptyList(),
     val categories: List<CategorySummary> = emptyList(),
+    val moreOperations: Boolean = false,
     val operations: List<OperationSummary> = emptyList(),
     val parties: List<PartySummary> = emptyList(),
     val debts: List<DebtSummary> = emptyList(),
@@ -92,8 +93,8 @@ data class OperationAllocation(
 )
 
 /**
- * Сохранённая операция в том виде, в котором её показывает UI. Дата — начало
- * локального дня операции в epoch millis, как в EventRow.
+ * Сохранённая операция в том виде, в котором её показывает UI. Дата — момент
+ * операции в epoch millis, как в EventRow.
  */
 data class OperationSummary(
     val id: UUID,

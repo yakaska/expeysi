@@ -118,6 +118,36 @@ class LedgerSessionManagerTest {
         manager = null
     }
 
+    @Test
+    fun journalFollowsBookAndRestoredSession() = runBlocking(Dispatchers.IO) {
+        val (familyId, first) = createFamilyAndBook()
+        manager!!.showBook(first)
+        val dao = provider.open(userA, familyId).dao()
+        val cash = dao.accounts(first).first()
+        val salary = dao.categories(first).first { it.direction == Direction.INCOME && it.role == CategoryRole.NONE }
+        val day = LocalDate.of(2026, 12, 22)
+        val id = manager!!.saveIncome(first, null, cash.id, LedgerMoney(420000, "RUB"), salary.id, day, "", java.time.LocalTime.of(8, 30))
+        suspend fun report(book: UUID) = withTimeout(8000) {
+            requireNotNull(manager!!.journal(JournalFilter(book, day, day), null).first { it != null })
+        }
+        val page = report(first)
+        assertEquals(id, page.entries.single().id)
+        assertEquals(420000L, page.totals.single().total)
+        assertEquals(day.atTime(8, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), page.entries.single().date)
+        val second = manager!!.createBook("Second", "star", "blue", false, "RUB", seedTemplates(app), emptyList())
+        awaitState { it is SessionState.Family && it.catalog.active.size == 2 }
+        manager!!.showBook(second)
+        assertTrue(report(second).entries.isEmpty())
+        assertEquals(null, manager!!.journal(JournalFilter(first), null).first())
+        manager!!.shutdown()
+        create()
+        awaitState { it is SessionState.Family && it.catalog.active.size == 2 }
+        manager!!.showBook(second)
+        assertTrue(report(second).totals.isEmpty())
+        manager!!.showBook(first)
+        assertEquals(page, report(first))
+    }
+
     private fun create(): LedgerSessionManager {
         val session = LedgerSession(
             versionCache = app.getSharedPreferences("ledger-version", Context.MODE_PRIVATE),

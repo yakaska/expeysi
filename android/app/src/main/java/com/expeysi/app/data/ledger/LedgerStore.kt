@@ -471,7 +471,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         return row
     }
 
-    /** Заголовок команды: дата — начало локального дня, версия при правке строго растёт. */
+    /** Заголовок команды: дата и время в локальном часовом поясе, версия при правке строго растёт. */
     private fun operationHeader(
         id: UUID,
         previous: EventRow?,
@@ -479,13 +479,14 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): EventHeader {
         val createdAt = previous?.revision?.createdAt ?: time
         val createdBy = previous?.revision?.createdBy ?: user
         val updatedAt = previous?.let { maxOf(time, Math.addExact(it.revision.updatedAt, 1L)) } ?: time
         return EventHeader(
             ledgerId = book,
-            date = date.atStartOfDay(ZoneId.systemDefault()).toInstant(),
+            date = date.atTime(clock).atZone(ZoneId.systemDefault()).toInstant(),
             createdAt = Instant.ofEpochMilli(createdAt),
             createdBy = createdBy,
             note = note,
@@ -514,12 +515,13 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = db.withTransaction {
         writable()
         val eventId = id ?: UUID.randomUUID()
         val previous = operationPrevious(id, EventType.INCOME)
         val factory = operationFactory(listOf(accountId), listOf(categoryId), previous = id)
-        val event = factory.income(operationHeader(eventId, previous, date, note, user, time), accountId, amount, categoryId)
+        val event = factory.income(operationHeader(eventId, previous, date, note, user, time, clock), accountId, amount, categoryId)
         replace(event, null)
         eventId
     }
@@ -537,12 +539,13 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = db.withTransaction {
         writable()
         val eventId = id ?: UUID.randomUUID()
         val previous = operationPrevious(id, EventType.EXPENSE)
         val factory = operationFactory(listOf(accountId), parts.map { it.categoryId }, previous = id)
-        val event = factory.expense(operationHeader(eventId, previous, date, note, user, time), accountId, amount, parts)
+        val event = factory.expense(operationHeader(eventId, previous, date, note, user, time, clock), accountId, amount, parts)
         replace(event, null)
         eventId
     }
@@ -562,6 +565,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = db.withTransaction {
         writable()
         val eventId = id ?: UUID.randomUUID()
@@ -570,7 +574,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         val feeCategories = dao.categories(book).filter { it.role == CategoryRole.TRANSFER_FEE }.map { it.id }
         val factory = operationFactory(listOf(sourceAccountId, targetAccountId), feeCategories, previous = id)
         val event = factory.transfer(
-            operationHeader(eventId, previous, date, note, user, time),
+            operationHeader(eventId, previous, date, note, user, time, clock),
             sourceAccountId,
             targetAccountId,
             exchange,
@@ -619,6 +623,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         date: LocalDate,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): CreatedDebt = db.withTransaction {
         writable()
         require(user.isNotBlank())
@@ -639,7 +644,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         } else {
             null
         }
-        val opening = journal.issue(operationHeader(UUID.randomUUID(), null, date, note, user, time), debtId, openingAmount, payment)
+        val opening = journal.issue(operationHeader(UUID.randomUUID(), null, date, note, user, time, clock), debtId, openingAmount, payment)
         val party = newParty?.let { PartyRow(book, ownerId, Revision(time, user), it.name, it.type, it.note) }
         val row = DebtRow(book, debtId, Revision(time, user), ownerId, currency, originalSide, title, dueDate?.toEpochDay(), note)
         createDebt(row, opening, party)
@@ -701,7 +706,8 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         } else {
             null
         }
-        val header = operationHeader(eventId, previous, date, note, user, time)
+        val clock = Instant.ofEpochMilli(previous.date).atZone(ZoneId.systemDefault()).toLocalTime()
+        val header = operationHeader(eventId, previous, date, note, user, time, clock)
         replace(journal.issue(header, debtId, amount, payment), null)
     }
 
@@ -721,13 +727,14 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = db.withTransaction {
         writable()
         require(user.isNotBlank())
         val id = eventId ?: UUID.randomUUID()
         val previous = operationPrevious(eventId, EventType.DEBT_REPAYMENT)
         val journal = debtJournal(shares.mapTo(linkedSetOf()) { it.debtId }, previous = id)
-        val header = operationHeader(id, previous, date, note, user, time)
+        val header = operationHeader(id, previous, date, note, user, time, clock)
         replace(journal.repay(header, accountId, payment, shares, surplus), null)
         id
     }
@@ -746,13 +753,14 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = db.withTransaction {
         writable()
         require(user.isNotBlank())
         val id = eventId ?: UUID.randomUUID()
         val previous = operationPrevious(eventId, EventType.DEBT_WRITE_OFF)
         val journal = debtJournal(setOf(debtId), previous = id)
-        val header = operationHeader(id, previous, date, note, user, time)
+        val header = operationHeader(id, previous, date, note, user, time, clock)
         replace(journal.writeOff(header, DebtShare(debtId, amount), categoryId), null)
         id
     }
@@ -772,13 +780,14 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = db.withTransaction {
         writable()
         require(user.isNotBlank())
         val id = eventId ?: UUID.randomUUID()
         val previous = operationPrevious(eventId, EventType.DEBT_OFFSET)
         val journal = debtJournal(linkedSetOf(firstDebtId, secondDebtId), previous = id)
-        val header = operationHeader(id, previous, date, note, user, time)
+        val header = operationHeader(id, previous, date, note, user, time, clock)
         replace(journal.offset(header, DebtShare(firstDebtId, firstAmount), DebtShare(secondDebtId, secondAmount)), null)
         id
     }

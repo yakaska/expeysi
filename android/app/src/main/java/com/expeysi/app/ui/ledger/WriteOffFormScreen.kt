@@ -54,7 +54,7 @@ fun WriteOffFormScreen(
     error: UiText?,
     onBack: () -> Unit,
     onClearError: () -> Unit,
-    onSave: (amount: LedgerMoney, categoryId: UUID, date: LocalDate, note: String) -> Unit,
+    onSave: (amount: LedgerMoney, categoryId: UUID, date: java.time.LocalDateTime, note: String) -> Unit,
 ) {
     val balance = debt.balanceMinor
     val expense = balance > 0L
@@ -79,6 +79,7 @@ fun WriteOffFormScreen(
     var localError by remember { mutableStateOf<Int?>(null) }
     val errorText = error?.asString()
     val date = LocalDate.ofEpochDay(dateEpochDay)
+    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
     val selectedCategory = eligibleCategories.firstOrNull { it.id.toString() == categoryId }
     val amountMinor = (parseOperationMoney(amountText, debt.currency) as? OperationParseResult.Value)?.minor
     val after = if (amountMinor != null && amountMinor > 0L) {
@@ -115,7 +116,7 @@ fun WriteOffFormScreen(
             localError = R.string.operation_error_comment
             return
         }
-        onSave(LedgerMoney(value, debt.currency), category.id, date, note)
+        onSave(LedgerMoney(value, debt.currency), category.id, date.atTime(clock), note)
     }
 
     if (showCategoryPicker) {
@@ -228,6 +229,7 @@ fun WriteOffFormScreen(
                 value = formatOperationDate(date),
                 onClick = { showDatePicker = true },
             )
+            ClockField(clock) { clock = it }
             OutlinedTextField(
                 value = note,
                 onValueChange = { value ->

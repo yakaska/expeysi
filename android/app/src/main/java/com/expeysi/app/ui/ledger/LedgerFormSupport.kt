@@ -125,9 +125,6 @@ internal fun LedgerDatePickerDialog(
     }
 }
 
-/** Дата операции — локальный календарный день; в событии хранится его локальная полночь. */
-internal fun localDateToMillis(date: LocalDate): Long = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
 internal fun millisToLocalDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
 
 internal fun formatOperationDate(date: LocalDate): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(date)

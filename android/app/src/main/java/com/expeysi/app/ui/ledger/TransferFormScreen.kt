@@ -63,7 +63,7 @@ fun TransferFormScreen(
         exchange: Exchange,
         sourceFee: LedgerMoney,
         targetFee: LedgerMoney,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
     ) -> Unit,
 ) {
@@ -120,7 +120,6 @@ fun TransferFormScreen(
     var dateEpochDay by rememberSaveable(event?.id) {
         mutableLongStateOf((event?.date?.let { millisToLocalDate(it).toEpochDay() } ?: LocalDate.now().toEpochDay()))
     }
-    // TODO(время операции): форма этапа 7 редактирует только день; нужно добавить выбор и хранение времени.
     val quote = Quote.valueOf(quoteName)
     var showSourcePicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
@@ -128,6 +127,7 @@ fun TransferFormScreen(
     var localError by remember { mutableStateOf<Int?>(null) }
     val errorText = error?.asString()
     val date = LocalDate.ofEpochDay(dateEpochDay)
+    var clock by rememberSaveable { mutableStateOf(initialTime(event?.date)) }
     val sourceAccount = accounts.firstOrNull { it.id.toString() == sourceId }
     val targetAccount = accounts.firstOrNull { it.id.toString() == targetId }
     val sourceCurrency = sourceAccount?.currency.orEmpty()
@@ -387,7 +387,7 @@ fun TransferFormScreen(
             exchange,
             LedgerMoney(sourceFee, sourceCurrency),
             LedgerMoney(targetFee, targetCurrency),
-            date,
+            date.atTime(clock),
             note,
         )
     }
@@ -630,6 +630,7 @@ fun TransferFormScreen(
                 value = formatOperationDate(date),
                 onClick = { showDatePicker = true },
             )
+            ClockField(clock) { clock = it }
             OutlinedTextField(
                 value = note,
                 onValueChange = { value ->

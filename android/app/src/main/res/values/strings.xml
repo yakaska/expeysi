@@ -592,4 +592,19 @@
     <string name="offset_error_same_currency">For debts in the same currency the amounts must be equal</string>
     <string name="offset_rate_caption">Rate: 1 %1$s = %2$s %3$s</string>
     <string name="offset_after">After: %1$s</string>
+    <string name="journal_more">Show more</string>
+    <string name="journal_next">Older entries</string>
+    <string name="journal_prev">Newer entries</string>
+    <string name="journal_all_categories">All categories</string>
+    <string name="journal_prior">Previous period · %1$s</string>
+    <string name="journal_sent">Debited including fees</string>
+    <string name="journal_received">Credited after fees</string>
+    <string name="journal_receivable">Owed to us</string>
+    <string name="journal_payable">We owe</string>
+    <string name="journal_range">%1$s – %2$s</string>
+    <string name="journal_current">Current balances</string>
+    <string name="journal_income">Income · %1$s</string>
+    <string name="journal_expense">Expenses · %1$s</string>
+    <string name="journal_compare_hint">Select a date range to compare categories with the preceding period.</string>
+    <string name="journal_fee">Fee · %1$s</string>
 </resources>

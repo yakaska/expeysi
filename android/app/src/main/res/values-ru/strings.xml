@@ -594,4 +594,19 @@
     <string name="offset_error_same_currency">Для долгов в одной валюте суммы должны совпадать</string>
     <string name="offset_rate_caption">Курс: 1 %1$s = %2$s %3$s</string>
     <string name="offset_after">После: %1$s</string>
+    <string name="journal_more">Показать ещё</string>
+    <string name="journal_next">Более ранние</string>
+    <string name="journal_prev">Более новые</string>
+    <string name="journal_all_categories">Все категории</string>
+    <string name="journal_prior">Прошлый период · %1$s</string>
+    <string name="journal_sent">Списано с комиссиями</string>
+    <string name="journal_received">Зачислено за вычетом комиссий</string>
+    <string name="journal_receivable">Нам должны</string>
+    <string name="journal_payable">Мы должны</string>
+    <string name="journal_range">%1$s – %2$s</string>
+    <string name="journal_current">Текущие остатки</string>
+    <string name="journal_income">Доходы · %1$s</string>
+    <string name="journal_expense">Расходы · %1$s</string>
+    <string name="journal_compare_hint">Выберите период для сравнения категорий с предыдущим периодом.</string>
+    <string name="journal_fee">Комиссия · %1$s</string>
 </resources>

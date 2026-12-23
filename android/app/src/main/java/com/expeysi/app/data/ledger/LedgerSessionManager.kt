@@ -2,12 +2,12 @@ package com.expeysi.app.data.ledger
 
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.room.withTransaction
 import com.expeysi.app.data.AccountSession
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.DebtShare
 import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.Direction
-import com.expeysi.core.ledger.EventType
 import com.expeysi.core.ledger.Exchange
 import com.expeysi.core.ledger.LedgerMoney
 import com.expeysi.sync.Admission
@@ -29,6 +29,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -75,7 +79,26 @@ class LedgerSessionManager @Inject constructor(
     private val _state = MutableStateFlow<SessionState>(SessionState.Checking)
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
-    // Наблюдение каталога идёт и при null: это подписка только на список книг.
+    // Для старых операций расширяем выборку только по запросу пользователя.
+    private val operationLimit = MutableStateFlow(50)
+    private val journalSource = MutableStateFlow<Pair<UUID, LedgerDatabase>?>(null)
+
+    fun moreOperations() {
+        operationLimit.update { it + 50 }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun journal(filter: JournalFilter, cursor: JournalCursor?) = journalSource.flatMapLatest { source ->
+        if (source == null || source.first != filter.book) {
+            flowOf(null)
+        } else {
+            val db = source.second
+            db.invalidationTracker.createFlow("EventRow", "CashRow", "AllocationRow", "ClaimRow")
+                .mapLatest { db.journal(filter, cursor) }
+        }
+    }
+
+    // При null остаётся подписка только на каталог.
     private val observedBook = MutableStateFlow<UUID?>(null)
     private val retryTicks = MutableStateFlow(0)
     private val observeGeneration = AtomicLong(0)
@@ -110,6 +133,7 @@ class LedgerSessionManager @Inject constructor(
         observedBook.value = null
         sessionJob?.cancelAndJoin()
         sessionJob = null
+        journalSource.value = null
         databases.close()
     }
 
@@ -188,6 +212,8 @@ class LedgerSessionManager @Inject constructor(
 
         combine(observedBook, retryTicks) { bookId, _ -> bookId }.collectLatest { bookId ->
             val generation = observeGeneration.incrementAndGet()
+            journalSource.value = bookId?.let { it to database }
+            operationLimit.value = 50
             val loaded = bookId?.let { bookLoaded(dao, it) } ?: false
             // Смена книги сразу очищает прежние справочники, долги и подписки.
             updateCatalog {
@@ -198,6 +224,7 @@ class LedgerSessionManager @Inject constructor(
                     accounts = emptyList(),
                     categories = emptyList(),
                     operations = emptyList(),
+                    moreOperations = false,
                     parties = emptyList(),
                     debts = emptyList(),
                     debtEvents = emptyList(),
@@ -221,18 +248,28 @@ class LedgerSessionManager @Inject constructor(
                         }
                     }
                     launch {
+                        operationLimit.collectLatest { limit ->
+                            dao.observeOperations(bookId, limit + 1).distinctUntilChanged().collect { rows ->
+                                val operations = database.withTransaction {
+                                    rows.take(limit).chunked(100).flatMap { batch ->
+                                        dao.project(bookId, batch).map {
+                                            OperationSummary(it.id, it.type, it.date, it.note, it.accountMovements, it.categoryAllocations, it.updatedAt)
+                                        }
+                                    }
+                                }
+                                updateCatalog { it.copy(operations = operations, moreOperations = rows.size > limit) }
+                            }
+                        }
+                    }
+                    launch {
                         val store = LedgerStore(database, bookId)
-                        // Состояние долгов зависит и от строк долгов, и от событий, поэтому
-                        // пересчитываем его вместе с операциями и долговыми событиями.
-                        combine(dao.observeEvents(bookId), dao.observeDebts(bookId)) { events, debts -> events to debts }
+                        combine(dao.observeDebtEvents(bookId), dao.observeDebts(bookId)) { events, debts -> events to debts }
+                            .distinctUntilChanged()
                             .collect { (rows, debtRows) ->
                                 val events = rows.mapNotNull { row -> store.read(row.id)?.takeIf { !it.header.deleted } }
-                                // В операциях только доходы, расходы и переводы; начальные остатки
-                                // и долговые события формой операции не редактируются.
-                                val operations = events.filter { it.type in OPERATION_TYPES }.map { it.operationSummary() }
-                                val debtEvents = events.filter { it.type in DEBT_EVENT_TYPES }.map { it.debtEventSummary() }
+                                val debtEvents = events.map { it.debtEventSummary() }
                                 val debts = debtSummaries(bookId, events, debtRows, LocalDate.now())
-                                updateCatalog { it.copy(operations = operations, debts = debts, debtEvents = debtEvents) }
+                                updateCatalog { it.copy(debts = debts, debtEvents = debtEvents) }
                             }
                     }
                 }
@@ -575,8 +612,9 @@ class LedgerSessionManager @Inject constructor(
         categoryId: UUID,
         date: LocalDate,
         note: String,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = bookCommand(bookId) { store, uid, now ->
-        store.saveIncome(eventId, accountId, amount, categoryId, date, note, uid, now)
+        store.saveIncome(eventId, accountId, amount, categoryId, date, note, uid, now, clock)
     }
 
     suspend fun saveExpense(
@@ -587,8 +625,9 @@ class LedgerSessionManager @Inject constructor(
         parts: List<AllocationPart>,
         date: LocalDate,
         note: String,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = bookCommand(bookId) { store, uid, now ->
-        store.saveExpense(eventId, accountId, amount, parts, date, note, uid, now)
+        store.saveExpense(eventId, accountId, amount, parts, date, note, uid, now, clock)
     }
 
     suspend fun saveTransfer(
@@ -601,8 +640,9 @@ class LedgerSessionManager @Inject constructor(
         targetFee: LedgerMoney,
         date: LocalDate,
         note: String,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = bookCommand(bookId) { store, uid, now ->
-        store.saveTransfer(eventId, sourceAccountId, targetAccountId, exchange, sourceFee, targetFee, date, note, uid, now)
+        store.saveTransfer(eventId, sourceAccountId, targetAccountId, exchange, sourceFee, targetFee, date, note, uid, now, clock)
     }
 
     suspend fun deleteOperation(bookId: UUID, eventId: UUID) = bookCommand(bookId) { store, uid, now ->
@@ -647,6 +687,7 @@ class LedgerSessionManager @Inject constructor(
         accountId: UUID?,
         paymentAmount: LedgerMoney?,
         date: LocalDate,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): CreatedDebt {
         if (newParty != null && newParty.name.isBlank()) throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
         val party = newParty?.copy(name = newParty.name.trim())
@@ -665,6 +706,7 @@ class LedgerSessionManager @Inject constructor(
                 date,
                 uid,
                 now,
+                clock,
             )
         }
     }
@@ -695,8 +737,9 @@ class LedgerSessionManager @Inject constructor(
         surplus: AllocationPart?,
         date: LocalDate,
         note: String,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = bookCommand(bookId) { store, uid, now ->
-        store.saveRepayment(eventId, accountId, payment, shares, surplus, date, note, uid, now)
+        store.saveRepayment(eventId, accountId, payment, shares, surplus, date, note, uid, now, clock)
     }
 
     suspend fun saveWriteOff(
@@ -707,8 +750,9 @@ class LedgerSessionManager @Inject constructor(
         categoryId: UUID?,
         date: LocalDate,
         note: String,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = bookCommand(bookId) { store, uid, now ->
-        store.saveWriteOff(eventId, debtId, amount, categoryId, date, note, uid, now)
+        store.saveWriteOff(eventId, debtId, amount, categoryId, date, note, uid, now, clock)
     }
 
     suspend fun saveOffset(
@@ -720,8 +764,9 @@ class LedgerSessionManager @Inject constructor(
         secondAmount: LedgerMoney,
         date: LocalDate,
         note: String,
+        clock: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
     ): UUID = bookCommand(bookId) { store, uid, now ->
-        store.saveOffset(eventId, firstDebtId, firstAmount, secondDebtId, secondAmount, date, note, uid, now)
+        store.saveOffset(eventId, firstDebtId, firstAmount, secondDebtId, secondAmount, date, note, uid, now, clock)
     }
 
     suspend fun deleteDebtEvent(bookId: UUID, eventId: UUID) = bookCommand(bookId) { store, uid, now ->
@@ -779,6 +824,5 @@ class LedgerSessionManager @Inject constructor(
 
     private companion object {
         const val CATALOG_SCOPE = "catalog"
-        val OPERATION_TYPES = setOf(EventType.INCOME, EventType.EXPENSE, EventType.TRANSFER)
     }
 }

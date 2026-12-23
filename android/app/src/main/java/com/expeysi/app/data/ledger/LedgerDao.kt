@@ -10,6 +10,30 @@ import java.util.UUID
 
 @Dao
 internal interface LedgerDao {
+    @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 AND type IN ('INCOME','EXPENSE','TRANSFER') ORDER BY date DESC,id DESC LIMIT :limit")
+    fun observeOperations(book: UUID, limit: Int): Flow<List<EventRow>>
+
+    @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 AND type LIKE 'DEBT_%' ORDER BY date DESC,id DESC")
+    fun observeDebtEvents(book: UUID): Flow<List<EventRow>>
+
+    @Query("SELECT e.* " + JOURNAL_FILTER + " AND (:before IS NULL OR e.date < :before OR (e.date=:before AND e.id<:last)) ORDER BY e.date DESC,e.id DESC LIMIT :limit")
+    fun history(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean, before: Long?, last: UUID?, limit: Int): List<EventRow>
+
+    @Query("SELECT a.categoryId,a.currency,a.direction,SUM(a.amount) AS total FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId " + REPORT_FILTER + " AND (:category IS NULL OR a.categoryId=:category) AND " + SIDE + " GROUP BY a.categoryId,a.currency,a.direction ORDER BY total DESC")
+    fun reportTotals(book: UUID, start: Long, end: Long, account: UUID?, category: UUID?, transfers: Boolean): List<CategoryTotal>
+
+    @Query("SELECT m.currency, m.amount<0 AS outgoing, SUM(m.amount) AS total FROM CashRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE e.book=:book AND e.date>=:start AND e.date<:end AND e.deleted=0 AND e.type='TRANSFER' AND (:account IS NULL OR m.accountId=:account) GROUP BY m.currency,m.amount<0")
+    fun transferTotals(book: UUID, start: Long, end: Long, account: UUID?): List<TransferTotal>
+
+    @Query("SELECT * FROM CashRow WHERE book=:book AND eventId IN (:ids) ORDER BY rowid")
+    fun pageCash(book: UUID, ids: List<UUID>): List<CashRow>
+
+    @Query("SELECT * FROM AllocationRow WHERE book=:book AND eventId IN (:ids) ORDER BY rowid")
+    fun pageParts(book: UUID, ids: List<UUID>): List<AllocationRow>
+
+    @Query("SELECT * FROM ClaimRow WHERE book=:book AND eventId IN (:ids) ORDER BY rowid")
+    fun pageClaims(book: UUID, ids: List<UUID>): List<ClaimRow>
+
     @Insert
     fun create(row: BookRow)
 

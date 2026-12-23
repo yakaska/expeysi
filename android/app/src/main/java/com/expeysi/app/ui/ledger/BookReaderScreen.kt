@@ -29,10 +29,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -58,15 +58,18 @@ import com.expeysi.app.ui.common.asString
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private const val TAB_ACCOUNTS = 0
-private const val TAB_CATEGORIES = 1
-private const val TAB_OPERATIONS = 2
-private const val TAB_DEBTS = 3
+private const val TAB_ACCOUNTS = 1
+private const val TAB_CATEGORIES = 2
+private const val TAB_OPERATIONS = 3
+private const val TAB_DEBTS = 4
+private const val TAB_JOURNAL = 0
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookReaderScreen(
     bookId: UUID,
+    journal: JournalLoader,
+    moreOperations: () -> Unit,
     family: SessionState.Family,
     busy: Boolean,
     error: UiText?,
@@ -113,7 +116,7 @@ fun BookReaderScreen(
     val removed = book == null && inTrash
     val missing = book == null && !inTrash
     val readOnly = book?.archived == true
-    var tab by rememberSaveable(bookId) { mutableIntStateOf(TAB_ACCOUNTS) }
+    var tab by rememberSaveable(bookId) { mutableIntStateOf(TAB_JOURNAL) }
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val errorText = error?.asString()
@@ -190,7 +193,8 @@ fun BookReaderScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                TabRow(selectedTabIndex = tab) {
+                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
+                    Tab(selected = tab == TAB_JOURNAL, onClick = { tab = TAB_JOURNAL }, text = { Text(stringResource(R.string.drawer_home)) })
                     Tab(
                         selected = tab == TAB_ACCOUNTS,
                         onClick = { tab = TAB_ACCOUNTS },
@@ -213,6 +217,9 @@ fun BookReaderScreen(
                     )
                 }
                 when (tab) {
+                    TAB_JOURNAL -> if (catalog.bookLoaded && catalog.readingBookId == bookId) {
+                        JournalScreen(bookId, catalog, journal)
+                    }
                     TAB_ACCOUNTS -> AccountsTab(
                         accounts = catalog.accounts,
                         readOnly = readOnly,
@@ -231,6 +238,8 @@ fun BookReaderScreen(
                     )
                     TAB_OPERATIONS -> OperationsTab(
                         operations = catalog.operations,
+                        more = catalog.moreOperations,
+                        loadMore = moreOperations,
                         accounts = catalog.accounts,
                         categories = catalog.categories,
                         readOnly = readOnly,

@@ -77,7 +77,7 @@ fun RepaymentFormScreen(
         payment: LedgerMoney,
         shares: List<DebtShare>,
         surplus: AllocationPart?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
     ) -> Unit,
 ) {
@@ -116,6 +116,7 @@ fun RepaymentFormScreen(
     var localError by remember { mutableStateOf<Int?>(null) }
     val errorText = error?.asString()
     val date = LocalDate.ofEpochDay(dateEpochDay)
+    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
     val accountCurrency = selectedAccount?.currency.orEmpty()
     val selectedDebts = eligibleDebts.filter { it.id.toString() in selectedIds }
     val sortedSelected = selectedDebts.sortedWith(compareBy({ it.openingDate ?: Long.MAX_VALUE }, { it.id }))
@@ -319,7 +320,7 @@ fun RepaymentFormScreen(
                     persistedShares.add(DebtShare(last.id, LedgerMoney(extra, last.currency)))
                 }
             }
-            onSave(account.id, LedgerMoney(payment, accountCurrency), persistedShares, surplus, date, note)
+            onSave(account.id, LedgerMoney(payment, accountCurrency), persistedShares, surplus, date.atTime(clock), note)
         } else {
             val credit = parsePositive(creditText, debt.currency, R.string.operation_error_amount) ?: return
             if (credit > kotlin.math.abs(debt.balanceMinor)) {
@@ -331,7 +332,7 @@ fun RepaymentFormScreen(
                 LedgerMoney(payment, accountCurrency),
                 listOf(DebtShare(debt.id, LedgerMoney(credit, debt.currency))),
                 null,
-                date,
+                date.atTime(clock),
                 note,
             )
         }
@@ -638,6 +639,7 @@ fun RepaymentFormScreen(
                 value = formatOperationDate(date),
                 onClick = { showDatePicker = true },
             )
+            ClockField(clock) { clock = it }
             OutlinedTextField(
                 value = note,
                 onValueChange = { value ->

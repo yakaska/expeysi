@@ -86,7 +86,7 @@ fun OperationFormScreen(
     error: UiText?,
     onBack: () -> Unit,
     onClearError: () -> Unit,
-    onSave: (accountId: UUID, amount: LedgerMoney, parts: List<AllocationPart>, date: LocalDate, note: String) -> Unit,
+    onSave: (accountId: UUID, amount: LedgerMoney, parts: List<AllocationPart>, date: java.time.LocalDateTime, note: String) -> Unit,
 ) {
     val editing = event != null
     val type = event?.type ?: initialType
@@ -107,7 +107,6 @@ fun OperationFormScreen(
     var dateEpochDay by rememberSaveable(event?.id) {
         mutableLongStateOf((event?.date?.let { millisToLocalDate(it).toEpochDay() } ?: LocalDate.now().toEpochDay()))
     }
-    // TODO(время операции): форма этапа 7 редактирует только день; нужно добавить выбор и хранение времени.
     var singleCategoryId by rememberSaveable(event?.id) {
         mutableStateOf(
             event?.categoryAllocations?.firstOrNull()?.categoryId?.toString()
@@ -139,6 +138,7 @@ fun OperationFormScreen(
     var localError by remember { mutableStateOf<Int?>(null) }
     val errorText = error?.asString()
     val date = LocalDate.ofEpochDay(dateEpochDay)
+    var clock by rememberSaveable { mutableStateOf(initialTime(event?.date)) }
 
     val accountChoices = ArrayList<LedgerChoice>()
     for (account in selectableAccounts) {
@@ -281,7 +281,7 @@ fun OperationFormScreen(
             localError = R.string.operation_error_comment
             return
         }
-        onSave(account.id, LedgerMoney(amountMinor, account.currency), partsToSave, date, note)
+        onSave(account.id, LedgerMoney(amountMinor, account.currency), partsToSave, date.atTime(clock), note)
     }
 
     if (showAccountPicker) {
@@ -537,6 +537,7 @@ fun OperationFormScreen(
                 value = formatOperationDate(date),
                 onClick = { showDatePicker = true },
             )
+            ClockField(clock) { clock = it }
             OutlinedTextField(
                 value = note,
                 onValueChange = { value ->

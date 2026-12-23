@@ -62,6 +62,8 @@ internal fun operationEditable(
 @Composable
 internal fun OperationsTab(
     operations: List<OperationSummary>,
+    more: Boolean,
+    loadMore: () -> Unit,
     accounts: List<AccountSummary>,
     categories: List<CategorySummary>,
     readOnly: Boolean,
@@ -163,6 +165,11 @@ internal fun OperationsTab(
                     onDelete = { deleteTarget = operation },
                 )
             }
+            if (more) {
+                item {
+                    androidx.compose.material3.TextButton(onClick = loadMore) { Text(stringResource(R.string.journal_more)) }
+                }
+            }
         }
     }
 }
@@ -251,7 +258,7 @@ private fun OperationCard(
         } else {
             regularAccount?.name ?: stringResource(R.string.common_account)
         },
-        formatOperationDate(millisToLocalDate(operation.date)),
+        formatMoment(operation.date),
     )
     val feeAllocations: List<OperationAllocation> = operation.categoryAllocations.filter {
         it.role == AllocationRole.SOURCE_FEE || it.role == AllocationRole.TARGET_FEE
