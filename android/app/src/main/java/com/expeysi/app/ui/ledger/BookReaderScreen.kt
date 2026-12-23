@@ -60,6 +60,7 @@ import java.util.UUID
 
 private const val TAB_ACCOUNTS = 0
 private const val TAB_CATEGORIES = 1
+private const val TAB_OPERATIONS = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +85,11 @@ fun BookReaderScreen(
     onArchiveCategory: (UUID) -> Unit,
     onRestoreArchivedCategory: (UUID) -> Unit,
     onDeleteCategory: (UUID) -> Unit,
+    onCreateIncome: () -> Unit,
+    onCreateExpense: () -> Unit,
+    onCreateTransfer: () -> Unit,
+    onEditOperation: (UUID) -> Unit,
+    onDeleteOperation: (UUID) -> Unit,
 ) {
     DisposableEffect(bookId) {
         onShowBook(bookId)
@@ -130,7 +136,7 @@ fun BookReaderScreen(
             )
         },
         floatingActionButton = {
-            if (book != null && !readOnly && !busy) {
+            if (book != null && !readOnly && !busy && tab != TAB_OPERATIONS) {
                 ExtendedFloatingActionButton(
                     onClick = { if (tab == TAB_ACCOUNTS) onCreateAccount() else onCreateCategory() },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -186,9 +192,14 @@ fun BookReaderScreen(
                         onClick = { tab = TAB_CATEGORIES },
                         text = { Text(stringResource(R.string.references_categories_tab)) },
                     )
+                    Tab(
+                        selected = tab == TAB_OPERATIONS,
+                        onClick = { tab = TAB_OPERATIONS },
+                        text = { Text(stringResource(R.string.references_operations_tab)) },
+                    )
                 }
-                if (tab == TAB_ACCOUNTS) {
-                    AccountsTab(
+                when (tab) {
+                    TAB_ACCOUNTS -> AccountsTab(
                         accounts = catalog.accounts,
                         readOnly = readOnly,
                         onEdit = onEditAccount,
@@ -196,14 +207,24 @@ fun BookReaderScreen(
                         onRestore = onRestoreArchivedAccount,
                         onDelete = onDeleteAccount,
                     )
-                } else {
-                    CategoriesTab(
+                    TAB_CATEGORIES -> CategoriesTab(
                         categories = catalog.categories,
                         readOnly = readOnly,
                         onEdit = onEditCategory,
                         onArchive = onArchiveCategory,
                         onRestore = onRestoreArchivedCategory,
                         onDelete = onDeleteCategory,
+                    )
+                    else -> OperationsTab(
+                        operations = catalog.operations,
+                        accounts = catalog.accounts,
+                        categories = catalog.categories,
+                        readOnly = readOnly,
+                        onAddIncome = onCreateIncome,
+                        onAddExpense = onCreateExpense,
+                        onAddTransfer = onCreateTransfer,
+                        onEdit = onEditOperation,
+                        onDelete = onDeleteOperation,
                     )
                 }
             }

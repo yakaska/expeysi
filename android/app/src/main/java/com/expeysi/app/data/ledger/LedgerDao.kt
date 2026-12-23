@@ -79,6 +79,9 @@ internal interface LedgerDao {
     @Query("SELECT * FROM EventRow WHERE book = :book AND id = :id")
     fun event(book: UUID, id: UUID): EventRow?
 
+    @Query("SELECT * FROM EventRow WHERE book=:book AND deleted=0 ORDER BY date DESC, id")
+    fun observeEvents(book: UUID): Flow<List<EventRow>>
+
     @Query("SELECT * FROM EventRow WHERE pendingSync = 1 AND book = :book LIMIT :limit")
     fun pendingEvent(book: UUID, limit: Int): List<EventRow>
 

@@ -8,13 +8,19 @@ import com.expeysi.app.data.ledger.LedgerSessionManager
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.data.ledger.Template
 import com.expeysi.app.ui.common.UiText
+import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.Exchange
+import com.expeysi.core.ledger.LedgerError
+import com.expeysi.core.ledger.LedgerException
+import com.expeysi.core.ledger.LedgerMoney
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 
@@ -150,6 +156,54 @@ class SessionViewModel @Inject constructor(
         manager.deleteCategory(bookId, categoryId)
     }
 
+    fun saveIncome(
+        bookId: UUID,
+        eventId: UUID?,
+        accountId: UUID,
+        amount: LedgerMoney,
+        categoryId: UUID,
+        date: LocalDate,
+        note: String,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.saveIncome(bookId, eventId, accountId, amount, categoryId, date, note)
+        onSuccess()
+    }
+
+    fun saveExpense(
+        bookId: UUID,
+        eventId: UUID?,
+        accountId: UUID,
+        amount: LedgerMoney,
+        parts: List<AllocationPart>,
+        date: LocalDate,
+        note: String,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.saveExpense(bookId, eventId, accountId, amount, parts, date, note)
+        onSuccess()
+    }
+
+    fun saveTransfer(
+        bookId: UUID,
+        eventId: UUID?,
+        sourceAccountId: UUID,
+        targetAccountId: UUID,
+        exchange: Exchange,
+        sourceFee: LedgerMoney,
+        targetFee: LedgerMoney,
+        date: LocalDate,
+        note: String,
+        onSuccess: () -> Unit,
+    ) = launchOperation {
+        manager.saveTransfer(bookId, eventId, sourceAccountId, targetAccountId, exchange, sourceFee, targetFee, date, note)
+        onSuccess()
+    }
+
+    fun deleteOperation(bookId: UUID, eventId: UUID) = launchOperation {
+        manager.deleteOperation(bookId, eventId)
+    }
+
     fun showBook(id: UUID) = manager.showBook(id)
 
     fun closeBook() = manager.closeBook()
@@ -171,13 +225,37 @@ class SessionViewModel @Inject constructor(
         }
     }
 
-    private fun failureText(error: Throwable): UiText = when ((error as? LedgerFailureException)?.failure) {
-        LedgerFailure.NO_CONNECTION -> UiText.Res(R.string.ledger_error_no_connection)
-        LedgerFailure.INVALID_INVITE -> UiText.Res(R.string.ledger_error_invalid_invite)
-        LedgerFailure.INCOMPATIBLE_FAMILY -> UiText.Res(R.string.ledger_error_incompatible_family)
-        LedgerFailure.ACCESS_DENIED -> UiText.Res(R.string.ledger_error_access_denied)
-        LedgerFailure.NOT_SIGNED_IN -> UiText.Res(R.string.ledger_error_not_signed_in)
-        LedgerFailure.NOT_ALLOWED -> UiText.Res(R.string.ledger_error_not_allowed)
-        LedgerFailure.UNKNOWN, null -> UiText.Res(R.string.ledger_error_unknown)
+    private fun failureText(error: Throwable): UiText {
+        var current: Throwable? = error
+        while (current != null) {
+            if (current is LedgerException) {
+                when (current.error) {
+                    LedgerError.INVALID_NUMBER, LedgerError.INVALID_CURRENCY, LedgerError.CURRENCY_MISMATCH ->
+                        return UiText.Res(R.string.operation_error_number)
+                    LedgerError.EXCESS_PRECISION -> return UiText.Res(R.string.operation_error_precision)
+                    LedgerError.OVERFLOW, LedgerError.INVALID_AMOUNT -> return UiText.Res(R.string.operation_error_amount)
+                    LedgerError.INVALID_RATE -> return UiText.Res(R.string.operation_error_rate)
+                    LedgerError.INVALID_FEE -> return UiText.Res(R.string.operation_error_fee_high)
+                    LedgerError.SAME_ACCOUNT -> return UiText.Res(R.string.add_transfer_error_same_account)
+                    LedgerError.ARCHIVED_REFERENCE, LedgerError.UNKNOWN_REFERENCE ->
+                        return UiText.Res(R.string.operation_error_archived)
+                    LedgerError.INVALID_CATEGORY -> return UiText.Res(R.string.operation_error_category)
+                    LedgerError.ALLOCATION_MISMATCH -> return UiText.Res(R.string.operation_error_split_sum)
+                    LedgerError.COMMENT_TOO_LONG -> return UiText.Res(R.string.operation_error_comment)
+                    LedgerError.WRONG_LEDGER -> return UiText.Res(R.string.operation_error_account)
+                    LedgerError.DUPLICATE_ID, LedgerError.DUPLICATE_OPENING, LedgerError.INVALID_SHAPE -> Unit
+                }
+            }
+            current = current.cause
+        }
+        return when ((error as? LedgerFailureException)?.failure) {
+            LedgerFailure.NO_CONNECTION -> UiText.Res(R.string.ledger_error_no_connection)
+            LedgerFailure.INVALID_INVITE -> UiText.Res(R.string.ledger_error_invalid_invite)
+            LedgerFailure.INCOMPATIBLE_FAMILY -> UiText.Res(R.string.ledger_error_incompatible_family)
+            LedgerFailure.ACCESS_DENIED -> UiText.Res(R.string.ledger_error_access_denied)
+            LedgerFailure.NOT_SIGNED_IN -> UiText.Res(R.string.ledger_error_not_signed_in)
+            LedgerFailure.NOT_ALLOWED -> UiText.Res(R.string.ledger_error_not_allowed)
+            LedgerFailure.UNKNOWN, null -> UiText.Res(R.string.ledger_error_unknown)
+        }
     }
 }

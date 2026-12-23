@@ -3,6 +3,12 @@ package com.expeysi.app.data.ledger
 import android.app.Application
 import android.content.Context
 import com.expeysi.app.data.AccountSession
+import com.expeysi.core.ledger.AllocationPart
+import com.expeysi.core.ledger.AllocationRole
+import com.expeysi.core.ledger.CategoryRole
+import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.EventType
+import com.expeysi.core.ledger.LedgerMoney
 import com.expeysi.sync.Kind
 import com.expeysi.sync.Stream
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +29,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -219,6 +227,74 @@ class LedgerSessionManagerTest {
         manager!!.showBook(first)
         awaitState { it is SessionState.Family && it.catalog.readingBookId == first && it.catalog.accounts.size == 3 }
         Unit
+    }
+
+    @Test
+    fun operationsFollowObservedBookAndKeepOpeningOut() = runBlocking(Dispatchers.IO) {
+        val (familyId, first) = createFamilyAndBook()
+        manager!!.showBook(first)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == first &&
+                it.catalog.accounts.size == 2 &&
+                it.catalog.categories.size == 13 &&
+                it.catalog.operations.isEmpty()
+        }
+        val dao = provider.open(userA, familyId).dao()
+        // Начальный остаток нового счёта — не операция и в список операций не попадает.
+        manager!!.createAccount(first, "Opening", "RUB", "wallet", "orange", 5_000_000)
+        awaitState { it is SessionState.Family && it.catalog.accounts.size == 3 }
+        assertTrue((manager!!.state.value as SessionState.Family).catalog.operations.isEmpty())
+
+        val cash = dao.accounts(first).single { it.name == "Cash" }
+        val food = dao.categories(first).first { it.role == CategoryRole.NONE && it.direction == Direction.EXPENSE }
+        val date = LocalDate.of(2026, 12, 22)
+        val amount = LedgerMoney(12_000_000, "RUB")
+        val id = manager!!.saveExpense(first, null, cash.id, amount, listOf(AllocationPart(food.id, amount)), date, "From manager")
+        waitUntil { manager!!.state.value.let { it is SessionState.Family && it.catalog.operations.size == 1 } }
+        val created = (manager!!.state.value as SessionState.Family).catalog.operations.single()
+        assertEquals(id, created.id)
+        assertEquals(EventType.EXPENSE, created.type)
+        assertEquals(date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), created.date)
+        assertEquals("From manager", created.note)
+        assertEquals(listOf(OperationMovement(cash.id, -12_000_000, "RUB")), created.accountMovements)
+        assertEquals(
+            listOf(OperationAllocation(food.id, 12_000_000, "RUB", Direction.EXPENSE, AllocationRole.REGULAR)),
+            created.categoryAllocations,
+        )
+        assertTrue(created.updatedAt > 0L)
+
+        // Правка через менеджер обновляет наблюдение; id сохраняется, версия растёт.
+        val editedAmount = LedgerMoney(15_000_000, "RUB")
+        manager!!.saveExpense(first, id, cash.id, editedAmount, listOf(AllocationPart(food.id, editedAmount)), date, "Edited")
+        waitUntil {
+            manager!!.state.value.let {
+                it is SessionState.Family && it.catalog.operations.singleOrNull()?.note == "Edited"
+            }
+        }
+        val edited = (manager!!.state.value as SessionState.Family).catalog.operations.single()
+        assertEquals(id, edited.id)
+        assertEquals(-15_000_000L, edited.accountMovements.single().amountMinor)
+        assertTrue(edited.updatedAt > created.updatedAt)
+
+        // Вторая книга: переключение очищает операции прежней книги, возврат — восстанавливает.
+        val second = manager!!.createBook("Second", "star", "blue", false, "RUB", seedTemplates(app), emptyList())
+        waitUntil { cloud.has(Stream(Kind.BOOK), second) }
+        awaitState { it is SessionState.Family && it.catalog.active.size == 2 }
+        manager!!.showBook(second)
+        awaitState {
+            it is SessionState.Family &&
+                it.catalog.readingBookId == second &&
+                it.catalog.accounts.isEmpty() &&
+                it.catalog.operations.isEmpty()
+        }
+        manager!!.showBook(first)
+        awaitState { it is SessionState.Family && it.catalog.readingBookId == first && it.catalog.operations.size == 1 }
+
+        // Удаление исключает операцию из наблюдения и из остатка.
+        manager!!.deleteOperation(first, id)
+        awaitState { it is SessionState.Family && it.catalog.operations.isEmpty() }
+        assertEquals(0L, dao.balance(first, cash.id))
     }
 
     @Test

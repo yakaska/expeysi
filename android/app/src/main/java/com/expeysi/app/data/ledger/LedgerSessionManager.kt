@@ -3,7 +3,11 @@ package com.expeysi.app.data.ledger
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 import com.expeysi.app.data.AccountSession
+import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.EventType
+import com.expeysi.core.ledger.Exchange
+import com.expeysi.core.ledger.LedgerMoney
 import com.expeysi.sync.Admission
 import com.expeysi.sync.Kind
 import com.expeysi.sync.MissingReference
@@ -28,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -190,6 +195,7 @@ class LedgerSessionManager @Inject constructor(
                     catalogIssue = null,
                     accounts = emptyList(),
                     categories = emptyList(),
+                    operations = emptyList(),
                 )
             }
             coroutineScope {
@@ -202,6 +208,18 @@ class LedgerSessionManager @Inject constructor(
                     launch {
                         dao.observeCategories(bookId).collect { rows ->
                             updateCatalog { it.copy(categories = rows.map { row -> row.summary() }) }
+                        }
+                    }
+                    launch {
+                        val store = LedgerStore(database, bookId)
+                        dao.observeEvents(bookId).collect { rows ->
+                            // В списке операций только доходы, расходы и переводы; начальные
+                            // остатки и долговые события формой операции не редактируются.
+                            val operations = rows.mapNotNull { row ->
+                                if (row.type !in OPERATION_TYPES) return@mapNotNull null
+                                store.read(row.id)?.takeIf { !it.header.deleted }?.operationSummary()
+                            }
+                            updateCatalog { it.copy(operations = operations) }
                         }
                     }
                 }
@@ -432,11 +450,11 @@ class LedgerSessionManager @Inject constructor(
         return id
     }
 
-    private suspend fun bookCommand(id: UUID, block: suspend (LedgerStore, String, Long) -> Unit) {
+    private suspend fun <T> bookCommand(id: UUID, block: suspend (LedgerStore, String, Long) -> T): T {
         val uid = currentUid ?: throw LedgerFailureException(LedgerFailure.NOT_SIGNED_IN)
         val family = _state.value as? SessionState.Family ?: throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
         val database = databases.open(uid, family.familyId)
-        try {
+        return try {
             block(LedgerStore(database, id), uid, System.currentTimeMillis())
         } catch (e: CancellationException) {
             throw e
@@ -536,6 +554,48 @@ class LedgerSessionManager @Inject constructor(
         store.deleteCategory(categoryId, uid, now)
     }
 
+    suspend fun saveIncome(
+        bookId: UUID,
+        eventId: UUID?,
+        accountId: UUID,
+        amount: LedgerMoney,
+        categoryId: UUID,
+        date: LocalDate,
+        note: String,
+    ): UUID = bookCommand(bookId) { store, uid, now ->
+        store.saveIncome(eventId, accountId, amount, categoryId, date, note, uid, now)
+    }
+
+    suspend fun saveExpense(
+        bookId: UUID,
+        eventId: UUID?,
+        accountId: UUID,
+        amount: LedgerMoney,
+        parts: List<AllocationPart>,
+        date: LocalDate,
+        note: String,
+    ): UUID = bookCommand(bookId) { store, uid, now ->
+        store.saveExpense(eventId, accountId, amount, parts, date, note, uid, now)
+    }
+
+    suspend fun saveTransfer(
+        bookId: UUID,
+        eventId: UUID?,
+        sourceAccountId: UUID,
+        targetAccountId: UUID,
+        exchange: Exchange,
+        sourceFee: LedgerMoney,
+        targetFee: LedgerMoney,
+        date: LocalDate,
+        note: String,
+    ): UUID = bookCommand(bookId) { store, uid, now ->
+        store.saveTransfer(eventId, sourceAccountId, targetAccountId, exchange, sourceFee, targetFee, date, note, uid, now)
+    }
+
+    suspend fun deleteOperation(bookId: UUID, eventId: UUID) = bookCommand(bookId) { store, uid, now ->
+        store.deleteOperation(eventId, uid, now)
+    }
+
     /** Открыть книгу: активная становится локально выбранной, архивная — только чтение. */
     fun showBook(id: UUID) {
         val current = _state.value as? SessionState.Family ?: return
@@ -583,5 +643,6 @@ class LedgerSessionManager @Inject constructor(
 
     private companion object {
         const val CATALOG_SCOPE = "catalog"
+        val OPERATION_TYPES = setOf(EventType.INCOME, EventType.EXPENSE, EventType.TRANSFER)
     }
 }

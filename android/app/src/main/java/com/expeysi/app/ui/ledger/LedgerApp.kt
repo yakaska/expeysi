@@ -14,6 +14,7 @@ import com.expeysi.app.R
 import com.expeysi.app.SessionViewModel
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.auth.AuthScreen
+import com.expeysi.core.ledger.EventType
 import java.util.UUID
 
 @Composable
@@ -187,6 +188,13 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                         viewModel.restoreArchivedCategory(id, categoryId)
                     },
                     onDeleteCategory = { categoryId -> viewModel.deleteCategory(id, categoryId) },
+                    onCreateIncome = { navController.navigate("book/$id/operations/new/${EventType.INCOME.name}") },
+                    onCreateExpense = { navController.navigate("book/$id/operations/new/${EventType.EXPENSE.name}") },
+                    onCreateTransfer = { navController.navigate("book/$id/operations/new/${EventType.TRANSFER.name}") },
+                    onEditOperation = { eventId ->
+                        navController.navigate("book/$id/operations/$eventId/edit")
+                    },
+                    onDeleteOperation = { eventId -> viewModel.deleteOperation(id, eventId) },
                 )
             }
         }
@@ -319,6 +327,159 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onUpdate = { name, direction, iconKey, colorKey ->
                         viewModel.updateCategory(book.id, category.id, name, direction, iconKey, colorKey) {
                             navController.popBackStack()
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/operations/new/{kind}",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("kind") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val type = entry.arguments?.getString("kind")?.let { runCatching { EventType.valueOf(it) }.getOrNull() }
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                type == null || type !in setOf(EventType.INCOME, EventType.EXPENSE, EventType.TRANSFER) -> {
+                    LedgerUnavailableScreen(
+                        title = stringResource(R.string.operation_unavailable_title),
+                        body = stringResource(R.string.operation_unavailable_body),
+                        onBack = ::back,
+                    )
+                }
+                type == EventType.TRANSFER -> TransferFormScreen(
+                    accounts = family.catalog.accounts,
+                    event = null,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { sourceId, targetId, exchange, sourceFee, targetFee, date, note ->
+                        viewModel.saveTransfer(
+                            book.id,
+                            null,
+                            sourceId,
+                            targetId,
+                            exchange,
+                            sourceFee,
+                            targetFee,
+                            date,
+                            note,
+                        ) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+                else -> OperationFormScreen(
+                    accounts = family.catalog.accounts,
+                    categories = family.catalog.categories,
+                    event = null,
+                    initialType = type,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { accountId, amount, parts, date, note ->
+                        if (type == EventType.INCOME) {
+                            viewModel.saveIncome(
+                                book.id,
+                                null,
+                                accountId,
+                                amount,
+                                parts.single().categoryId,
+                                date,
+                                note,
+                            ) {
+                                navController.popBackStack()
+                            }
+                        } else {
+                            viewModel.saveExpense(book.id, null, accountId, amount, parts, date, note) {
+                                navController.popBackStack()
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/operations/{eventId}/edit",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("eventId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val eventId = entry.arguments?.getString("eventId")?.toUuid()
+            val book = bookId?.let { wanted -> family.catalog.active.firstOrNull { it.id == wanted } }
+            val event = eventId?.let { wanted -> family.catalog.operations.firstOrNull { it.id == wanted } }
+            val editable = event != null &&
+                operationEditable(event, family.catalog.accounts, family.catalog.categories)
+            when {
+                book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
+                event == null || !editable -> LedgerUnavailableScreen(
+                    title = stringResource(R.string.operation_unavailable_title),
+                    body = stringResource(R.string.operation_unavailable_body),
+                    onBack = ::back,
+                )
+                event.type == EventType.TRANSFER -> TransferFormScreen(
+                    accounts = family.catalog.accounts,
+                    event = event,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { sourceId, targetId, exchange, sourceFee, targetFee, date, note ->
+                        viewModel.saveTransfer(
+                            book.id,
+                            event.id,
+                            sourceId,
+                            targetId,
+                            exchange,
+                            sourceFee,
+                            targetFee,
+                            date,
+                            note,
+                        ) {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+                else -> OperationFormScreen(
+                    accounts = family.catalog.accounts,
+                    categories = family.catalog.categories,
+                    event = event,
+                    initialType = event.type,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onSave = { accountId, amount, parts, date, note ->
+                        if (event.type == EventType.INCOME) {
+                            viewModel.saveIncome(
+                                book.id,
+                                event.id,
+                                accountId,
+                                amount,
+                                parts.single().categoryId,
+                                date,
+                                note,
+                            ) {
+                                navController.popBackStack()
+                            }
+                        } else {
+                            viewModel.saveExpense(book.id, event.id, accountId, amount, parts, date, note) {
+                                navController.popBackStack()
+                            }
                         }
                     },
                 )

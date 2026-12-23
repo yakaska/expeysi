@@ -1,7 +1,10 @@
 package com.expeysi.app.data.ledger
 
+import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.CategoryRole
 import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.EventType
+import com.expeysi.core.ledger.FinancialEvent
 import java.util.UUID
 
 /** Состояние загрузки области каталога или открытой книги для интерфейса. */
@@ -33,6 +36,7 @@ data class BookCatalog(
     val bookIssue: LoadIssue? = null,
     val accounts: List<AccountSummary> = emptyList(),
     val categories: List<CategorySummary> = emptyList(),
+    val operations: List<OperationSummary> = emptyList(),
 )
 
 /** Счёт открытой книги; остаток считается по неудалённым событиям, включая архивные счета. */
@@ -65,6 +69,36 @@ data class CategorySummary(
     val canDelete: Boolean get() = !isSystem && !used
 }
 
+/** Движение денег по счёту в сохранённой обычной операции или переводе. */
+data class OperationMovement(
+    val accountId: UUID,
+    val amountMinor: Long,
+    val currency: String,
+)
+
+/** Распределение обычной операции или комиссия перевода по категории. */
+data class OperationAllocation(
+    val categoryId: UUID,
+    val amountMinor: Long,
+    val currency: String,
+    val direction: Direction,
+    val role: AllocationRole,
+)
+
+/**
+ * Сохранённая операция в том виде, в котором её показывает UI. Дата — начало
+ * локального дня операции в epoch millis, как в EventRow.
+ */
+data class OperationSummary(
+    val id: UUID,
+    val type: EventType,
+    val date: Long,
+    val note: String,
+    val accountMovements: List<OperationMovement>,
+    val categoryAllocations: List<OperationAllocation>,
+    val updatedAt: Long,
+)
+
 internal fun BookRow.summary() = BookSummary(
     id = id,
     name = name,
@@ -94,4 +128,28 @@ internal fun CategoryWithUsage.summary() = CategorySummary(
     colorKey = category.colorKey,
     archived = category.archived,
     used = used,
+)
+
+internal fun FinancialEvent.operationSummary() = OperationSummary(
+    id = header.id,
+    type = type,
+    date = header.date.toEpochMilli(),
+    note = header.note,
+    accountMovements = accountMovements.map {
+        OperationMovement(
+            accountId = it.accountId,
+            amountMinor = it.amount.amountMinor,
+            currency = it.amount.currencyCode,
+        )
+    },
+    categoryAllocations = categoryAllocations.map {
+        OperationAllocation(
+            categoryId = it.categoryId,
+            amountMinor = it.amount.amountMinor,
+            currency = it.amount.currencyCode,
+            direction = it.direction,
+            role = it.role,
+        )
+    },
+    updatedAt = header.updatedAt.toEpochMilli(),
 )

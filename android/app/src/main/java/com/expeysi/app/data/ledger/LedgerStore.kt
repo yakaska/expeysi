@@ -2,6 +2,7 @@ package com.expeysi.app.data.ledger
 
 import androidx.room.withTransaction
 import com.expeysi.core.ledger.AccountMovement
+import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.CategoryAllocation
 import com.expeysi.core.ledger.CategoryRole
 import com.expeysi.core.ledger.Debt
@@ -11,6 +12,7 @@ import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventFactory
 import com.expeysi.core.ledger.EventHeader
 import com.expeysi.core.ledger.EventType
+import com.expeysi.core.ledger.Exchange
 import com.expeysi.core.ledger.FinancialEvent
 import com.expeysi.core.ledger.LedgerAccount
 import com.expeysi.core.ledger.LedgerCategory
@@ -19,6 +21,7 @@ import com.expeysi.sync.Action
 import com.expeysi.sync.allowed
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /** Названия приходят из локализованных ресурсов при явном создании книги. */
@@ -302,9 +305,160 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         return EventFactory(book, accounts, categories, debts = debts)
     }
 
+    /**
+     * Справочники для команды обычной операции: ссылки ищутся только в этой
+     * книге, архивная ссылка допустима, только если она уже была в редактируемом
+     * событии. Неизвестные и удалённые ссылки в набор не попадают, чтобы их
+     * отклонил [EventFactory] как неизвестные.
+     */
+    private fun operationFactory(
+        accountIds: List<UUID>,
+        categoryIds: List<UUID>,
+        previous: UUID? = null,
+    ): EventFactory {
+        val accounts = accountIds.distinct().mapNotNull { id ->
+            val row = dao.account(book, id)?.takeIf { !it.revision.deleted } ?: return@mapNotNull null
+            val retained = row.archived && previous != null && dao.cash(book, previous).any { it.accountId == id }
+            LedgerAccount(row.id, book, row.currency, row.archived && !retained)
+        }
+        val categories = categoryIds.distinct().mapNotNull { id ->
+            val row = dao.category(book, id)?.takeIf { !it.revision.deleted } ?: return@mapNotNull null
+            val retained = row.archived && previous != null && dao.allocation(book, previous).any { it.categoryId == id }
+            LedgerCategory(row.id, book, row.direction, row.role, row.archived && !retained)
+        }
+        return EventFactory(book, accounts, categories)
+    }
+
+    /** Существующее событие для правки: id и тип менять нельзя, удалённое можно вернуть правкой. */
+    private fun operationPrevious(id: UUID?, type: EventType): EventRow? {
+        if (id == null) return null
+        val row = requireNotNull(dao.event(book, id)) { "Event not found" }
+        require(row.type == type) { "Event type is immutable" }
+        return row
+    }
+
+    /** Заголовок команды: дата — начало локального дня, версия при правке строго растёт. */
+    private fun operationHeader(
+        id: UUID,
+        previous: EventRow?,
+        date: LocalDate,
+        note: String,
+        user: String,
+        time: Long,
+    ): EventHeader {
+        val createdAt = previous?.revision?.createdAt ?: time
+        val createdBy = previous?.revision?.createdBy ?: user
+        val updatedAt = previous?.let { maxOf(time, Math.addExact(it.revision.updatedAt, 1L)) } ?: time
+        return EventHeader(
+            ledgerId = book,
+            date = date.atStartOfDay(ZoneId.systemDefault()).toInstant(),
+            createdAt = Instant.ofEpochMilli(createdAt),
+            createdBy = createdBy,
+            note = note,
+            id = id,
+            updatedAt = Instant.ofEpochMilli(updatedAt),
+            updatedBy = user,
+            deleted = false,
+        )
+    }
+
     suspend fun save(event: FinancialEvent, group: UUID? = null) = db.withTransaction {
         writable()
         replace(event, group)
+    }
+
+    /**
+     * Сохраняет доход обычной операции. При `id == null` создаётся новое событие,
+     * иначе редактируется существующий доход с тем же id.
+     */
+    suspend fun saveIncome(
+        id: UUID?,
+        accountId: UUID,
+        amount: LedgerMoney,
+        categoryId: UUID,
+        date: LocalDate,
+        note: String,
+        user: String,
+        time: Long,
+    ): UUID = db.withTransaction {
+        writable()
+        val eventId = id ?: UUID.randomUUID()
+        val previous = operationPrevious(id, EventType.INCOME)
+        val factory = operationFactory(listOf(accountId), listOf(categoryId), previous = id)
+        val event = factory.income(operationHeader(eventId, previous, date, note, user, time), accountId, amount, categoryId)
+        replace(event, null)
+        eventId
+    }
+
+    /**
+     * Сохраняет расход обычной операции с распределением по категориям.
+     * При `id == null` создаётся новое событие, иначе редактируется существующий расход.
+     */
+    suspend fun saveExpense(
+        id: UUID?,
+        accountId: UUID,
+        amount: LedgerMoney,
+        parts: List<AllocationPart>,
+        date: LocalDate,
+        note: String,
+        user: String,
+        time: Long,
+    ): UUID = db.withTransaction {
+        writable()
+        val eventId = id ?: UUID.randomUUID()
+        val previous = operationPrevious(id, EventType.EXPENSE)
+        val factory = operationFactory(listOf(accountId), parts.map { it.categoryId }, previous = id)
+        val event = factory.expense(operationHeader(eventId, previous, date, note, user, time), accountId, amount, parts)
+        replace(event, null)
+        eventId
+    }
+
+    /**
+     * Сохраняет перевод между счетами одной книги. Точные суммы сторон и комиссии
+     * задаются [Exchange]; при `id == null` создаётся одно новое событие.
+     */
+    suspend fun saveTransfer(
+        id: UUID?,
+        sourceAccountId: UUID,
+        targetAccountId: UUID,
+        exchange: Exchange,
+        sourceFee: LedgerMoney,
+        targetFee: LedgerMoney,
+        date: LocalDate,
+        note: String,
+        user: String,
+        time: Long,
+    ): UUID = db.withTransaction {
+        writable()
+        val eventId = id ?: UUID.randomUUID()
+        val previous = operationPrevious(id, EventType.TRANSFER)
+        // Комиссия перевода находится по роли системной категории, а не по названию.
+        val feeCategories = dao.categories(book).filter { it.role == CategoryRole.TRANSFER_FEE }.map { it.id }
+        val factory = operationFactory(listOf(sourceAccountId, targetAccountId), feeCategories, previous = id)
+        val event = factory.transfer(
+            operationHeader(eventId, previous, date, note, user, time),
+            sourceAccountId,
+            targetAccountId,
+            exchange,
+            sourceFee,
+            targetFee,
+        )
+        replace(event, null)
+        eventId
+    }
+
+    /**
+     * Мягко удаляет обычную операцию или перевод: движения и распределения
+     * остаются на месте, меняется только заголовок события. Повторное удаление
+     * ничего не делает и не сдвигает версию.
+     */
+    suspend fun deleteOperation(id: UUID, user: String, time: Long) = db.withTransaction {
+        writable()
+        require(user.isNotBlank())
+        val row = requireNotNull(dao.event(book, id)) { "Event not found" }
+        require(row.type in OPERATION_TYPES) { "Event is not an operation" }
+        if (row.revision.deleted) return@withTransaction
+        dao.put(row.copy(revision = nextRevision(row.revision, user, time, deleted = true)))
     }
 
     /** Первое событие и новые справочники становятся видны вместе. */
@@ -390,5 +544,9 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         }
         val claims = dao.claim(book, id).map { DebtMovement(it.debtId, LedgerMoney(it.amount, it.currency), it.id) }
         factory(cash, parts, claims, true).restore(header, event.type, cash, parts, claims)
+    }
+
+    private companion object {
+        val OPERATION_TYPES = setOf(EventType.INCOME, EventType.EXPENSE, EventType.TRANSFER)
     }
 }
