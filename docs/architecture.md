@@ -27,7 +27,7 @@
 
 ## Границы реализации
 
-`:app` зависит от `:core`. Ядро расположено в [android/core](../android/core) и содержит финансовые правила и их JVM-тесты. Пакет `com.expeysi.core.ledger` не импортирует типы Android. Room, Firebase, Hilt, Compose и адаптеры хранения остаются в `:app`. Изолированная проверка из android/ — `./gradlew :core:test --configure-on-demand`.
+`:app` зависит от `:core` и [`:sync`](../android/sync). Модуль `:sync` зависит от `:core` и Kotlin Coroutines. В нём живут протокол, курсоры, повторы и порядок версий. Реализации интерфейсов локальной и удалённой стороны остаются в `:app`. Ядро расположено в [android/core](../android/core) и содержит финансовые правила и их JVM-тесты. Пакет `com.expeysi.core.ledger` не импортирует типы Android. Room, Firebase, Hilt, Compose и адаптеры хранения остаются в `:app`. Изолированная проверка из android/ — `./gradlew :core:test --configure-on-demand`.
 
 ```mermaid
 flowchart TD

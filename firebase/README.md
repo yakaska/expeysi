@@ -7,7 +7,20 @@
 Проект создаётся вручную в [Firebase Console](https://console.firebase.google.com).
 Достаточно бесплатного тарифа Spark. Здесь — чек-лист и файлы конфигурации.
 
-> Файл правил пока соответствует v0.2.0. Для книг 0.3.0 потребуется отдельная реализация и проверка [доступа и синхронизации](../docs/sync.md). Не публиковать старые правила для новой схемы. [Переход](../docs/migration.md) предусматривает новую семью.
+> Правила включают изолированную схему книг. Публикация отдельно при [переходе](../docs/migration.md). Старые семьи сохраняют прежние пути. У семей с schemaVersion 2 прямой доступ к старым коллекциям закрыт.
+
+## Проверка без рабочего проекта
+
+Из firebase/ в Git Bash, с Node.js 22 и JDK 21. Установить инструменты во временную папку. Конфигурация использует локальный порт 8189 и идентификатор demo-expeysi.
+
+```sh
+tools=$(mktemp -d)
+npm install --prefix "$tools" --no-audit --no-fund --ignore-scripts firebase-tools@14.27.0 @firebase/rules-unit-testing@5 firebase@12
+export NODE_PATH="$tools/node_modules"
+"$NODE_PATH/.bin/firebase" emulators:exec --only firestore --project demo-expeysi --config firebase.test.json "node rules.test.cjs"
+```
+
+В Windows при запуске из PowerShell задать NODE_PATH полным путём Windows и использовать firebase.cmd. Отказы PERMISSION_DENIED для отрицательных сценариев ожидаемы. Успех определяют проверки assert и код завершения скрипта. Сценарий создаёт 10 000 синтетических записей внутри эмулятора.
 
 ## Чек-лист консоли для исходной версии
 

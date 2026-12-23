@@ -120,7 +120,6 @@ internal interface LedgerDao {
     @Query("SELECT EXISTS(SELECT 1 FROM AllocationRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.categoryId=:id AND e.deleted=0)")
     fun usesCategory(book: UUID, id: UUID): Boolean
 
-
     @Query("SELECT m.eventId FROM ClaimRow m JOIN EventRow e ON e.book=m.book AND e.id=m.eventId WHERE m.book=:book AND m.debtId=:id AND e.deleted=0")
     fun claimEvents(book: UUID, id: UUID): List<UUID>
 
@@ -165,4 +164,61 @@ internal interface LedgerDao {
 
     @Query("SELECT a.categoryId, a.direction, a.currency, SUM(a.amount) AS total FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId WHERE a.book=:book AND e.deleted=0 AND e.date>=:start AND e.date<:end GROUP BY a.categoryId, a.direction, a.currency")
     fun allocations(book: UUID, start: Long, end: Long): List<CategoryTotal>
+
+    @Query("SELECT * FROM BookRow WHERE pendingSync=1 ORDER BY id LIMIT 1")
+    fun firstBook(): BookRow?
+
+    @Query("SELECT * FROM BookRow WHERE changeGroupId=:group AND pendingSync=1 ORDER BY id")
+    fun groupBook(group: UUID): List<BookRow>
+
+    @Query("UPDATE BookRow SET pendingSync=0 WHERE id=:id AND mutationId=:mutation AND pendingSync=1")
+    fun sentBook(id: UUID, mutation: UUID): Int
+
+    @Query("SELECT * FROM AccountRow WHERE pendingSync=1 AND book IN (SELECT id FROM BookRow WHERE deleted=0 AND archived=0) ORDER BY book, id LIMIT 1")
+    fun firstAccount(): AccountRow?
+
+    @Query("SELECT * FROM AccountRow WHERE changeGroupId=:group AND pendingSync=1 ORDER BY id")
+    fun groupAccount(group: UUID): List<AccountRow>
+
+    @Query("UPDATE AccountRow SET pendingSync=0 WHERE book=:book AND id=:id AND mutationId=:mutation AND pendingSync=1")
+    fun sentAccount(book: UUID, id: UUID, mutation: UUID): Int
+
+    @Query("SELECT * FROM CategoryRow WHERE pendingSync=1 AND book IN (SELECT id FROM BookRow WHERE deleted=0 AND archived=0) ORDER BY book, id LIMIT 1")
+    fun firstCategory(): CategoryRow?
+
+    @Query("SELECT * FROM CategoryRow WHERE changeGroupId=:group AND pendingSync=1 ORDER BY id")
+    fun groupCategory(group: UUID): List<CategoryRow>
+
+    @Query("UPDATE CategoryRow SET pendingSync=0 WHERE book=:book AND id=:id AND mutationId=:mutation AND pendingSync=1")
+    fun sentCategory(book: UUID, id: UUID, mutation: UUID): Int
+
+    @Query("SELECT * FROM PartyRow WHERE pendingSync=1 AND book IN (SELECT id FROM BookRow WHERE deleted=0 AND archived=0) ORDER BY book, id LIMIT 1")
+    fun firstParty(): PartyRow?
+
+    @Query("SELECT * FROM PartyRow WHERE changeGroupId=:group AND pendingSync=1 ORDER BY id")
+    fun groupParty(group: UUID): List<PartyRow>
+
+    @Query("UPDATE PartyRow SET pendingSync=0 WHERE book=:book AND id=:id AND mutationId=:mutation AND pendingSync=1")
+    fun sentParty(book: UUID, id: UUID, mutation: UUID): Int
+
+    @Query("SELECT * FROM DebtRow WHERE pendingSync=1 AND book IN (SELECT id FROM BookRow WHERE deleted=0 AND archived=0) ORDER BY book, id LIMIT 1")
+    fun firstDebt(): DebtRow?
+
+    @Query("SELECT * FROM DebtRow WHERE changeGroupId=:group AND pendingSync=1 ORDER BY id")
+    fun groupDebt(group: UUID): List<DebtRow>
+
+    @Query("UPDATE DebtRow SET pendingSync=0 WHERE book=:book AND id=:id AND mutationId=:mutation AND pendingSync=1")
+    fun sentDebt(book: UUID, id: UUID, mutation: UUID): Int
+
+    @Query("SELECT * FROM EventRow WHERE pendingSync=1 AND book IN (SELECT id FROM BookRow WHERE deleted=0 AND archived=0) ORDER BY book, id LIMIT 1")
+    fun firstEvent(): EventRow?
+
+    @Query("SELECT * FROM EventRow WHERE changeGroupId=:group AND pendingSync=1 ORDER BY id")
+    fun groupEvent(group: UUID): List<EventRow>
+
+    @Query("UPDATE EventRow SET pendingSync=0 WHERE book=:book AND id=:id AND mutationId=:mutation AND pendingSync=1")
+    fun sentEvent(book: UUID, id: UUID, mutation: UUID): Int
+
+    @Query("SELECT DISTINCT e.* FROM EventRow e JOIN ClaimRow m ON e.book=m.book AND e.id=m.eventId WHERE e.book=:book AND m.debtId=:id AND e.deleted=1 AND e.changeGroupId=:group")
+    fun cancelled(book: UUID, id: UUID, group: UUID): List<EventRow>
 }

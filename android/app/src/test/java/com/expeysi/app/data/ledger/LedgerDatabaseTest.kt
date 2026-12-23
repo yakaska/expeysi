@@ -196,7 +196,7 @@ class LedgerDatabaseTest {
         store.save(factory.expense(header, card.id, rub(70), food.id))
         dao.put(requireNotNull(dao.account(book, card.id)).copy(archived = true))
         dao.put(requireNotNull(dao.category(book, food.id)).copy(archived = true))
-        val edit = factory.expense(header.copy(note = "edit"), card.id, rub(70), food.id)
+        val edit = factory.expense(header.copy(note = "edit", updatedAt = Instant.ofEpochMilli(1)), card.id, rub(70), food.id)
         store.save(edit)
         assertEquals(edit, store.read(header.id))
         val newEntry = factory.expense(header.copy(id = UUID.randomUUID()), card.id, rub(10), food.id)

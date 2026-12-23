@@ -72,6 +72,7 @@ Expeysi — Android-приложение для совместного учёт�
 Команды выполняются из каталога `android/` (Windows, Git Bash):
 
 ```bash
+./gradlew :sync:test --configure-on-demand  # протокол и два клиента в памяти
 ./gradlew :core:test --configure-on-demand  # финансовое ядро, без сборки Android
 ./gradlew :core:test --tests "*DebtJournalTest" --configure-on-demand
 ./gradlew :app:assembleDebug      # собрать debug APK

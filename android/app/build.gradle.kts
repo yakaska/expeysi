@@ -124,6 +124,7 @@ configurations.matching { it.name.contains("AndroidTest") && it.name.contains("R
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":sync"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.lifecycle.runtime.ktx)

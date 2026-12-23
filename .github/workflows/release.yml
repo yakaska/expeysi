@@ -48,7 +48,7 @@ jobs:
 
       - name: Run checks
         working-directory: android
-        run: ./gradlew ktlintCheck lint :core:test :app:testDebugUnitTest
+        run: ./gradlew ktlintCheck lint :core:test :sync:test :app:testDebugUnitTest
 
       - name: Build release APK
         working-directory: android

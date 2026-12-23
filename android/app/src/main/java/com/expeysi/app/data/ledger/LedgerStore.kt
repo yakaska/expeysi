@@ -131,8 +131,14 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
             replace(it, group, historical = true)
         }
         val revision = previous.revision.copy(
-            updatedAt = time, updatedBy = user, deleted = true, pendingSync = true,
-            mutationId = UUID.randomUUID(), changeGroupId = group, syncedSeconds = null, syncedNanos = null,
+            updatedAt = maxOf(time, Math.addExact(previous.revision.updatedAt, 1L)),
+            updatedBy = user,
+            deleted = true,
+            pendingSync = true,
+            mutationId = UUID.randomUUID(),
+            changeGroupId = group,
+            syncedSeconds = null,
+            syncedNanos = null,
         )
         dao.put(previous.copy(revision = revision))
     }
@@ -149,16 +155,21 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
             val old = dao.opening(book, cash.single().accountId)
             require(old == null || old == h.id)
         }
-        val revision = Revision(h.createdAt.toEpochMilli(), h.createdBy, h.updatedAt.toEpochMilli(), h.updatedBy, h.deleted, changeGroupId = group)
+        val previous = dao.event(book, h.id)?.revision
+        val updated = maxOf(h.updatedAt.toEpochMilli(), previous?.let { Math.addExact(it.updatedAt, 1L) } ?: Long.MIN_VALUE)
+        val pendingGroup = previous?.takeIf { it.pendingSync }?.changeGroupId
+        val revision = Revision(h.createdAt.toEpochMilli(), h.createdBy, updated, h.updatedBy, h.deleted, changeGroupId = group ?: pendingGroup)
         dao.put(EventRow(book, h.id, revision, event.type, h.date.toEpochMilli(), h.note))
         dao.clearCash(book, h.id)
         dao.clearClaim(book, h.id)
         dao.clearAllocation(book, h.id)
         dao.insertCash(cash.map { CashRow(book, it.id, h.id, it.accountId, it.amount.amountMinor, it.amount.currencyCode) })
         dao.insertClaim(claims.map { ClaimRow(book, it.id, h.id, it.debtId, it.amount.amountMinor, it.amount.currencyCode) })
-        dao.insertAllocation(parts.map {
-            AllocationRow(book, it.id, h.id, it.categoryId, it.amount.amountMinor, it.amount.currencyCode, it.direction, it.role)
-        })
+        dao.insertAllocation(
+            parts.map {
+                AllocationRow(book, it.id, h.id, it.categoryId, it.amount.amountMinor, it.amount.currencyCode, it.direction, it.role)
+            },
+        )
     }
 
     suspend fun read(id: UUID): FinancialEvent? = db.withTransaction {

@@ -12,39 +12,104 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid));
     }
 
-    match /families/{familyId} {
-      // Создать семью может любой вошедший пользователь (он станет первым членом).
-      // В создаваемом документе требуется поле name: отсекает неявное создание
-      // пустого родителя при записи члена в несуществующую семью — «присоединение»
-      // по несуществующему коду не должно порождать фиктивные семьи.
-      allow create: if isSignedIn() && request.resource.data.name is string;
-      // Проверка кода перед присоединением: вошедший пользователь может убедиться,
-      // что семья существует (только get одного документа; list всех семей —
-      // по-прежнему только для участников).
+    match /config/app {
       allow get: if isSignedIn();
-      allow read, update, delete: if isMember(familyId);
+    }
+
+    match /families/{familyId} {
+      function modern() {
+        return getAfter(/databases/$(database)/documents/families/$(familyId)).data.get('schemaVersion', 0) == 2;
+      }
+      function legacy() {
+        return get(/databases/$(database)/documents/families/$(familyId)).data.get('schemaVersion', 0) != 2;
+      }
+      function valid() {
+        let d = request.resource.data;
+        return d.schemaVersion == 1 && d.updatedAt is int && d.updatedBy == request.auth.uid
+          && d.createdBy is string && d.createdAt is int && d.deleted is bool
+          && d.mutationId.matches('[a-f0-9-]{36}') && d.syncedAt == request.time;
+      }
+      function newer() {
+        let d = request.resource.data;
+        let old = resource.data;
+        return d.updatedAt > old.updatedAt || (d.updatedAt == old.updatedAt &&
+          (d.updatedBy > old.updatedBy || (d.updatedBy == old.updatedBy && d.mutationId > old.mutationId)));
+      }
+      allow create: if isSignedIn() && request.resource.data.name is string &&
+        (request.resource.data.get('schemaVersion', 0) != 2 ||
+          (request.resource.data.creator == request.auth.uid && request.resource.data.invite is string &&
+           request.resource.data.invite.size() >= 16));
+      allow get: if isSignedIn() && (resource.data.get('schemaVersion', 0) != 2 || isMember(familyId));
+      allow list: if isMember(familyId);
+      allow update: if isMember(familyId) && legacy() && request.resource.data.get('schemaVersion', 0) != 2;
+      allow delete: if isMember(familyId) && legacy();
 
       match /members/{uid} {
+        function invited() {
+          let family = getAfter(/databases/$(database)/documents/families/$(familyId)).data;
+          return family.get('schemaVersion', 0) != 2 || family.creator == uid || request.resource.data.invite == family.invite;
+        }
         allow read: if isMember(familyId);
-        // Присоединение по коду: зная familyId, можно создать только СВОЙ документ члена.
-        allow create: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn() && request.auth.uid == uid && invited();
         allow update, delete: if isMember(familyId) && request.auth.uid == uid;
       }
 
+      match /ledgers/{book} {
+        function writable() {
+          let parent = getAfter(/databases/$(database)/documents/families/$(familyId)/ledgers/$(book)).data;
+          return parent.archived == false && parent.deleted == false;
+        }
+        function writer() {
+          return isMember(familyId) && modern();
+        }
+        allow read: if isMember(familyId) && !legacy();
+        allow create: if writer() && valid() && request.resource.data.archived is bool;
+        allow update: if writer() && valid() && newer() && request.resource.data.archived is bool;
+
+        match /{kind}/{id} {
+          function known() {
+            return kind in ['accounts','categories','counterparties','debts','events'];
+          }
+          function content() {
+            let d = request.resource.data;
+            return known() && valid() && (kind != 'events' ||
+              (d.note is string && d.note.size() <= 500 && d.date is int &&
+               d.type in ['OPENING_BALANCE','INCOME','EXPENSE','TRANSFER','DEBT_OPENING','DEBT_LEND','DEBT_BORROW','DEBT_REPAYMENT','DEBT_OFFSET','DEBT_WRITE_OFF']));
+          }
+          allow read: if isMember(familyId) && !legacy() && known();
+          allow create: if writer() && writable() && content();
+          allow update: if writer() && writable() && content() && newer();
+        }
+        match /control/bulk {
+          allow get: if isMember(familyId) && !legacy();
+          function progress() {
+            let d = request.resource.data;
+            return writer() && writable() && d.group is string && d.next is int && d.done is bool;
+          }
+          allow create: if progress() && request.resource.data.next == 1 && !request.resource.data.done;
+          allow update: if progress() && (
+            (resource.data.done && request.resource.data.next == 1 && !request.resource.data.done &&
+              resource.data.group != request.resource.data.group) ||
+            (!resource.data.done && resource.data.group == request.resource.data.group &&
+              request.resource.data.next == resource.data.next + 1)
+          );
+        }
+      }
+
       match /balances/{balanceId} {
-        allow read, write: if isMember(familyId);
+        allow read, write: if isMember(familyId) && legacy();
       }
 
       match /accounts/{accountId} {
-        allow read, write: if isMember(familyId);
+        allow read, write: if isMember(familyId) && legacy();
       }
 
       match /categories/{categoryId} {
-        allow read, write: if isMember(familyId);
+        allow read, write: if isMember(familyId) && legacy();
       }
 
       match /transactions/{transactionId} {
-        allow read, write: if isMember(familyId);
+        allow read, write: if isMember(familyId) && legacy();
       }
     }
   }
