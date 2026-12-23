@@ -3,7 +3,7 @@ package com.expeysi.app.domain.ledger
 import java.time.Instant
 import java.util.UUID
 
-enum class EventType { OPENING_BALANCE, INCOME, EXPENSE, TRANSFER }
+enum class EventType { OPENING_BALANCE, INCOME, EXPENSE, TRANSFER, DEBT_OPENING, DEBT_LEND, DEBT_BORROW, DEBT_REPAYMENT, DEBT_OFFSET, DEBT_WRITE_OFF }
 
 enum class Direction { INCOME, EXPENSE }
 

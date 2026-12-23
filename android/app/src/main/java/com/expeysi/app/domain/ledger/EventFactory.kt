@@ -6,15 +6,20 @@ data class AllocationPart(val categoryId: UUID, val amount: LedgerMoney)
 
 /** Снимок нужных для команды справочников и активных начальных событий по счетам. */
 class EventFactory(
-    private val ledgerId: UUID,
+    internal val ledgerId: UUID,
     accounts: Collection<LedgerAccount>,
     categories: Collection<LedgerCategory>,
     private val openingByAccount: Map<UUID, UUID> = emptyMap(),
+    debts: Collection<Debt> = emptyList(),
 ) {
     private val accountsById = accounts.associateBy { it.id }
-    private val categoriesById = categories.associateBy { it.id }
+    internal val categoriesById = categories.associateBy { it.id }
+
+    internal val debtsById = debts.associateBy { it.id }
 
     init {
+        ensure(debtsById.size == debts.size, LedgerError.DUPLICATE_ID)
+        ensure(debts.all { it.ledgerId == ledgerId }, LedgerError.WRONG_LEDGER)
         ensure(accountsById.size == accounts.size && categoriesById.size == categories.size, LedgerError.DUPLICATE_ID)
         ensure(accounts.all { it.ledgerId == ledgerId } && categories.all { it.ledgerId == ledgerId }, LedgerError.WRONG_LEDGER)
     }
@@ -90,7 +95,9 @@ class EventFactory(
         ensure(header.ledgerId == ledgerId, LedgerError.WRONG_LEDGER)
         ensure(header.createdBy.isNotBlank() && header.updatedBy.isNotBlank(), LedgerError.INVALID_SHAPE)
         ensure(header.note.codePointCount(0, header.note.length) <= 500, LedgerError.COMMENT_TOO_LONG)
-        ensure(event.debtMovements.isEmpty(), LedgerError.INVALID_SHAPE)
+        if (event.type in setOf(EventType.INCOME, EventType.EXPENSE, EventType.OPENING_BALANCE, EventType.TRANSFER)) {
+            ensure(event.debtMovements.isEmpty(), LedgerError.INVALID_SHAPE)
+        }
         val ids = mutableSetOf(header.id)
         for (movement in event.accountMovements) {
             ensure(ids.add(movement.id), LedgerError.DUPLICATE_ID)
@@ -118,6 +125,7 @@ class EventFactory(
                 ensure(header.deleted || previous == null || previous == header.id, LedgerError.DUPLICATE_OPENING)
             }
             EventType.INCOME, EventType.EXPENSE -> validateRegular(event)
+            else -> event.validateDebtShape(debtsById, ids)
         }
         return event
     }
