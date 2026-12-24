@@ -135,6 +135,9 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 onRestoreArchivedBook = viewModel::restoreArchivedBook,
                 onTrashBook = viewModel::trashBook,
                 onRestoreTrashedBook = viewModel::restoreTrashedBook,
+                onInvite = { navController.navigate("invite") },
+                onLeaveFamily = viewModel::leaveFamily,
+                onSignOut = viewModel::signOut,
                 onNavigateMigration = { navController.navigate("migration") },
             )
         }
@@ -216,7 +219,6 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onSignOut = viewModel::signOut,
                     journal = viewModel::journal,
                     eventDetails = viewModel::operation,
-                    moreOperations = viewModel::moreOperations,
                     bookId = id,
                     family = family,
                     busy = busy,
@@ -254,7 +256,6 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onEditOperation = { eventId ->
                         navController.navigate("book/$id/operations/$eventId/edit")
                     },
-                    onDeleteOperation = { eventId -> viewModel.deleteOperation(id, eventId) },
                     onAddDebt = { navController.navigate("book/$id/debt/new") },
                     onAddParty = { navController.navigate("book/$id/party/new") },
                     onOpenDebt = { debtId -> navController.navigate("book/$id/debt/$debtId") },

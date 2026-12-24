@@ -363,8 +363,6 @@ class SessionViewModel @Inject constructor(
 
     fun journal(filter: com.expeysi.app.data.ledger.JournalFilter, cursor: com.expeysi.app.data.ledger.JournalCursor?) = manager.journal(filter, cursor)
 
-    fun moreOperations() = manager.moreOperations()
-
     fun chooseCurrency(book: UUID, code: String) = manager.chooseCurrency(book, code)
 
     fun showBook(id: UUID) = manager.showBook(id)

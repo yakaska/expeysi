@@ -83,6 +83,9 @@ fun BooksScreen(
     onRestoreArchivedBook: (UUID) -> Unit,
     onTrashBook: (UUID) -> Unit,
     onRestoreTrashedBook: (UUID) -> Unit,
+    onInvite: () -> Unit,
+    onLeaveFamily: () -> Unit,
+    onSignOut: () -> Unit,
     onNavigateMigration: () -> Unit,
 ) {
     val catalog = family.catalog
@@ -266,6 +269,10 @@ fun BooksScreen(
             drawerState = drawer,
             selected = HomeDestination.BOOKS,
             onNavigate = { snackbarScope.launch { drawer.close() } },
+            onInvite = onInvite,
+            onLeaveFamily = onLeaveFamily,
+            onSignOut = onSignOut,
+            familyCode = family.invite.code,
             content = content,
         )
     }

@@ -150,6 +150,12 @@
 <string name="common_dot_separator" translatable="false">" · "</string>
     <string name="drawer_section_reports">Reports</string>
     <string name="drawer_section_analytics">Analytics</string>
+    <string name="drawer_section_finance_management">Finance Management</string>
+    <string name="drawer_section_preferences">Preferences</string>
+    <string name="drawer_family_actions_expand">Show family and account actions</string>
+    <string name="drawer_family_actions_collapse">Hide family and account actions</string>
+    <string name="drawer_family_actions_expanded">Family and account actions expanded</string>
+    <string name="drawer_family_actions_collapsed">Family and account actions collapsed</string>
     <string name="drawer_section_data">Data</string>
     <string name="drawer_section_family">Family</string>
     <string name="drawer_invite">Invite</string>
@@ -157,6 +163,7 @@
     <string name="drawer_section_interface">Interface settings</string>
     <string name="drawer_home">Home</string>
     <string name="drawer_language">Language</string>
+    <string name="drawer_system_value">System</string>
     <!-- Названия языков не переводятся: каждый показывается на своём языке. -->
     <string name="language_system">System default</string>
     <string name="language_english" translatable="false">English</string>
@@ -359,6 +366,11 @@
     <string name="ledger_family_invite_label">Invitation code</string>
     <string name="ledger_family_invite_hint">Paste the full invitation code or link from another family member.</string>
     <string name="ledger_family_invite_invalid">This invitation code doesn’t look right. Check it and try again.</string>
+    <string name="ledger_family_title">Family budget</string>
+    <string name="ledger_family_subtitle">Manage income and expenses together with loved ones</string>
+    <string name="ledger_family_create_description">Start keeping a shared budget</string>
+    <string name="ledger_family_join_description">Use an invitation</string>
+    <string name="ledger_family_divider">Already have a family?</string>
     <string name="ledger_family_leave_title">Leave family?</string>
     <string name="ledger_family_leave_confirmation">Leave this family? Subscriptions will stop and unsent local changes won’t be delivered. Other members keep the shared data. You can rejoin with a new invitation code.</string>
     <string name="ledger_error_no_connection">No connection. Check the network and try again.</string>
@@ -374,6 +386,13 @@
     <string name="ledger_invite_code_label">Invitation code</string>
     <string name="ledger_invite_copy_cd">Copy invitation code</string>
     <string name="ledger_invite_copied">Invitation code copied</string>
+    <string name="ledger_invite_hero_title">Manage finances together</string>
+    <string name="ledger_invite_hero_subtitle">Invite loved ones to manage your family budget together</string>
+    <string name="ledger_invite_scan_title">Scan the QR code</string>
+    <string name="ledger_invite_scan_subtitle">In the Expeysi app on another device</string>
+    <string name="ledger_invite_share_action">Share invitation</string>
+    <string name="ledger_invite_share_text">Join our family on Expeysi: %1$s</string>
+    <string name="ledger_invite_security_hint">Share the code only with people you trust</string>
     <string name="books_title">Books</string>
     <string name="books_tab_active">Active</string>
     <string name="books_tab_archive">Archive</string>
@@ -496,15 +515,8 @@
     <string name="category_unavailable_title">Category unavailable</string>
     <string name="category_unavailable_body">This category was archived or deleted. Restore it before editing.</string>
     <string name="common_list_separator">, </string>
-    <string name="references_operations_tab">Operations</string>
-    <string name="operations_empty_title">No operations yet</string>
-    <string name="operations_empty_body">Add income, expense, or a transfer to see it here.</string>
-    <string name="operations_transfer_route">%1$s → %2$s</string>
     <string name="operations_amount_income">+%1$s</string>
     <string name="operations_amount_expense">−%1$s</string>
-    <string name="operations_amount_transfer">%1$s → %2$s</string>
-    <string name="operations_fee_short">Fee: %1$s</string>
-    <string name="operations_future_badge">Future</string>
     <string name="operation_archived_hint">Editing is unavailable: the operation uses an archived account or category.</string>
     <string name="operation_new_income">New income</string>
     <string name="operation_new_expense">New expense</string>
@@ -653,7 +665,6 @@
     <string name="offset_error_too_large">The amount can’t exceed the debt balance</string>
     <string name="offset_error_same_currency">For debts in the same currency the amounts must be equal</string>
     <string name="offset_rate_caption">Rate: 1 %1$s = %2$s %3$s</string>
-    <string name="journal_more">Show more</string>
     <string name="journal_next">Older entries</string>
     <string name="journal_prev">Newer entries</string>
     <string name="journal_all_categories">All categories</string>

@@ -165,7 +165,7 @@ internal fun BookTopBar(
                 if (onSearchOpen != null) IconButton(onClick = onSearchOpen) {
                     Icon(Icons.Filled.Search, stringResource(R.string.common_search))
                 }
-                // Семейные действия (приглашение, выход из семьи и аккаунта) — под тремя точками главного экрана.
+                // Контекстные действия текущего экрана (например, смещение долгов).
                 if (onMore != null) {
                     Box {
                         IconButton(onClick = onMore) {

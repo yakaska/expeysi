@@ -73,7 +73,6 @@ internal fun BookReaderScreen(
     bookId: UUID,
     journal: JournalLoader,
     eventDetails: EventLoader,
-    moreOperations: () -> Unit,
     family: SessionState.Family,
     busy: Boolean,
     error: UiText?,
@@ -100,7 +99,6 @@ internal fun BookReaderScreen(
     onCreateExpense: () -> Unit,
     onCreateTransfer: () -> Unit,
     onEditOperation: (UUID) -> Unit,
-    onDeleteOperation: (UUID) -> Unit,
     onAddDebt: () -> Unit,
     onAddParty: () -> Unit,
     onOpenDebt: (UUID) -> Unit,
@@ -136,10 +134,8 @@ internal fun BookReaderScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
     var books by remember { mutableStateOf(false) }
-    // Семейные действия под тремя точками главного экрана: меню и подтверждения.
+    // Контекстное меню «Долгов»; семейные действия теперь живут в drawer.
     var moreOpen by remember { mutableStateOf(false) }
-    var showLeave by remember { mutableStateOf(false) }
-    var showSignOut by remember { mutableStateOf(false) }
     if (books) BookPicker(catalog.active, bookId, { books = false }, onOpenBook, onNewBook, onManage)
     val home = tab == HomeDestination.HOME
     val dataReady = catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId
@@ -173,35 +169,8 @@ internal fun BookReaderScreen(
     val historyCurrencyCode = historyCurrency ?: catalog.currency ?: catalog.currencies.firstOrNull().orEmpty()
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !home && drawer.isClosed) { navigate(HomeDestination.HOME) }
-    // Меню под тремя точками главного экрана: приглашение, выход из семьи, выход из аккаунта.
     val moreContent: (@Composable () -> Unit)?
-    if (home && moreOpen) {
-        moreContent = {
-            DropdownMenu(expanded = true, onDismissRequest = { moreOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.invite_title)) },
-                    onClick = {
-                        moreOpen = false
-                        onInvite()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.family_leave_action)) },
-                    onClick = {
-                        moreOpen = false
-                        showLeave = true
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.auth_sign_out_action)) },
-                    onClick = {
-                        moreOpen = false
-                        showSignOut = true
-                    },
-                )
-            }
-        }
-    } else if (!home && tab == HomeDestination.DEBTS && moreOpen) {
+    if (!home && tab == HomeDestination.DEBTS && moreOpen) {
         moreContent = {
             DropdownMenu(expanded = true, onDismissRequest = { moreOpen = false }) {
                 DropdownMenuItem(
@@ -215,32 +184,6 @@ internal fun BookReaderScreen(
         }
     } else {
         moreContent = null
-    }
-    if (showLeave) {
-        // Выход из семьи: подтверждение перед командой.
-        ConfirmDialog(
-            title = stringResource(R.string.ledger_family_leave_title),
-            text = stringResource(R.string.ledger_family_leave_confirmation),
-            confirm = stringResource(R.string.family_leave_action),
-            onConfirm = {
-                showLeave = false
-                onLeaveFamily()
-            },
-            onDismiss = { showLeave = false },
-        )
-    }
-    if (showSignOut) {
-        // Выход из аккаунта: подтверждение перед командой.
-        ConfirmDialog(
-            title = stringResource(R.string.auth_sign_out_title),
-            text = stringResource(R.string.auth_sign_out_confirmation),
-            confirm = stringResource(R.string.auth_sign_out_action),
-            onConfirm = {
-                showSignOut = false
-                onSignOut()
-            },
-            onDismiss = { showSignOut = false },
-        )
     }
     if (historyCurrencyDialog && tab == HomeDestination.HISTORY) {
         LedgerCurrencyPickerDialog(
@@ -278,6 +221,9 @@ internal fun BookReaderScreen(
         drawerState = drawer,
         selected = tab,
         onNavigate = { target -> closeThen { navigate(target) } },
+        onInvite = onInvite,
+        onLeaveFamily = onLeaveFamily,
+        onSignOut = onSignOut,
         familyCode = family.invite.code,
     ) {
     Scaffold(
@@ -294,7 +240,7 @@ internal fun BookReaderScreen(
                 onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
                 onBooks = { books = true },
                 onHistory = { navigate(HomeDestination.HISTORY) },
-                onMore = if (home || (tab == HomeDestination.DEBTS && !readOnly)) ({ moreOpen = true }) else null,
+                onMore = if (!home && tab == HomeDestination.DEBTS && !readOnly) ({ moreOpen = true }) else null,
                 moreContent = moreContent,
                 searchActive = tab == HomeDestination.HISTORY && historySearchActive,
                 searchQuery = historySearchQuery,
@@ -409,19 +355,6 @@ internal fun BookReaderScreen(
                         onArchive = onArchiveCategory,
                         onRestore = onRestoreArchivedCategory,
                         onDelete = onDeleteCategory,
-                    )
-                    HomeDestination.OPERATIONS -> OperationsTab(
-                        operations = catalog.operations,
-                        more = catalog.moreOperations,
-                        loadMore = moreOperations,
-                        accounts = catalog.accounts,
-                        categories = catalog.categories,
-                        readOnly = readOnly,
-                        onAddIncome = onCreateIncome,
-                        onAddExpense = onCreateExpense,
-                        onAddTransfer = onCreateTransfer,
-                        onEdit = onEditOperation,
-                        onDelete = onDeleteOperation,
                     )
                     HomeDestination.DEBTS -> DebtsTab(
                         parties = catalog.parties,

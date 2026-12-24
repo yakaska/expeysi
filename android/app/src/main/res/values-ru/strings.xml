@@ -86,7 +86,7 @@
     <string name="calc_close_cd">Закрыть</string>
     <string name="calc_backspace_cd">Удалить последний символ</string>
     <string name="calc_error">Ошибка</string>
-    <string name="analysis_title">Анализ финансов</string>
+    <string name="analysis_title">Финансовый анализ</string>
     <string name="analysis_menu_cd">Меню</string>
     <string name="analysis_filters">Фильтры</string>
     <string name="analysis_all_accounts">Все счета</string>
@@ -147,6 +147,12 @@
 <string name="common_dot_separator" translatable="false">" · "</string>
     <string name="drawer_section_reports">Отчёты</string>
     <string name="drawer_section_analytics">Аналитика</string>
+    <string name="drawer_section_finance_management">Финансы</string>
+    <string name="drawer_section_preferences">Настройки</string>
+    <string name="drawer_family_actions_expand">Показать управление семьёй и аккаунтом</string>
+    <string name="drawer_family_actions_collapse">Скрыть управление семьёй и аккаунтом</string>
+    <string name="drawer_family_actions_expanded">Управление семьёй и аккаунтом развёрнуто</string>
+    <string name="drawer_family_actions_collapsed">Управление семьёй и аккаунтом свёрнуто</string>
     <string name="drawer_section_data">Данные</string>
     <string name="drawer_section_family">Семья</string>
     <string name="drawer_invite">Пригласить</string>
@@ -154,6 +160,7 @@
     <string name="drawer_section_interface">Настройки интерфейса</string>
     <string name="drawer_home">Главная</string>
     <string name="drawer_language">Язык</string>
+    <string name="drawer_system_value">Система</string>
     <!-- Названия языков не переводятся: каждый показывается на своём языке. -->
     <string name="language_system">Язык системы</string>
     <string name="language_english" translatable="false">English</string>
@@ -361,6 +368,11 @@
     <string name="ledger_family_invite_label">Код приглашения</string>
     <string name="ledger_family_invite_hint">Вставьте полный код или ссылку приглашения от другого участника семьи.</string>
     <string name="ledger_family_invite_invalid">Код приглашения выглядит неверно. Проверьте его и попробуйте снова.</string>
+    <string name="ledger_family_title">Семейный бюджет</string>
+    <string name="ledger_family_subtitle">Управляйте доходами и расходами вместе с близкими</string>
+    <string name="ledger_family_create_description">Начните вести общий бюджет</string>
+    <string name="ledger_family_join_description">Используйте приглашение</string>
+    <string name="ledger_family_divider">Уже есть семья?</string>
     <string name="ledger_family_leave_title">Выйти из семьи?</string>
     <string name="ledger_family_leave_confirmation">Выйти из семьи? Подписки остановятся, а неотправленные локальные изменения не будут доставлены. Общие данные останутся у других участников. Присоединиться снова можно по новому коду приглашения.</string>
     <string name="ledger_error_no_connection">Нет соединения. Проверьте сеть и попробуйте снова.</string>
@@ -376,6 +388,13 @@
     <string name="ledger_invite_code_label">Код приглашения</string>
     <string name="ledger_invite_copy_cd">Скопировать код приглашения</string>
     <string name="ledger_invite_copied">Код приглашения скопирован</string>
+    <string name="ledger_invite_hero_title">Управляйте финансами вместе</string>
+    <string name="ledger_invite_hero_subtitle">Пригласите близких, чтобы вместе вести семейный бюджет</string>
+    <string name="ledger_invite_scan_title">Отсканируйте QR-код</string>
+    <string name="ledger_invite_scan_subtitle">В приложении Expeysi на другом устройстве</string>
+    <string name="ledger_invite_share_action">Поделиться приглашением</string>
+    <string name="ledger_invite_share_text">Присоединяйтесь к нашей семье в Expeysi: %1$s</string>
+    <string name="ledger_invite_security_hint">Отправляйте код только близким</string>
     <string name="books_title">Книги</string>
     <string name="books_tab_active">Активные</string>
     <string name="books_tab_archive">Архив</string>
@@ -498,15 +517,8 @@
     <string name="category_unavailable_title">Категория недоступна</string>
     <string name="category_unavailable_body">Эта категория архивирована или удалена. Верните её перед редактированием.</string>
     <string name="common_list_separator">, </string>
-    <string name="references_operations_tab">Операции</string>
-    <string name="operations_empty_title">Операций пока нет</string>
-    <string name="operations_empty_body">Добавьте доход, расход или перевод — они появятся здесь.</string>
-    <string name="operations_transfer_route">%1$s → %2$s</string>
     <string name="operations_amount_income">+%1$s</string>
     <string name="operations_amount_expense">−%1$s</string>
-    <string name="operations_amount_transfer">%1$s → %2$s</string>
-    <string name="operations_fee_short">Комиссия: %1$s</string>
-    <string name="operations_future_badge">Будущая</string>
     <string name="operation_archived_hint">Изменение недоступно: операция использует архивный счёт или категорию.</string>
     <string name="operation_new_income">Новый доход</string>
     <string name="operation_new_expense">Новый расход</string>
@@ -655,7 +667,6 @@
     <string name="offset_error_too_large">Сумма не может превышать остаток долга</string>
     <string name="offset_error_same_currency">Для долгов в одной валюте суммы должны совпадать</string>
     <string name="offset_rate_caption">Курс: 1 %1$s = %2$s %3$s</string>
-    <string name="journal_more">Показать ещё</string>
     <string name="journal_next">Более ранние</string>
     <string name="journal_prev">Более новые</string>
     <string name="journal_all_categories">Все категории</string>

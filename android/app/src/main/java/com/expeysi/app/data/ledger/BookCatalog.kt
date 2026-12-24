@@ -43,7 +43,6 @@ data class BookCatalog(
     val bookIssue: LoadIssue? = null,
     val accounts: List<AccountSummary> = emptyList(),
     val categories: List<CategorySummary> = emptyList(),
-    val moreOperations: Boolean = false,
     val operations: List<OperationSummary> = emptyList(),
     val parties: List<PartySummary> = emptyList(),
     val debts: List<DebtSummary> = emptyList(),

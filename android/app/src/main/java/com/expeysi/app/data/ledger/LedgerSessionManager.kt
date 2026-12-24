@@ -79,13 +79,7 @@ class LedgerSessionManager @Inject constructor(
     private val _state = MutableStateFlow<SessionState>(SessionState.Checking)
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
-    // Для старых операций расширяем выборку только по запросу пользователя.
-    private val operationLimit = MutableStateFlow(50)
     private val journalSource = MutableStateFlow<Pair<UUID, LedgerDatabase>?>(null)
-
-    fun moreOperations() {
-        operationLimit.update { it + 50 }
-    }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun eventDetails(book: UUID, id: UUID) = journalSource.flatMapLatest { source ->
@@ -229,7 +223,6 @@ class LedgerSessionManager @Inject constructor(
         combine(observedBook, retryTicks) { bookId, _ -> bookId }.collectLatest { bookId ->
             val generation = observeGeneration.incrementAndGet()
             journalSource.value = bookId?.let { it to database }
-            operationLimit.value = 50
             val loaded = bookId?.let { bookLoaded(dao, it) } ?: false
             // Смена книги сразу очищает прежние справочники, долги и подписки.
             updateCatalog {
@@ -243,7 +236,6 @@ class LedgerSessionManager @Inject constructor(
                     accounts = emptyList(),
                     categories = emptyList(),
                     operations = emptyList(),
-                    moreOperations = false,
                     parties = emptyList(),
                     debts = emptyList(),
                     debtEvents = emptyList(),
@@ -279,17 +271,15 @@ class LedgerSessionManager @Inject constructor(
                         }
                     }
                     launch {
-                        operationLimit.collectLatest { limit ->
-                            dao.observeOperations(bookId, limit + 1).distinctUntilChanged().collect { rows ->
-                                val operations = database.withTransaction {
-                                    rows.take(limit).chunked(100).flatMap { batch ->
-                                        dao.project(bookId, batch).map {
-                                            OperationSummary(it.id, it.type, it.date, it.note, it.accountMovements, it.categoryAllocations, it.updatedAt)
-                                        }
+                        dao.observeOperations(bookId, 50).distinctUntilChanged().collect { rows ->
+                            val operations = database.withTransaction {
+                                rows.chunked(100).flatMap { batch ->
+                                    dao.project(bookId, batch).map {
+                                        OperationSummary(it.id, it.type, it.date, it.note, it.accountMovements, it.categoryAllocations, it.updatedAt)
                                     }
                                 }
-                                updateCatalog { it.copy(operations = operations, moreOperations = rows.size > limit) }
                             }
+                            updateCatalog { it.copy(operations = operations) }
                         }
                     }
                     launch {
