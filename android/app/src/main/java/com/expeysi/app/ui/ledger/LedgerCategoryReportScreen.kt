@@ -1055,7 +1055,7 @@ private fun ComparisonCategoryRow(
 }
 
 @Composable
-private fun ShareBar(
+internal fun ShareBar(
     fraction: Float,
     color: Color,
     modifier: Modifier = Modifier,

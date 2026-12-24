@@ -3,29 +3,34 @@ package com.expeysi.app.ui.ledger
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,37 +52,47 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
+import com.expeysi.app.data.ledger.CategoryKey
+import com.expeysi.app.data.ledger.CategoryTotal
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.JournalFilter
+import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.data.ledger.allocationTotals
 import com.expeysi.app.data.ledger.historyEntryMatches
+import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
+import com.expeysi.app.ui.common.operationsLabel
 import com.expeysi.app.ui.history.PeriodPickerSheet
 import com.expeysi.app.ui.history.labelRes
 import com.expeysi.app.ui.history.rangeLabel
+import com.expeysi.app.ui.icons.CategoryIcon
+import com.expeysi.app.ui.icons.CategoryPalette
+import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import java.util.UUID
 
-private enum class HistoryDialog { ACCOUNT, CATEGORY }
+private enum class HistoryFilterSheet { ACCOUNTS, CATEGORIES }
 
 private val historyModes = listOf(
     R.string.history_mode_transactions,
@@ -111,17 +126,21 @@ internal fun HistoryJournalScreen(
 ) = key(book, initialAccountId, initialPeriodDays, initialCategoryId) {
     val today = LocalDate.now()
     val zone = ZoneId.systemDefault()
-    var account by rememberSaveable {
-        mutableStateOf(
-            initialAccountId?.takeIf { id ->
-                catalog.accounts.any { it.id == id && it.currency == currency }
-            },
-        )
+    val initialAccounts = initialAccountId
+        ?.takeIf { id -> catalog.accounts.any { it.id == id && it.currency == currency } }
+        ?.let { setOf(it) }
+        .orEmpty()
+    var selectedAccountsValue by rememberSaveable { mutableStateOf(encodeIds(initialAccounts)) }
+    val selectedAccountIds = remember(selectedAccountsValue) { decodeIds(selectedAccountsValue) }
+    var selectedCategoriesValue by rememberSaveable {
+        mutableStateOf(initialCategoryId?.let { encodeIds(setOf(it)) }.orEmpty())
     }
-    var category by rememberSaveable { mutableStateOf(initialCategoryId) }
+    val selectedCategoryIds = remember(selectedCategoriesValue) { decodeIds(selectedCategoriesValue) }
     LaunchedEffect(currency) {
-        if (account != null && catalog.accounts.none { it.id == account && it.currency == currency }) {
-            account = null
+        val allowed = catalog.accounts.filter { it.currency == currency }.mapTo(mutableSetOf()) { it.id }
+        val kept = selectedAccountIds.intersect(allowed)
+        if (kept != selectedAccountIds) {
+            selectedAccountsValue = encodeIds(kept)
         }
     }
     var period by rememberSaveable { mutableStateOf(HistoryPeriod.ALL) }
@@ -132,8 +151,9 @@ internal fun HistoryJournalScreen(
     var last by rememberSaveable { mutableStateOf(today.takeIf { initialPeriodDays > 0 }) }
     var focused by rememberSaveable { mutableStateOf<UUID?>(null) }
     var group by rememberSaveable { mutableStateOf<UUID?>(null) }
-    var dialog by remember { mutableStateOf<HistoryDialog?>(null) }
+    var sheet by remember { mutableStateOf<HistoryFilterSheet?>(null) }
     var showPeriodPicker by remember { mutableStateOf(false) }
+    var categoryDirection by rememberSaveable { mutableStateOf(Direction.EXPENSE) }
     val pager = rememberPagerState { historyModes.size }
     val scope = rememberCoroutineScope()
     val headerCollapsed = remember { mutableStateOf(false) }
@@ -162,30 +182,47 @@ internal fun HistoryJournalScreen(
         null
     }
     val periodLabel = customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes())
-    val appliedAccount = account?.takeIf { id ->
+    val appliedAccounts = selectedAccountIds.filterTo(mutableSetOf()) { id ->
         catalog.accounts.any { it.id == id && it.currency == currency }
     }
-    val selectedAccount = catalog.accounts.find { it.id == appliedAccount }
-    val selectedCategory = catalog.categories.find { it.id == category }
+    val appliedCategories = selectedCategoryIds.filterTo(mutableSetOf()) { id ->
+        catalog.categories.any { it.id == id }
+    }
+    val selectedAccountNames = catalog.accounts.filter { it.id in appliedAccounts }.map { it.name }
+    val selectedCategoryNames = catalog.categories.filter { it.id in appliedCategories }.map { it.name }
     val accountsChipLabel = historyChipLabel(
         defaultRes = R.string.home_accounts,
-        selectedNames = listOfNotNull(selectedAccount?.name),
+        selectedNames = selectedAccountNames,
         countRes = R.string.history_accounts_count,
     )
     val categoriesChipLabel = historyChipLabel(
         defaultRes = R.string.history_mode_categories,
-        selectedNames = listOfNotNull(selectedCategory?.name),
+        selectedNames = selectedCategoryNames,
         countRes = R.string.history_categories_count,
     )
     val base = JournalFilter(
         book = book,
         first = first,
         last = last,
-        account = appliedAccount,
-        category = category,
+        accounts = appliedAccounts,
+        categories = appliedCategories,
         zone = zone,
         currency = currency.takeIf { it.isNotBlank() },
     )
+    val categoriesFilter = base.copy(
+        category = null,
+        categories = emptySet(),
+        direction = null,
+        summaryOnly = true,
+    )
+    val categoriesLoaded by remember(categoriesFilter) {
+        load(categoriesFilter, null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val categoryPage = categoriesLoaded?.takeIf { it.filter == categoriesFilter }
+    val categoryTotal = categoryPage?.totals
+        ?.filter { it.direction == categoryDirection && it.currency == currency }
+        ?.sumOf { it.total }
+        ?: 0L
 
     LaunchedEffect(base, pager.currentPage, group) {
         headerCollapsed.value = false
@@ -206,45 +243,6 @@ internal fun HistoryJournalScreen(
     BackHandler(enabled = group != null) { group = null }
 
     focused?.let { HistoryDetails(book, it, catalog, eventDetails, { focused = null }, edit, openDebt) }
-    when (dialog) {
-        HistoryDialog.ACCOUNT -> {
-            val all = stringResource(R.string.analysis_all_accounts)
-            val options = catalog.accounts
-                .filter { it.currency == currency }
-                .map {
-                    LedgerChoice(
-                        it.id.toString(),
-                        it.name,
-                        if (it.archived) stringResource(R.string.account_archived_badge) else it.currency,
-                    )
-                }
-            LedgerChoiceDialog(
-                title = stringResource(R.string.home_accounts),
-                choices = listOf(LedgerChoice("", all)) + options,
-                selectedKey = appliedAccount?.toString().orEmpty(),
-                onSelect = { value ->
-                    account = value.takeIf { it.isNotEmpty() }?.let(UUID::fromString)
-                    dialog = null
-                },
-                onDismiss = { dialog = null },
-            )
-        }
-        HistoryDialog.CATEGORY -> {
-            val all = stringResource(R.string.journal_all_categories)
-            val options = catalog.categories.map { LedgerChoice(it.id.toString(), it.name) }
-            LedgerChoiceDialog(
-                title = stringResource(R.string.history_mode_categories),
-                choices = listOf(LedgerChoice("", all)) + options,
-                selectedKey = category?.toString().orEmpty(),
-                onSelect = { value ->
-                    category = value.takeIf { it.isNotEmpty() }?.let(UUID::fromString)
-                    dialog = null
-                },
-                onDismiss = { dialog = null },
-            )
-        }
-        null -> Unit
-    }
     if (showPeriodPicker) {
         PeriodPickerSheet(
             period = period,
@@ -270,6 +268,28 @@ internal fun HistoryJournalScreen(
             },
             onDismiss = { showPeriodPicker = false },
         )
+    }
+    when (sheet) {
+        HistoryFilterSheet.ACCOUNTS -> HistoryAccountFilterSheet(
+            accounts = catalog.accounts,
+            currency = currency,
+            initialSelection = appliedAccounts,
+            onApply = {
+                selectedAccountsValue = encodeIds(it)
+                sheet = null
+            },
+            onDismiss = { sheet = null },
+        )
+        HistoryFilterSheet.CATEGORIES -> HistoryCategoryFilterSheet(
+            categories = catalog.categories,
+            initialSelection = appliedCategories,
+            onApply = {
+                selectedCategoriesValue = encodeIds(it)
+                sheet = null
+            },
+            onDismiss = { sheet = null },
+        )
+        null -> Unit
     }
 
     Column(Modifier.fillMaxSize().nestedScroll(headerScrollConnection)) {
@@ -307,6 +327,7 @@ internal fun HistoryJournalScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -314,24 +335,29 @@ internal fun HistoryJournalScreen(
                             label = periodLabel,
                             active = customRange != null || period != HistoryPeriod.ALL,
                             onClick = { showPeriodPicker = true },
-                            modifier = Modifier.weight(1f),
                         )
                         if (pager.currentPage != 2) {
                             HistoryFilterChip(
                                 label = accountsChipLabel,
-                                active = selectedAccount != null,
-                                onClick = { dialog = HistoryDialog.ACCOUNT },
-                                modifier = Modifier.weight(1f),
+                                active = appliedAccounts.isNotEmpty(),
+                                onClick = { sheet = HistoryFilterSheet.ACCOUNTS },
                             )
                         }
                         if (pager.currentPage == 0) {
                             HistoryFilterChip(
                                 label = categoriesChipLabel,
-                                active = selectedCategory != null,
-                                onClick = { dialog = HistoryDialog.CATEGORY },
-                                modifier = Modifier.weight(1f),
+                                active = appliedCategories.isNotEmpty(),
+                                onClick = { sheet = HistoryFilterSheet.CATEGORIES },
                             )
                         }
+                    }
+                    if (pager.currentPage == 1) {
+                        HistoryCategoryHeader(
+                            direction = categoryDirection,
+                            onDirection = { categoryDirection = it },
+                            totalMinor = categoryTotal,
+                            currency = currency,
+                        )
                     }
                 }
             }
@@ -341,9 +367,14 @@ internal fun HistoryJournalScreen(
             val groupId = requireNotNull(group)
             val accountsGroup = pager.currentPage == 2
             val groupFilter = if (accountsGroup) {
-                base.copy(account = groupId, category = null)
+                base.copy(
+                    account = null,
+                    accounts = setOf(groupId),
+                    category = null,
+                    categories = emptySet(),
+                )
             } else {
-                base.copy(category = groupId)
+                base.copy(category = null, categories = setOf(groupId))
             }
             holder.SaveableStateProvider(groupId) {
                 HistoryOperationsFeed(
@@ -368,17 +399,20 @@ internal fun HistoryJournalScreen(
                             currency = currency,
                             onOpen = { focused = it },
                         )
-                        1 -> HistoryGroups(
-                            filter = base.copy(category = null, summaryOnly = true),
+                        1 -> HistoryCategoriesTab(
+                            filter = categoriesFilter,
+                            page = categoryPage,
                             catalog = catalog,
-                            load = load,
-                            select = { group = it },
-                            contentTopPadding = 8.dp,
+                            direction = categoryDirection,
+                            currency = currency,
+                            onSelect = { group = it },
                         )
                         else -> HistoryGroups(
                             filter = base.copy(
                                 account = null,
+                                accounts = emptySet(),
                                 category = null,
+                                categories = emptySet(),
                                 summaryOnly = true,
                                 groupAccounts = true,
                             ),
@@ -399,50 +433,281 @@ private fun HistoryFilterChip(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    val contentColor = if (active) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    BoxWithConstraints(
-        modifier = modifier
-            .height(36.dp)
-            .clip(shape)
-            .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = if (active) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
-                shape = shape,
-            )
-            .clickable(role = Role.Checkbox, onClick = onClick)
-            .semantics { selected = active }
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val labelMaxWidth = maxWidth - 22.dp
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    FilterChip(
+        selected = active,
+        onClick = onClick,
+        label = {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = labelMaxWidth),
+                modifier = Modifier.widthIn(max = 160.dp),
             )
+        },
+        leadingIcon = if (active) {
+            {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            null
+        },
+        trailingIcon = {
             Icon(
                 Icons.Filled.ArrowDropDown,
                 contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(18.dp),
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        modifier = Modifier.height(32.dp),
+    )
+}
+
+/** Переключатель стороны и итог на вкладке «Категории». */
+@Composable
+private fun HistoryCategoryHeader(
+    direction: Direction,
+    onDirection: (Direction) -> Unit,
+    totalMinor: Long,
+    currency: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HistoryCategoryDirectionTab(
+            label = stringResource(R.string.home_expenses),
+            selected = direction == Direction.EXPENSE,
+            onClick = { onDirection(Direction.EXPENSE) },
+        )
+        Spacer(Modifier.width(8.dp))
+        HistoryCategoryDirectionTab(
+            label = stringResource(R.string.home_income),
+            selected = direction == Direction.INCOME,
+            onClick = { onDirection(Direction.INCOME) },
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = homeMoney(totalMinor, currency),
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(start = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun HistoryCategoryDirectionTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .requiredHeight(48.dp)
+            .widthIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+private data class HistoryCategoryItem(
+    val id: UUID,
+    val name: String,
+    val iconKey: String,
+    val colorKey: String,
+    val amountMinor: Long,
+    val operations: Int,
+)
+
+@Composable
+private fun HistoryCategoriesTab(
+    filter: JournalFilter,
+    page: JournalPage?,
+    catalog: BookCatalog,
+    direction: Direction,
+    currency: String,
+    onSelect: (UUID) -> Unit,
+) {
+    if (page == null || page.filter != filter) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        return
+    }
+    val unavailable = stringResource(R.string.category_unavailable_title)
+    val locale = Locale.getDefault()
+    val rows = page.totals
+        .filter { it.direction == direction && it.currency == currency }
+        .map { total ->
+            val category = catalog.categories.firstOrNull { it.id == total.categoryId }
+            HistoryCategoryItem(
+                id = total.categoryId,
+                name = category?.name ?: unavailable,
+                iconKey = category?.iconKey.orEmpty(),
+                colorKey = category?.colorKey.orEmpty(),
+                amountMinor = total.total,
+                operations = page.counts[CategoryKey(total.categoryId, direction, currency)] ?: 0,
+            )
+        }
+        .sortedWith(
+            compareByDescending<HistoryCategoryItem> { it.amountMinor }
+                .thenBy { it.name.lowercase(locale) },
+        )
+    if (rows.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            Text(
+                text = stringResource(
+                    if (direction == Direction.EXPENSE) {
+                        R.string.history_no_expenses
+                    } else {
+                        R.string.history_no_income
+                    },
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    val total = rows.sumOf { it.amountMinor }
+    val shares = CategoryShares.of(rows.map { it.amountMinor })
+    LazyColumn(Modifier.fillMaxSize()) {
+        itemsIndexed(rows, key = { _, item -> item.id }) { index, item ->
+            HistoryCategoryRow(
+                item = item,
+                fraction = shares[index],
+                totalMinor = total,
+                currency = currency,
+                onClick = { onSelect(item.id) },
             )
         }
     }
 }
+
+@Composable
+private fun HistoryCategoryRow(
+    item: HistoryCategoryItem,
+    fraction: Float,
+    totalMinor: Long,
+    currency: String,
+    onClick: () -> Unit,
+) {
+    val lessThanOne = stringResource(R.string.history_share_less_than_one)
+    val percent = remember(item.amountMinor, totalMinor, lessThanOne) {
+        historyShareText(item.amountMinor, totalMinor, lessThanOne)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CategoryIcon(
+            iconKey = item.iconKey,
+            colorKey = item.colorKey,
+            size = 40.dp,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = item.name,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = homeMoney(item.amountMinor, currency),
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Text(
+                text = stringResource(
+                    R.string.history_category_meta,
+                    operationsLabel(item.operations),
+                    percent,
+                ),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ShareBar(
+                fraction = fraction,
+                color = CategoryPalette.color(item.colorKey),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+internal fun historyShareText(amountMinor: Long, totalMinor: Long, lessThanOne: String): String {
+    val format = NumberFormat.getPercentInstance(Locale.getDefault()).apply {
+        minimumFractionDigits = 0
+        maximumFractionDigits = 0
+        roundingMode = RoundingMode.HALF_UP
+    }
+    if (totalMinor <= 0L) return format.format(0)
+    if (amountMinor <= 0L) return format.format(0)
+    val whole = BigDecimal.valueOf(amountMinor)
+        .multiply(BigDecimal.valueOf(100))
+        .divide(BigDecimal.valueOf(totalMinor), 0, RoundingMode.HALF_UP)
+    return if (whole.compareTo(BigDecimal.ZERO) == 0) {
+        lessThanOne
+    } else {
+        format.format(whole.movePointLeft(2))
+    }
+}
+
+private fun encodeIds(ids: Set<UUID>): String = ids.joinToString(",") { it.toString() }
+
+private fun decodeIds(value: String): Set<UUID> = value
+    .split(',')
+    .mapNotNull { part ->
+        part.takeIf { it.isNotBlank() }?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+    }
+    .toSet()
 
 @Composable
 private fun historyChipLabel(
@@ -506,7 +771,7 @@ private fun HistoryOperationsFeed(
                         entry,
                         catalog,
                         { onOpen(entry.id) },
-                        categoryOnly = filter.category != null,
+                        categoryOnly = filter.categoryIds.isNotEmpty(),
                         secondaryAmountText = if (categoryDrilldown) historySplitCaption(entry, currency) else null,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

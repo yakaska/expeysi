@@ -52,6 +52,10 @@
     <string name="history_search_empty">Nothing found</string>
     <string name="history_filter_reset">Reset</string>
     <string name="history_filter_show">Show</string>
+    <string name="history_category_meta">%1$s · %2$s</string>
+    <string name="history_share_less_than_one">&lt;1%</string>
+    <string name="history_no_expenses">No expenses for the period</string>
+    <string name="history_no_income">No income for the period</string>
     <string name="history_accounts_count">Accounts: %1$d</string>
     <string name="history_categories_count">Categories: %1$d</string>
     <string name="history_split_of_total">of %1$s</string>

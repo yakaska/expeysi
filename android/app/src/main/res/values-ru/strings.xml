@@ -49,6 +49,10 @@
     <string name="history_search_empty">Ничего не найдено</string>
     <string name="history_filter_reset">Сбросить</string>
     <string name="history_filter_show">Показать</string>
+    <string name="history_category_meta">%1$s · %2$s</string>
+    <string name="history_share_less_than_one">&lt;1%</string>
+    <string name="history_no_expenses">Нет расходов за период</string>
+    <string name="history_no_income">Нет доходов за период</string>
     <string name="history_accounts_count">Счета: %1$d</string>
     <string name="history_categories_count">Категории: %1$d</string>
     <string name="history_split_of_total">из %1$s</string>
