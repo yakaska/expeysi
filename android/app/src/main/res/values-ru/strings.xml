@@ -46,6 +46,10 @@
     <string name="history_mode_transactions">Операции</string>
     <string name="history_mode_categories">Категории</string>
     <string name="history_mode_accounts">Счета</string>
+    <string name="history_search_empty">Ничего не найдено</string>
+    <string name="history_accounts_count">Счета: %1$d</string>
+    <string name="history_categories_count">Категории: %1$d</string>
+    <string name="history_split_of_total">из %1$s</string>
     <string name="history_back_groups_cd">К группам</string>
     <string name="history_expand_cd">Развернуть</string>
     <string name="history_edit_account">Изменить счёт</string>

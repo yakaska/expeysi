@@ -205,6 +205,7 @@ internal fun rememberJournalPages(
     filter: JournalFilter,
     list: LazyListState,
     load: JournalLoader,
+    loadAll: Boolean = false,
 ): List<JournalPage> {
     var requested by rememberSaveable(filter) { mutableIntStateOf(1) }
     val restoreIndex = remember(filter) { list.firstVisibleItemIndex }
@@ -218,12 +219,14 @@ internal fun rememberJournalPages(
         pages.add(page)
     }
     val next = pages.lastOrNull()?.next
-    LaunchedEffect(filter, next, requested, pages.size) {
+    LaunchedEffect(filter, next, requested, pages.size, loadAll) {
         if (next != null && pages.size == requested) {
-            snapshotFlow {
-                val layout = list.layoutInfo
-                layout.totalItemsCount > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= layout.totalItemsCount - 5
-            }.first { it }
+            if (!loadAll) {
+                snapshotFlow {
+                    val layout = list.layoutInfo
+                    layout.totalItemsCount > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= layout.totalItemsCount - 5
+                }.first { it }
+            }
             requested++
         }
     }

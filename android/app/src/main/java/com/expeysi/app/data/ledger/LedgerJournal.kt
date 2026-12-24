@@ -77,8 +77,10 @@ internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID
     val parts = pageParts(book, ids).groupBy { it.eventId }
     val claims = pageClaims(book, ids).groupBy { it.eventId }
     return events.map { e ->
-        val moves = cash[e.id].orEmpty().filter { account == null || it.accountId == account }
-        val allocations = parts[e.id].orEmpty().filter { p ->
+        val allMoves = cash[e.id].orEmpty()
+        val allParts = parts[e.id].orEmpty()
+        val moves = allMoves.filter { account == null || it.accountId == account }
+        val allocations = allParts.filter { p ->
             (currency == null || p.currency == currency) && (category == null || p.categoryId == category) &&
                 (
                     account == null ||
@@ -100,6 +102,11 @@ internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID
             allocations.map { OperationAllocation(it.categoryId, it.amount, it.currency, it.direction, it.role) },
             claims[e.id].orEmpty().map { DebtMovementSummary(it.debtId, it.amount, it.currency) },
             e.revision.updatedAt,
+            searchAccountIds = allMoves.mapTo(mutableSetOf()) { it.accountId },
+            searchCategoryIds = allParts.mapTo(mutableSetOf()) { it.categoryId },
+            allCategoryAllocations = allParts.map {
+                OperationAllocation(it.categoryId, it.amount, it.currency, it.direction, it.role)
+            },
         )
     }
 }

@@ -139,6 +139,12 @@ data class DebtEventSummary(
     val categoryAllocations: List<OperationAllocation>,
     val debtMovements: List<DebtMovementSummary>,
     val updatedAt: Long,
+    /** Все счета события для поиска: видимая проекция может быть сужена фильтром счёта. */
+    val searchAccountIds: Set<UUID> = accountMovements.mapTo(mutableSetOf()) { it.accountId },
+    /** Все категории события для поиска: видимая проекция может быть сужена фильтром категории. */
+    val searchCategoryIds: Set<UUID> = categoryAllocations.mapTo(mutableSetOf()) { it.categoryId },
+    /** Все распределения события без фильтров — для полной суммы разбиваемой операции. */
+    val allCategoryAllocations: List<OperationAllocation> = categoryAllocations,
 )
 
 /**

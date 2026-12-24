@@ -94,7 +94,13 @@ private fun DebtCashIcon(incoming: Boolean) {
 }
 
 @Composable
-internal fun HomeEntryRow(entry: DebtEventSummary, catalog: BookCatalog, onClick: (() -> Unit)?, categoryOnly: Boolean = false) {
+internal fun HomeEntryRow(
+    entry: DebtEventSummary,
+    catalog: BookCatalog,
+    onClick: (() -> Unit)?,
+    categoryOnly: Boolean = false,
+    secondaryAmountText: String? = null,
+) {
     val transfer = entry.type == EventType.TRANSFER
     val debtIncoming = debtCashIncoming(entry)
     val category = catalog.categories.firstOrNull { it.id == entry.categoryAllocations.firstOrNull()?.categoryId }
@@ -169,6 +175,15 @@ internal fun HomeEntryRow(entry: DebtEventSummary, catalog: BookCatalog, onClick
                         // Приход по долгу — не доход: сумма всегда основным цветом.
                         color = if (income && debtIncoming == null) LocalFinanceColors.current.income else MaterialTheme.colorScheme.onSurface,
                     )
+                    secondaryAmountText?.let { caption ->
+                        Text(
+                            text = caption,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             } else for (move in entry.accountMovements) {
                 val amount = homeMoney(move.amountMinor, move.currency)

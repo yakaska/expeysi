@@ -49,6 +49,10 @@
     <string name="history_mode_transactions">Transactions</string>
     <string name="history_mode_categories">Categories</string>
     <string name="history_mode_accounts">Accounts</string>
+    <string name="history_search_empty">Nothing found</string>
+    <string name="history_accounts_count">Accounts: %1$d</string>
+    <string name="history_categories_count">Categories: %1$d</string>
+    <string name="history_split_of_total">of %1$s</string>
     <string name="history_back_groups_cd">Back to groups</string>
     <string name="history_expand_cd">Expand</string>
     <string name="history_edit_account">Edit account</string>

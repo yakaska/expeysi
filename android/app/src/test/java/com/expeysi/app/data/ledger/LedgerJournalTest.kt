@@ -102,6 +102,7 @@ class LedgerJournalTest {
         val detail = db.journal(range.copy(category = other))
         assertEquals(3, detail.entries.size)
         assertTrue(detail.entries.all { it.categoryAllocations.single().amountMinor == 20000L })
+        assertTrue(detail.entries.all { it.searchCategoryIds == setOf(food, other) })
         val first = db.journal(range, size = 2)
         val second = db.journal(range, first.next, 2)
         assertEquals(4, (first.entries + second.entries).distinctBy { it.id }.size)
@@ -127,6 +128,7 @@ class LedgerJournalTest {
             assertEquals(amount.amountMinor, side.transfers.single().total)
             assertEquals(amount.amountMinor, side.entries.single().accountMovements.single().amountMinor)
             assertEquals(fee.amountMinor, side.entries.single().categoryAllocations.single().amountMinor)
+            assertEquals(setOf(card, usd), side.entries.single().searchAccountIds)
             assertEquals(fee.amountMinor, side.totals.single().total)
         }
     }

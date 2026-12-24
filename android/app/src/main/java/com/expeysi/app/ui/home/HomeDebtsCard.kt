@@ -133,20 +133,22 @@ internal fun DebtsSummary(
     receivable: List<HomeDebtTotal>,
     payable: List<HomeDebtTotal>,
     locale: Locale,
+    receivableLabel: String = stringResource(R.string.journal_receivable),
+    payableLabel: String = stringResource(R.string.journal_payable),
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DebtSummaryColumn(
-            label = stringResource(R.string.journal_receivable),
+            label = receivableLabel,
             totals = receivable,
             amountColor = LocalFinanceColors.current.income,
             locale = locale,
             modifier = Modifier.weight(1f),
         )
         DebtSummaryColumn(
-            label = stringResource(R.string.journal_payable),
+            label = payableLabel,
             totals = payable,
             amountColor = MaterialTheme.colorScheme.error,
             locale = locale,

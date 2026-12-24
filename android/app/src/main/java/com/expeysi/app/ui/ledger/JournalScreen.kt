@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
@@ -166,7 +167,12 @@ internal fun JournalScreen(
                 if (index == 0) {
                     HistoryFeed(base, catalog, load, !grouped, comparison, { category = it }) { focused = it }
                 } else {
-                    HistoryGroups(base.copy(category = null, summaryOnly = true, groupAccounts = index == 2), catalog, load) { group = it }
+                    HistoryGroups(
+                        base.copy(category = null, summaryOnly = true, groupAccounts = index == 2),
+                        catalog,
+                        load,
+                        select = { group = it },
+                    )
                 }
             }
         }
@@ -215,13 +221,22 @@ private fun HistoryFeed(
 }
 
 @Composable
-private fun HistoryGroups(filter: JournalFilter, catalog: BookCatalog, load: JournalLoader, select: (UUID) -> Unit) = key(filter) {
+internal fun HistoryGroups(
+    filter: JournalFilter,
+    catalog: BookCatalog,
+    load: JournalLoader,
+    select: (UUID) -> Unit,
+    contentTopPadding: Dp = 0.dp,
+) = key(filter) {
     val result by remember(filter) { load(filter, null) }.collectAsStateWithLifecycle(initialValue = null)
     val page = result
     if (page == null) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
     } else {
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = contentTopPadding),
+        ) {
             if (filter.groupAccounts) {
                 if (page.activity.isEmpty()) item { Text(stringResource(R.string.report_empty), Modifier.padding(16.dp)) }
                 items(page.activity, key = { it.accountId }) { row ->
@@ -251,7 +266,6 @@ private fun HistoryGroups(filter: JournalFilter, catalog: BookCatalog, load: Jou
                     HorizontalDivider()
                 }
             }
+        }
     }
-}
-
 }

@@ -126,6 +126,13 @@ internal fun BookReaderScreen(
     var period by rememberSaveable(bookId) { mutableIntStateOf(0) }
     var days by rememberSaveable(bookId) { mutableIntStateOf(30) }
     var adding by rememberSaveable(bookId) { mutableStateOf(false) }
+    var historySearchActive by rememberSaveable(bookId) { mutableStateOf(false) }
+    var historySearchQuery by rememberSaveable(bookId) { mutableStateOf("") }
+    var historySearchAvailable by remember(bookId) { mutableStateOf(false) }
+    var historyVisit by rememberSaveable(bookId) { mutableIntStateOf(0) }
+    var historyGroupTitle by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
+    var historyCurrency by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
+    var historyCurrencyDialog by remember { mutableStateOf(false) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
     var books by remember { mutableStateOf(false) }
@@ -151,9 +158,19 @@ internal fun BookReaderScreen(
         category = selectedCategory
         moreOpen = false
         period = range
+        historySearchActive = false
+        historySearchQuery = ""
+        historySearchAvailable = false
+        historyGroupTitle = null
+        if (target == HomeDestination.HISTORY) {
+            historyVisit++
+            historyCurrency = null
+            historyCurrencyDialog = false
+        }
         tab = target
     }
     val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val historyCurrencyCode = historyCurrency ?: catalog.currency ?: catalog.currencies.firstOrNull().orEmpty()
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !home && drawer.isClosed) { navigate(HomeDestination.HOME) }
     // Меню под тремя точками главного экрана: приглашение, выход из семьи, выход из аккаунта.
@@ -225,6 +242,18 @@ internal fun BookReaderScreen(
             onDismiss = { showSignOut = false },
         )
     }
+    if (historyCurrencyDialog && tab == HomeDestination.HISTORY) {
+        LedgerCurrencyPickerDialog(
+            selectedCode = historyCurrencyCode,
+            currencies = catalog.currencies,
+            subtitle = stringResource(R.string.currency_picker_subtitle_report),
+            onSelect = { code ->
+                historyCurrencyDialog = false
+                if (code != historyCurrencyCode) historyCurrency = code
+            },
+            onDismiss = { historyCurrencyDialog = false },
+        )
+    }
     if (adding && !readOnly && book != null) {
         AddEntrySheet({ adding = false }, onCreateExpense, onCreateIncome, onCreateTransfer, onAddDebt)
     }
@@ -253,8 +282,13 @@ internal fun BookReaderScreen(
     ) {
     Scaffold(
         topBar = {
+            val topTitle = when {
+                home -> book?.name ?: stringResource(R.string.books_title)
+                tab == HomeDestination.HISTORY && historyGroupTitle != null -> historyGroupTitle.orEmpty()
+                else -> stringResource(tab.title)
+            }
             BookTopBar(
-                title = if (home) book?.name ?: stringResource(R.string.books_title) else stringResource(tab.title),
+                title = topTitle,
                 home = home,
                 onMenu = { scope.launch { drawer.open() } },
                 onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
@@ -262,6 +296,32 @@ internal fun BookReaderScreen(
                 onHistory = { navigate(HomeDestination.HISTORY) },
                 onMore = if (home || (tab == HomeDestination.DEBTS && !readOnly)) ({ moreOpen = true }) else null,
                 moreContent = moreContent,
+                searchActive = tab == HomeDestination.HISTORY && historySearchActive,
+                searchQuery = historySearchQuery,
+                onSearchQueryChange = { historySearchQuery = it },
+                onSearchOpen = if (tab == HomeDestination.HISTORY && historySearchAvailable && !historySearchActive) {
+                    { historySearchActive = true }
+                } else {
+                    null
+                },
+                onSearchClose = if (tab == HomeDestination.HISTORY && historySearchActive) {
+                    {
+                        historySearchActive = false
+                        historySearchQuery = ""
+                    }
+                } else {
+                    null
+                },
+                currencyCode = if (tab == HomeDestination.HISTORY && catalog.currencies.size > 1) {
+                    historyCurrencyCode
+                } else {
+                    null
+                },
+                onCurrencyClick = if (tab == HomeDestination.HISTORY && catalog.currencies.size > 1) {
+                    { historyCurrencyDialog = true }
+                } else {
+                    null
+                },
             )
         },
         floatingActionButton = {
@@ -404,6 +464,31 @@ internal fun BookReaderScreen(
                                 onOpenCategory = onOpenCategoryOperations,
                                 onCurrency = onCurrency,
                                 onRetry = onRetry,
+                            )
+                        }
+                    }
+                    HomeDestination.HISTORY -> if (dataReady) {
+                        androidx.compose.runtime.key(historyVisit) {
+                            HistoryJournalScreen(
+                                book = bookId,
+                                catalog = catalog,
+                                load = journal,
+                                initialAccountId = account,
+                                initialPeriodDays = period,
+                                initialCategoryId = category,
+                                eventDetails = eventDetails,
+                                edit = onEditOperation,
+                                openDebt = onOpenDebt,
+                                searchActive = historySearchActive,
+                                searchQuery = historySearchQuery,
+                                onSearchQueryChange = { historySearchQuery = it },
+                                onSearchClose = {
+                                    historySearchActive = false
+                                    historySearchQuery = ""
+                                },
+                                onSearchAvailable = { historySearchAvailable = it },
+                                currency = historyCurrencyCode,
+                                onGroupTitleChange = { historyGroupTitle = it },
                             )
                         }
                     }
