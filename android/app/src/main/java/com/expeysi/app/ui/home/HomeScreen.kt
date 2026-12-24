@@ -1,10 +1,8 @@
 package com.expeysi.app.ui.home
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.Button
@@ -41,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -70,7 +66,6 @@ import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.LocalFinanceColors
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -488,54 +483,57 @@ private fun TopExpensesCard(
     )
 }
 
+/** Видимость FAB: вниз — прячем, вверх или у начала списка — показываем. */
+internal fun homeFabVisibleAfterScroll(
+    previousIndex: Int,
+    previousOffset: Int,
+    currentIndex: Int,
+    currentOffset: Int,
+    scrolling: Boolean,
+    wasVisible: Boolean,
+): Boolean = when {
+    !scrolling -> wasVisible || currentIndex == 0 && currentOffset == 0
+    currentIndex > previousIndex ||
+        currentIndex == previousIndex && currentOffset > previousOffset -> false
+    currentIndex < previousIndex ||
+        currentIndex == previousIndex && currentOffset < previousOffset -> true
+    else -> wasVisible
+}
+
 @Composable
 internal fun HomeActionButton(listState: androidx.compose.foundation.lazy.LazyListState, onAdd: () -> Unit) {
-    val coroutineScope = rememberCoroutineScope()
-    var showScrollToTop by remember { mutableStateOf(false) }
-
+    // При прокрутке вниз кнопка прячется, при движении вверх или у начала списка — снова видна.
+    var visible by remember { mutableStateOf(true) }
     LaunchedEffect(listState) {
-        var previousPosition = 0 to 0
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { position ->
-                showScrollToTop = listState.canScrollBackward &&
-                    (
-                        position.first < previousPosition.first ||
-                            position.first == previousPosition.first &&
-                            position.second < previousPosition.second
-                        )
-                previousPosition = position
-            }
+        var previousIndex = listState.firstVisibleItemIndex
+        var previousOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            Triple(
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+                listState.isScrollInProgress,
+            )
+        }.collect { (index, offset, scrolling) ->
+            visible = homeFabVisibleAfterScroll(
+                previousIndex = previousIndex,
+                previousOffset = previousOffset,
+                currentIndex = index,
+                currentOffset = offset,
+                scrolling = scrolling,
+                wasVisible = visible,
+            )
+            previousIndex = index
+            previousOffset = offset
+        }
     }
 
-    FloatingActionButton(
-        onClick = {
-            if (showScrollToTop) {
-                coroutineScope.launch {
-                    val visibleItems = listState.layoutInfo.visibleItemsInfo
-                    val averageItemStride = visibleItems.zipWithNext { first, second ->
-                        second.offset - first.offset
-                    }.average().toFloat().takeIf { it > 0f } ?: visibleItems.firstOrNull()?.size?.toFloat() ?: 0f
-                    val distance = listState.firstVisibleItemScrollOffset +
-                        listState.firstVisibleItemIndex * averageItemStride
-                    listState.animateScrollBy(
-                        -distance,
-                        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-                    )
-                    if (listState.canScrollBackward) {
-                        listState.animateScrollToItem(0)
-                    }
-                }
-            } else {
-                onAdd()
-            }
-        },
-    ) {
-        Icon(
-            if (showScrollToTop) Icons.Filled.KeyboardArrowUp else Icons.Filled.Add,
-            contentDescription = stringResource(
-                if (showScrollToTop) R.string.home_scroll_to_top else R.string.home_add_transaction,
-            ),
-        )
+    AnimatedVisibility(visible = visible) {
+        FloatingActionButton(onClick = onAdd) {
+            Icon(
+                Icons.Filled.Add,
+                contentDescription = stringResource(R.string.home_add_transaction),
+            )
+        }
     }
 }
 

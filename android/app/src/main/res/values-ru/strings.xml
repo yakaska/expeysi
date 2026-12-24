@@ -660,6 +660,8 @@
     <string name="journal_expense">Расходы · %1$s</string>
     <string name="journal_compare_hint">Выберите период для сравнения категорий с предыдущим периодом.</string>
     <string name="journal_fee">Комиссия · %1$s</string>
+    <string name="journal_fee_from">Комиссия со счёта %1$s · %2$s</string>
+    <string name="journal_fee_to">Комиссия на счёт %1$s · %2$s</string>
     <string name="books_manage">Управление книгами</string>
     <string name="books_restore_info">Книга в корзине. После восстановления она снова будет доступна семье.</string>
     <string name="books_trash_family">Переместить «%1$s» в корзину для всей семьи? Книгу можно восстановить вместе со всеми операциями.</string>

@@ -41,15 +41,13 @@ import com.expeysi.app.data.ledger.amounts
 import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.home.BalanceCard
 import com.expeysi.app.ui.home.BalanceHero
-import com.expeysi.app.ui.home.ExpenseRanking
 import com.expeysi.app.ui.home.HomeAccount
 import com.expeysi.app.ui.home.HomeDebts
 import com.expeysi.app.ui.home.HomeDebtsCard
 import com.expeysi.app.ui.home.HomeExpense
+import com.expeysi.app.ui.home.HomeSummaryCard
 import com.expeysi.app.ui.home.HomeTotal
-import com.expeysi.app.ui.home.PeriodSummary
 import com.expeysi.core.ledger.Direction
-import com.expeysi.core.ledger.DebtSide
 import java.time.LocalDate
 import java.util.UUID
 
@@ -65,7 +63,6 @@ internal fun BookHome(
     onCurrency: (String) -> Unit,
     onDebts: () -> Unit,
     onAddDebt: (() -> Unit)?,
-    onDebtGroup: (UUID, DebtSide, String) -> Unit,
     onAccount: (UUID) -> Unit,
     onAddAccount: (() -> Unit)?,
     onSummary: (Boolean) -> Unit,
@@ -95,7 +92,8 @@ internal fun BookHome(
         LazyColumn(
             state = list,
             modifier = Modifier.widthIn(max = 600.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 88.dp),
+            // Нижний отступ больше FAB с запасом: последняя строка не уходит под кнопку.
+            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item("balances") {
@@ -118,8 +116,6 @@ internal fun BookHome(
                     model = debtModel,
                     onOpenDebts = onDebts,
                     onAddDebt = onAddDebt,
-                    onOpenDebt = if (book.archived) null else onDebt,
-                    onOpenDebtGroup = if (book.archived) null else onDebtGroup,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -181,26 +177,25 @@ private fun HomeStatistics(
     val categories = catalog.categories.associateBy { it.id }
     currencies.forEachIndexed { index, code ->
         key(code) {
-            PeriodSummary(
-                amounts[Direction.INCOME to code] ?: 0L,
-                amounts[Direction.EXPENSE to code] ?: 0L,
-                days, onPeriod, code, onSummary, { homeNumber(it, code) },
-                modifier = Modifier.padding(bottom = 12.dp),
-                showSelector = index == 0,
-            )
             val expenses = page.totals.filter { it.direction == Direction.EXPENSE && it.currency == code }.mapNotNull {
                 val category = categories[it.categoryId] ?: return@mapNotNull null
                 HomeExpense(category.id.toString(), category.name, category.iconKey, category.colorKey, it.total, page.counts[it.categoryId])
             }
-            if (expenses.isNotEmpty()) {
-                ExpenseRanking(
-                    categories = expenses,
-                    format = { homeMoney(it, code) },
-                    onCategory = { onAnalysis(UUID.fromString(it)) },
-                    onAnalysisClick = { onAnalysis(null) },
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-            }
+            HomeSummaryCard(
+                incomeMinor = amounts[Direction.INCOME to code] ?: 0L,
+                expenseMinor = amounts[Direction.EXPENSE to code] ?: 0L,
+                periodDays = days,
+                onSelectPeriod = onPeriod,
+                currencySymbol = code,
+                onSummary = onSummary,
+                format = { homeNumber(it, code) },
+                categoryFormat = { homeMoney(it, code) },
+                categories = expenses,
+                onCategory = { onAnalysis(UUID.fromString(it)) },
+                onAnalysisClick = { onAnalysis(null) },
+                modifier = Modifier.padding(bottom = 12.dp),
+                showSelector = index == 0,
+            )
         }
     }
 }

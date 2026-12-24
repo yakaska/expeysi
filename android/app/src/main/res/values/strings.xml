@@ -658,6 +658,8 @@
     <string name="journal_expense">Expenses · %1$s</string>
     <string name="journal_compare_hint">Select a date range to compare categories with the preceding period.</string>
     <string name="journal_fee">Fee · %1$s</string>
+    <string name="journal_fee_from">Fee from %1$s · %2$s</string>
+    <string name="journal_fee_to">Fee to %1$s · %2$s</string>
     <string name="drawer_invite_mask" translatable="false">•••• %1$s</string>
     <string name="books_manage">Manage books</string>
     <string name="books_restore_info">This book is in the trash. Restoring it makes it available to the family again.</string>

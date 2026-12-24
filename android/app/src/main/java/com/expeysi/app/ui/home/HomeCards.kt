@@ -432,6 +432,7 @@ internal fun HomeAddRow(
     }
 }
 
+/** Карточка сводки за период: оболочка над общим содержимым. */
 @Composable
 internal fun PeriodSummary(
     incomeMinor: Long,
@@ -444,6 +445,37 @@ internal fun PeriodSummary(
     modifier: Modifier = Modifier,
     showSelector: Boolean = true,
 ) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = TopCardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        PeriodSummaryContent(
+            incomeMinor = incomeMinor,
+            expenseMinor = expenseMinor,
+            periodDays = periodDays,
+            onSelectPeriod = onSelectPeriod,
+            currencySymbol = currencySymbol,
+            onClick = onClick,
+            format = format,
+            showSelector = showSelector,
+        )
+    }
+}
+
+/** Содержимое сводки периода: селектор, доходы и расходы, итог. */
+@Composable
+private fun PeriodSummaryContent(
+    incomeMinor: Long,
+    expenseMinor: Long,
+    periodDays: Int,
+    onSelectPeriod: (Int) -> Unit,
+    currencySymbol: String,
+    onClick: (Boolean) -> Unit,
+    format: (Long) -> String,
+    showSelector: Boolean = true,
+    showTotalDivider: Boolean = true,
+) {
     val financeColors = LocalFinanceColors.current
     val periodIndex = homePeriodDays.indexOf(periodDays)
     val totalMinor = incomeMinor - expenseMinor
@@ -453,59 +485,53 @@ internal fun PeriodSummary(
         else -> financeColors.expense
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = TopCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    Column(
+        modifier = Modifier.padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (showSelector) SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                homePeriodLabels.forEachIndexed { index, labelRes ->
-                    SegmentedButton(
-                        selected = periodIndex == index,
-                        onClick = { onSelectPeriod(homePeriodDays[index]) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = homePeriodLabels.size),
-                        icon = {},
-                    ) {
-                        Text(stringResource(labelRes))
-                    }
+        if (showSelector) SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            homePeriodLabels.forEachIndexed { index, labelRes ->
+                SegmentedButton(
+                    selected = periodIndex == index,
+                    onClick = { onSelectPeriod(homePeriodDays[index]) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = homePeriodLabels.size),
+                    icon = {},
+                ) {
+                    Text(stringResource(labelRes))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryColumn(
-                    title = stringResource(R.string.home_income),
-                    amountMinor = incomeMinor,
-                    text = { amount -> "+${format(amount)}" },
-                    amountColor = financeColors.income,
-                    onPeriodClick = { onClick(true) },
-                    modifier = Modifier.weight(1f),
-                )
-                SummaryColumn(
-                    title = stringResource(R.string.home_expenses),
-                    amountMinor = expenseMinor,
-                    text = { amount -> "$MINUS_SIGN${format(amount)}" },
-                    amountColor = financeColors.expense,
-                    onPeriodClick = { onClick(false) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (currencySymbol.isEmpty()) stringResource(R.string.home_total) else stringResource(R.string.home_title_with_currency, stringResource(R.string.home_total), currencySymbol),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                AnimatedAmountText(
-                    amountMinor = totalMinor,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = totalColor,
-                ) { amount ->
-                    amountSignOf(amount) + format(abs(amount))
-                }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            SummaryColumn(
+                title = stringResource(R.string.home_income),
+                amountMinor = incomeMinor,
+                text = { amount -> "+${format(amount)}" },
+                amountColor = financeColors.income,
+                onPeriodClick = { onClick(true) },
+                modifier = Modifier.weight(1f),
+            )
+            SummaryColumn(
+                title = stringResource(R.string.home_expenses),
+                amountMinor = expenseMinor,
+                text = { amount -> "$MINUS_SIGN${format(amount)}" },
+                amountColor = financeColors.expense,
+                onPeriodClick = { onClick(false) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (showTotalDivider) HorizontalDivider()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (currencySymbol.isEmpty()) stringResource(R.string.home_total) else stringResource(R.string.home_title_with_currency, stringResource(R.string.home_total), currencySymbol),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            AnimatedAmountText(
+                amountMinor = totalMinor,
+                style = MaterialTheme.typography.titleMedium,
+                color = totalColor,
+            ) { amount ->
+                amountSignOf(amount) + format(abs(amount))
             }
         }
     }
@@ -573,67 +599,137 @@ internal fun ExpenseRanking(
     onAnalysisClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = TopCardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        ExpenseRankingContent(
+            categories = categories,
+            format = format,
+            onCategory = onCategory,
+            onAnalysisClick = onAnalysisClick,
+        )
+    }
+}
+
+/** Содержимое блока расходов по категориям: заголовок, топ-3 и остаток. */
+@Composable
+private fun ExpenseRankingContent(
+    categories: List<HomeExpense>,
+    format: (Long) -> String,
+    onCategory: ((String) -> Unit)?,
+    onAnalysisClick: () -> Unit,
+) {
     val shares = CategoryShares.of(categories.map { it.amountMinor })
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClick = onAnalysisClick)
+                .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.home_top_categories),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            categories.take(TOP_CATEGORIES_VISIBLE).forEachIndexed { index, category ->
+                TopCategoryRow(
+                    category = category,
+                    share = shares.getOrElse(index) { 0f },
+                    format = format,
+                    onCategory = onCategory,
+                )
+            }
+        }
+        val rest = categories.drop(TOP_CATEGORIES_VISIBLE)
+        if (rest.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClick = onAnalysisClick)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.analysis_more_categories,
+                        categoriesLabel(rest.size),
+                        format(rest.sumOf { it.amountMinor }),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Единая карточка главной: сводка периода и расходы по категориям.
+ * Период и валюта приходят с экрана, собственного состояния у карточки нет.
+ */
+@Composable
+internal fun HomeSummaryCard(
+    incomeMinor: Long,
+    expenseMinor: Long,
+    periodDays: Int,
+    onSelectPeriod: (Int) -> Unit,
+    currencySymbol: String,
+    onSummary: (Boolean) -> Unit,
+    format: (Long) -> String,
+    categoryFormat: (Long) -> String,
+    categories: List<HomeExpense>,
+    onCategory: ((String) -> Unit)?,
+    onAnalysisClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showSelector: Boolean = true,
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = TopCardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClick = onAnalysisClick)
-                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_top_categories),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                categories.take(TOP_CATEGORIES_VISIBLE).forEachIndexed { index, category ->
-                    TopCategoryRow(
-                        category = category,
-                        share = shares.getOrElse(index) { 0f },
-                        format = format,
-                        onCategory = onCategory,
-                    )
+            PeriodSummaryContent(
+                incomeMinor = incomeMinor,
+                expenseMinor = expenseMinor,
+                periodDays = periodDays,
+                onSelectPeriod = onSelectPeriod,
+                currencySymbol = currencySymbol,
+                onClick = onSummary,
+                format = format,
+                showSelector = showSelector,
+                showTotalDivider = false,
+            )
+            // Без расходов за период блок категорий скрывается целиком вместе с разделителем.
+            if (categories.isNotEmpty()) {
+                Box(Modifier.padding(horizontal = 20.dp)) {
+                    HomeCardDivider()
                 }
-            }
-            val rest = categories.drop(TOP_CATEGORIES_VISIBLE)
-            if (rest.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(onClick = onAnalysisClick)
-                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.analysis_more_categories,
-                            categoriesLabel(rest.size),
-                            format(rest.sumOf { it.amountMinor }),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                ExpenseRankingContent(
+                    categories = categories,
+                    format = categoryFormat,
+                    onCategory = onCategory,
+                    onAnalysisClick = onAnalysisClick,
+                )
             }
         }
     }

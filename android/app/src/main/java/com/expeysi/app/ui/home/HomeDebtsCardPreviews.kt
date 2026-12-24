@@ -139,8 +139,6 @@ private fun HomeDebtsPreview(
                     model = model,
                     onOpenDebts = {},
                     onAddDebt = {},
-                    onOpenDebt = {},
-                    onOpenDebtGroup = { _, _, _ -> },
                     locale = PREVIEW_LOCALE,
                 )
             }

@@ -323,7 +323,6 @@ internal fun BookReaderScreen(
                             },
                             onDebts = { navigate(HomeDestination.DEBTS) },
                             onAddDebt = if (readOnly) null else onAddDebt,
-                            onDebtGroup = { partyId, _, _ -> onOpenCounterpartyDebts(partyId) },
                             onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
                             onAddAccount = if (readOnly) null else onCreateAccount,
                             onSummary = { navigate(if (it) HomeDestination.INCOMES else HomeDestination.EXPENSES, range = days) },

@@ -32,32 +32,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.theme.LocalFinanceColors
-import com.expeysi.core.ledger.DebtSide
 import java.util.Locale
-import java.util.UUID
 
 /**
- * Карточка долгов главной. Оболочка, разделители, строки и «+ Новый долг»
- * переиспользуются из карточки баланса.
+ * Карточка долгов главной. При открытых долгах показывает только заголовок
+ * и сводку по всем валютам, без открытых — заголовок и действие «Новый долг».
+ * Вся карточка, кроме строки «Новый долг», открывает экран долгов.
  */
 @Composable
 internal fun HomeDebtsCard(
     model: HomeDebtsModel,
     onOpenDebts: () -> Unit,
     onAddDebt: (() -> Unit)?,
-    onOpenDebt: ((UUID) -> Unit)?,
-    onOpenDebtGroup: ((UUID, DebtSide, String) -> Unit)?,
     modifier: Modifier = Modifier,
     locale: Locale = Locale.getDefault(),
 ) {
-    HomeCard(modifier = modifier) {
+    HomeCard(modifier = modifier.clickable(onClick = onOpenDebts)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -76,20 +72,7 @@ internal fun HomeDebtsCard(
                 AllDebtsButton(onClick = onOpenDebts)
             }
         }
-        if (!model.hasOpenDebts) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.home_debts_empty),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (onAddDebt != null) {
-                Spacer(Modifier.height(12.dp))
-                HomeCardDivider()
-                HomeAddRow(label = stringResource(R.string.debts_add), onClick = onAddDebt)
-            }
-        } else {
+        if (model.hasOpenDebts) {
             Spacer(Modifier.height(12.dp))
             DebtsSummary(
                 receivable = model.receivable,
@@ -97,18 +80,19 @@ internal fun HomeDebtsCard(
                 locale = locale,
             )
             Spacer(Modifier.height(12.dp))
-            model.rows.forEach { row ->
-                HomeCardDivider()
-                DebtRow(
-                    row = row,
-                    onClick = debtRowClick(row, onOpenDebt, onOpenDebtGroup),
-                    locale = locale,
-                )
-            }
-            if (onAddDebt != null) {
-                HomeCardDivider()
-                HomeAddRow(label = stringResource(R.string.debts_add), onClick = onAddDebt)
-            }
+        } else if (onAddDebt != null) {
+            Spacer(Modifier.height(12.dp))
+            HomeCardDivider()
+            HomeAddRow(label = stringResource(R.string.debts_add), onClick = onAddDebt)
+        } else {
+            // Только чтение: строку добавления не показываем, оставляем прежнюю подсказку.
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.home_debts_empty),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -244,69 +228,6 @@ private fun DebtSummaryAmount(
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-private fun debtRowClick(
-    row: HomeDebtRow,
-    onOpenDebt: ((UUID) -> Unit)?,
-    onOpenDebtGroup: ((UUID, DebtSide, String) -> Unit)?,
-): (() -> Unit)? {
-    if (onOpenDebt == null && onOpenDebtGroup == null) return null
-    if (row.debtIds.size == 1 && onOpenDebt != null) {
-        return { onOpenDebt(row.debtIds.single()) }
-    }
-    if (onOpenDebtGroup != null) {
-        return { onOpenDebtGroup(row.partyId, row.side, row.currency) }
-    }
-    return { onOpenDebt?.invoke(row.debtIds.first()) }
-}
-
-@Composable
-private fun DebtRow(
-    row: HomeDebtRow,
-    onClick: (() -> Unit)?,
-    locale: Locale,
-) {
-    HomeListRow(onClick = onClick) {
-        DebtInitialsCircle(row.initials)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
-        ) {
-            Text(
-                text = row.partyName ?: stringResource(R.string.debt_party_label),
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(
-                    if (row.side == DebtSide.RECEIVABLE) {
-                        R.string.home_debts_receivable_subtitle
-                    } else {
-                        R.string.home_debts_payable_subtitle
-                    },
-                ),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        DebtRowAmount(
-            text = MoneyText.money(row.amountMinor, row.currency, locale),
-            color = if (row.side == DebtSide.RECEIVABLE) {
-                LocalFinanceColors.current.income
-            } else {
-                MaterialTheme.colorScheme.error
-            },
         )
     }
 }
