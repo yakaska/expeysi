@@ -43,6 +43,21 @@ internal fun formatMoneyInput(text: String): String {
 /** Подготовка суммы из модели к полю ввода: точные четыре знака, затем группировка. */
 internal fun formatMoneyField(minor: Long): String = formatMoneyInput(formatExactMoney(minor))
 
+/** Переносит позицию курсора на отформатированный текст, считая только значимые символы. */
+internal fun mapMoneyCursorPosition(text: String, formatted: String, position: Int): Int {
+    var charactersLeft = text.take(position).count {
+        !it.isWhitespace() && !Character.isSpaceChar(it)
+    }
+    if (charactersLeft == 0) return 0
+    formatted.forEachIndexed { index, character ->
+        if (character != ' ') {
+            charactersLeft--
+            if (charactersLeft == 0) return index + 1
+        }
+    }
+    return formatted.length
+}
+
 /** Поле денежной или курсовой суммы с локализованным разделителем и разрядами. */
 @Composable
 internal fun LedgerMoneyTextField(
@@ -72,25 +87,11 @@ internal fun LedgerMoneyTextField(
         onValueChange = { newValue ->
             val formatted = formatMoneyInput(newValue.text)
 
-            fun mapPosition(position: Int): Int {
-                var charactersLeft = newValue.text.take(position).count {
-                    !it.isWhitespace() && !Character.isSpaceChar(it)
-                }
-                if (charactersLeft == 0) return 0
-                formatted.forEachIndexed { index, character ->
-                    if (character != ' ') {
-                        charactersLeft--
-                        if (charactersLeft == 0) return index + 1
-                    }
-                }
-                return formatted.length
-            }
-
             fieldValue = newValue.copy(
                 text = formatted,
                 selection = TextRange(
-                    mapPosition(newValue.selection.start),
-                    mapPosition(newValue.selection.end),
+                    mapMoneyCursorPosition(newValue.text, formatted, newValue.selection.start),
+                    mapMoneyCursorPosition(newValue.text, formatted, newValue.selection.end),
                 ),
                 composition = null,
             )

@@ -39,13 +39,15 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.common.CurrencyLabels
+import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.core.ledger.Direction
-import com.expeysi.core.ledger.LedgerMoney
-import java.util.Locale
 import java.util.UUID
 
-/** Форматирование денег в минимальных единицах валюты; используется соседними экранами. */
-internal fun formatMoney(minor: Long, currency: String): String = LedgerMoney(minor, currency).format(Locale.getDefault())
+/**
+ * Число в минимальных единицах валюты без символа: соседние экраны сами добавляют
+ * код валюты через accounts_balance_row. Форматирование — общее, из [MoneyText].
+ */
+internal fun formatMoney(minor: Long, currency: String): String = MoneyText.number(minor, currency)
 
 @Composable
 internal fun AccountsTab(

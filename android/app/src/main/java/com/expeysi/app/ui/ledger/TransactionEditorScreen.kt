@@ -72,6 +72,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.OperationSummary
+import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -88,7 +89,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.util.Currency
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
@@ -113,9 +113,7 @@ private val ExpensePartsSaver = listSaver<SnapshotStateList<ExpensePart>, String
     },
 )
 
-private fun currencySymbol(code: String): String = runCatching {
-    Currency.getInstance(code).getSymbol(Locale.getDefault())
-}.getOrDefault(code)
+private fun currencySymbol(code: String): String = CurrencyLabels.symbolOrCode(code)
 
 private fun parsePositiveMinor(text: String, currency: String): Long? =
     (parseOperationMoney(text, currency) as? OperationParseResult.Value)?.minor?.takeIf { it > 0L }
@@ -321,6 +319,7 @@ fun TransactionEditorScreen(
     var splitMode by rememberSaveable(bookId, editingEvent?.id) {
         mutableStateOf(editingEvent?.type == EventType.EXPENSE && initialAllocations.size > 1)
     }
+    val isSplitExpense = !isIncome && splitMode
     val parts = rememberSaveable(bookId, editingEvent?.id, saver = ExpensePartsSaver) {
         mutableStateListOf<ExpensePart>().apply { addAll(initialParts) }
     }
@@ -388,6 +387,7 @@ fun TransactionEditorScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val noteFocus = remember { FocusRequester() }
+    val amountFocus = remember { FocusRequester() }
     val rateFocus = remember { FocusRequester() }
     val receiveFocus = remember { FocusRequester() }
     val sourceFeeFocus = remember { FocusRequester() }
@@ -440,6 +440,12 @@ fun TransactionEditorScreen(
         if (rateFieldVisible && rateAwaitFocus) {
             runCatching { rateFocus.requestFocus() }
             rateAwaitFocus = false
+        }
+    }
+
+    LaunchedEffect(mode, editing, isSplitExpense, activeAccounts.size) {
+        if (!editing && !isTransfer && !isSplitExpense && activeAccounts.isNotEmpty()) {
+            runCatching { amountFocus.requestFocus() }
         }
     }
 
@@ -1712,6 +1718,27 @@ fun TransactionEditorScreen(
                     }
                 }
             } else {
+                if (!isSplitExpense && activeAccounts.isNotEmpty()) {
+                    FormCard {
+                        RegularAmountField(
+                            value = amountText,
+                            onValueChange = ::onRegularAmountChange,
+                            label = accountAmountLabel,
+                            onCalculate = { openCalculator(CALCULATOR_REGULAR) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(amountFocus)
+                                .bringIntoViewOnFocus(amountBringIntoView, scope),
+                            keyboardActions = KeyboardActions(onNext = { noteFocus.requestFocus() }),
+                            isError = amountErrorForRegular != null,
+                            supportingText = if (amountErrorForRegular != null) {
+                                { Text(stringResource(amountErrorForRegular)) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
                 FormCard {
                     DateTimeRow(
                         date = date,
@@ -1765,7 +1792,7 @@ fun TransactionEditorScreen(
                         TextButton(onClick = { onCreateCategory(if (isIncome) Direction.INCOME else Direction.EXPENSE) }) {
                             Text(stringResource(R.string.add_add_category_row))
                         }
-                    } else if (!isIncome && splitMode) {
+                    } else if (isSplitExpense) {
                         TextButton(onClick = ::toggleSplitMode) {
                             Text(stringResource(R.string.operation_single_category))
                         }
@@ -1796,7 +1823,7 @@ fun TransactionEditorScreen(
                     }
                 }
 
-                if (!isIncome && splitMode && expenseCategories.isNotEmpty()) {
+                if (isSplitExpense && expenseCategories.isNotEmpty()) {
                     FormCard(verticalSpacing = 8.dp) {
                         parts.forEachIndexed { index, part ->
                             val category = expenseCategories.firstOrNull { it.id.toString() == part.categoryId }
@@ -1864,22 +1891,25 @@ fun TransactionEditorScreen(
 
                 if (activeAccounts.isNotEmpty()) {
                     FormCard {
-                        MoneyAmountField(
-                            value = amountText,
-                            onValueChange = ::onRegularAmountChange,
-                            label = accountAmountLabel,
-                            onCalculate = { openCalculator(CALCULATOR_REGULAR) },
-                            modifier = Modifier
-                                .bringIntoViewOnFocus(amountBringIntoView, scope),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                            keyboardActions = KeyboardActions(onNext = { noteFocus.requestFocus() }),
-                            isError = amountErrorForRegular != null,
-                            supportingText = if (amountErrorForRegular != null) {
-                                { Text(stringResource(amountErrorForRegular)) }
-                            } else {
-                                null
-                            },
-                        )
+                        if (isSplitExpense) {
+                            RegularAmountField(
+                                value = amountText,
+                                onValueChange = ::onRegularAmountChange,
+                                label = accountAmountLabel,
+                                onCalculate = { openCalculator(CALCULATOR_REGULAR) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(amountFocus)
+                                    .bringIntoViewOnFocus(amountBringIntoView, scope),
+                                keyboardActions = KeyboardActions(onNext = { noteFocus.requestFocus() }),
+                                isError = amountErrorForRegular != null,
+                                supportingText = if (amountErrorForRegular != null) {
+                                    { Text(stringResource(amountErrorForRegular)) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                         LedgerNoteField(
                             value = note,
                             onValueChange = { value ->
@@ -1910,4 +1940,28 @@ fun TransactionEditorScreen(
             }
         }
     }
+}
+
+@Composable
+private fun RegularAmountField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    onCalculate: () -> Unit,
+    modifier: Modifier = Modifier,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    isError: Boolean = false,
+    supportingText: @Composable (() -> Unit)? = null,
+) {
+    MoneyAmountField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        onCalculate = onCalculate,
+        modifier = modifier,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        keyboardActions = keyboardActions,
+        isError = isError,
+        supportingText = supportingText,
+    )
 }

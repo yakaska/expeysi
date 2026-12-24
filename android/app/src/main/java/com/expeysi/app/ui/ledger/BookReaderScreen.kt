@@ -82,6 +82,7 @@ internal fun BookReaderScreen(
     onNewBook: () -> Unit,
     onManage: () -> Unit,
     onCurrency: (String) -> Unit,
+    onOpenCategoryOperations: (CategoryOperationsRequest) -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onRestoreBook: (UUID) -> Unit,
@@ -108,6 +109,8 @@ internal fun BookReaderScreen(
     onRestoreParty: (UUID) -> Unit,
     onDeleteParty: (UUID) -> Unit,
     onOffset: () -> Unit,
+    onOpenCounterpartyDebts: (UUID) -> Unit,
+    onOffsetForParty: (UUID, UUID, UUID) -> Unit,
 ) {
     val catalog = family.catalog
     val activeBook = catalog.active.firstOrNull { it.id == bookId }
@@ -126,25 +129,13 @@ internal fun BookReaderScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
     var books by remember { mutableStateOf(false) }
-    var currencies by remember { mutableStateOf(false) }
     // Семейные действия под тремя точками главного экрана: меню и подтверждения.
     var moreOpen by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
     if (books) BookPicker(catalog.active, bookId, { books = false }, onOpenBook, onNewBook, onManage)
-    if (currencies) LedgerChoiceDialog(
-        title = stringResource(R.string.book_currency_title),
-        choices = catalog.currencies.map { LedgerChoice(it, it) },
-        selectedKey = catalog.currency.orEmpty(),
-        onSelect = {
-            currencies = false
-            account = null
-            category = null
-            onCurrency(it)
-        },
-        onDismiss = { currencies = false },
-    )
     val home = tab == HomeDestination.HOME
+    val dataReady = catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId
     val scope = rememberCoroutineScope()
     fun navigate(
         target: HomeDestination,
@@ -158,6 +149,7 @@ internal fun BookReaderScreen(
         }
         account = selectedAccount
         category = selectedCategory
+        moreOpen = false
         period = range
         tab = target
     }
@@ -188,6 +180,18 @@ internal fun BookReaderScreen(
                     onClick = {
                         moreOpen = false
                         showSignOut = true
+                    },
+                )
+            }
+        }
+    } else if (!home && tab == HomeDestination.DEBTS && moreOpen) {
+        moreContent = {
+            DropdownMenu(expanded = true, onDismissRequest = { moreOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.debts_offset_action)) },
+                    onClick = {
+                        moreOpen = false
+                        onOffset()
                     },
                 )
             }
@@ -256,7 +260,7 @@ internal fun BookReaderScreen(
                 onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
                 onBooks = { books = true },
                 onHistory = { navigate(HomeDestination.HISTORY) },
-                onMore = { moreOpen = true },
+                onMore = if (home || (tab == HomeDestination.DEBTS && !readOnly)) ({ moreOpen = true }) else null,
                 moreContent = moreContent,
             )
         },
@@ -312,8 +316,14 @@ internal fun BookReaderScreen(
                         BookHome(
                             book, catalog, journal, list, days,
                             onPeriod = { days = it },
-                            onCurrency = { currencies = true },
+                            onCurrency = { code ->
+                                account = null
+                                category = null
+                                onCurrency(code)
+                            },
                             onDebts = { navigate(HomeDestination.DEBTS) },
+                            onAddDebt = if (readOnly) null else onAddDebt,
+                            onDebtGroup = { partyId, _, _ -> onOpenCounterpartyDebts(partyId) },
                             onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
                             onAddAccount = if (readOnly) null else onCreateAccount,
                             onSummary = { navigate(if (it) HomeDestination.INCOMES else HomeDestination.EXPENSES, range = days) },
@@ -357,17 +367,48 @@ internal fun BookReaderScreen(
                     HomeDestination.DEBTS -> DebtsTab(
                         parties = catalog.parties,
                         debts = catalog.debts,
+                        currency = catalog.currency,
                         readOnly = readOnly,
                         onAddDebt = onAddDebt,
                         onAddParty = onAddParty,
                         onOpenDebt = onOpenDebt,
+                        onOpenCounterparty = onOpenCounterpartyDebts,
+                        onOffsetForParty = onOffsetForParty,
                         onEditParty = onEditParty,
                         onArchiveParty = onArchiveParty,
                         onRestoreParty = onRestoreParty,
                         onDeleteParty = onDeleteParty,
-                        onOffset = onOffset,
                     )
-                    else -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
+                    HomeDestination.ANALYSIS -> {
+                        val currency = catalog.currency
+                        if (dataReady && currency != null) {
+                            LedgerAnalysisScreen(
+                                bookId = bookId,
+                                catalog = catalog,
+                                load = journal,
+                                periodDays = period,
+                                currency = currency,
+                                onOpenCategory = onOpenCategoryOperations,
+                                onCurrency = onCurrency,
+                                onRetry = onRetry,
+                            )
+                        }
+                    }
+                    HomeDestination.COMPARISON -> {
+                        val currency = catalog.currency
+                        if (dataReady && currency != null) {
+                            LedgerCategoryReportScreen(
+                                bookId = bookId,
+                                catalog = catalog,
+                                load = journal,
+                                currency = currency,
+                                onOpenCategory = onOpenCategoryOperations,
+                                onCurrency = onCurrency,
+                                onRetry = onRetry,
+                            )
+                        }
+                    }
+                    else -> if (dataReady) {
                         androidx.compose.runtime.key(tab, catalog.currency) {
                             JournalScreen(bookId, catalog, journal, tab, account, period, category, eventDetails, onEditOperation, onOpenDebt)
                         }

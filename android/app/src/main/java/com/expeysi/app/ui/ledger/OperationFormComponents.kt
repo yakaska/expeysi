@@ -68,13 +68,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -100,6 +103,7 @@ private val DarkFieldLabel = Color(0xFFA6A6AB)
 @Composable
 internal fun FormCard(
     verticalSpacing: Dp = 12.dp,
+    bottomPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -108,12 +112,33 @@ internal fun FormCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing),
         ) {
             content()
         }
     }
+}
+
+/** Метрики строки выбора: высота двухстрочной строки учитывает масштаб шрифта. */
+internal data class SelectorRowMetrics(
+    val rowHeight: Dp,
+    val singleLineHeight: Dp,
+    val twoLineHeight: Dp,
+)
+
+@Composable
+internal fun selectorRowMetrics(): SelectorRowMetrics {
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+    val singleLineHeight = (MaterialTheme.typography.bodyLarge.lineHeight.value * fontScale).dp
+    val twoLineHeight = singleLineHeight +
+        (MaterialTheme.typography.bodySmall.lineHeight.value * fontScale).dp
+    return SelectorRowMetrics(
+        rowHeight = maxOf(64.dp, twoLineHeight + 16.dp),
+        singleLineHeight = singleLineHeight,
+        twoLineHeight = twoLineHeight,
+    )
 }
 
 /**
@@ -131,8 +156,17 @@ internal fun SelectorRow(
     showCaptionWhenSelected: Boolean = false,
     compact: Boolean = false,
     icon: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    showChevron: Boolean = true,
+    isError: Boolean = false,
+    valueMaxLines: Int = 1,
+    valueTextStyle: TextStyle? = null,
+    minRowHeight: Dp = 64.dp,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val valueColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val secondaryColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val resolvedValueStyle = valueTextStyle ?: MaterialTheme.typography.bodyLarge
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -141,10 +175,10 @@ internal fun SelectorRow(
                 if (compact) {
                     Modifier.padding(vertical = 4.dp)
                 } else {
-                    Modifier.heightIn(min = 64.dp).padding(vertical = 8.dp)
+                    Modifier.heightIn(min = minRowHeight).padding(vertical = 8.dp)
                 },
             )
-            .clickable(onClick = onClick),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         if (icon != null) {
             icon()
@@ -152,24 +186,40 @@ internal fun SelectorRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (icon != null) 12.dp else 0.dp),
+            .padding(start = if (icon != null) 12.dp else 0.dp),
         ) {
             if (value == null) {
-                Text(text = label, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = stringResource(R.string.common_select),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             } else {
                 if (showCaptionWhenSelected) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(text = value, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = value,
+                    style = resolvedValueStyle,
+                    color = valueColor,
+                    maxLines = valueMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
@@ -179,11 +229,21 @@ internal fun SelectorRow(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null)
+        if (trailingContent != null) {
+            trailingContent()
+        } else if (showChevron) {
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = if (isError) MaterialTheme.colorScheme.error else androidx.compose.material3.LocalContentColor.current,
+            )
+        }
     }
 }
 
@@ -271,7 +331,13 @@ internal fun MoneyAmountField(
     showCalculator: Boolean = true,
     isError: Boolean = false,
     supportingText: @Composable (() -> Unit)? = null,
+    beforeCalculator: (@Composable () -> Unit)? = null,
 ) {
+    val calculatorButton: @Composable () -> Unit = {
+        IconButton(onClick = onCalculate) {
+            Icon(Icons.Filled.Calculate, contentDescription = stringResource(R.string.calc_title))
+        }
+    }
     LedgerMoneyTextField(
         value = value,
         onValueChange = onValueChange,
@@ -283,28 +349,25 @@ internal fun MoneyAmountField(
         keyboardActions = keyboardActions,
         isError = isError,
         supportingText = if (isError) supportingText else null,
-        trailingIcon = if (suffix == null) {
-            {
-                IconButton(onClick = onCalculate) {
-                    Icon(Icons.Filled.Calculate, contentDescription = stringResource(R.string.calc_title))
-                }
-            }
-        } else {
-            {
-                Box(
-                    modifier = Modifier.widthIn(min = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (showCalculator) {
-                        IconButton(onClick = onCalculate) {
-                            Icon(Icons.Filled.Calculate, contentDescription = stringResource(R.string.calc_title))
+        trailingIcon = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                beforeCalculator?.invoke()
+                if (suffix == null) {
+                    calculatorButton()
+                } else {
+                    Box(
+                        modifier = Modifier.widthIn(min = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (showCalculator) {
+                            calculatorButton()
+                        } else {
+                            Text(
+                                text = suffix,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                    } else {
-                        Text(
-                            text = suffix,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -456,8 +519,12 @@ internal fun LedgerAccountSheet(
     selectedId: UUID?,
     preferredCurrency: String?,
     onSelect: (UUID) -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (() -> Unit)? = null,
     onDismiss: () -> Unit,
+    noneLabel: String? = null,
+    noneSubtitle: String? = null,
+    noneSelected: Boolean = false,
+    onSelectNone: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sorted = remember(accounts, preferredCurrency) {
@@ -480,6 +547,20 @@ internal fun LedgerAccountSheet(
             modifier = Modifier.weight(1f, fill = false),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
+            if (noneLabel != null) {
+                item(key = "no-account") {
+                    ListItem(
+                        headlineContent = { Text(noneLabel) },
+                        supportingContent = noneSubtitle?.let { subtitle -> { Text(subtitle) } },
+                        trailingContent = if (noneSelected) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.clickable { onSelectNone?.invoke() },
+                    )
+                }
+            }
             groups.forEach { (currency, currencyAccounts) ->
                 item(key = "currency-$currency") {
                     Text(
@@ -508,12 +589,14 @@ internal fun LedgerAccountSheet(
                     )
                 }
             }
-            item(key = "add-account") {
-                ListItem(
-                    leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.home_add_account)) },
-                    modifier = Modifier.clickable { onAdd() },
-                )
+            if (onAdd != null) {
+                item(key = "add-account") {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.home_add_account)) },
+                        modifier = Modifier.clickable { onAdd() },
+                    )
+                }
             }
         }
     }

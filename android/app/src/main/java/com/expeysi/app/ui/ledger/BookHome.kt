@@ -38,15 +38,18 @@ import com.expeysi.app.data.ledger.BookSummary
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.data.ledger.amounts
-import com.expeysi.app.data.ledger.currentTotals
-import com.expeysi.app.ui.home.HomeDestination
+import com.expeysi.app.ui.common.MoneyText
+import com.expeysi.app.ui.home.BalanceCard
 import com.expeysi.app.ui.home.BalanceHero
 import com.expeysi.app.ui.home.ExpenseRanking
 import com.expeysi.app.ui.home.HomeAccount
+import com.expeysi.app.ui.home.HomeDebts
+import com.expeysi.app.ui.home.HomeDebtsCard
 import com.expeysi.app.ui.home.HomeExpense
 import com.expeysi.app.ui.home.HomeTotal
 import com.expeysi.app.ui.home.PeriodSummary
 import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.DebtSide
 import java.time.LocalDate
 import java.util.UUID
 
@@ -59,8 +62,10 @@ internal fun BookHome(
     list: LazyListState,
     days: Int,
     onPeriod: (Int) -> Unit,
-    onCurrency: () -> Unit,
+    onCurrency: (String) -> Unit,
     onDebts: () -> Unit,
+    onAddDebt: (() -> Unit)?,
+    onDebtGroup: (UUID, DebtSide, String) -> Unit,
     onAccount: (UUID) -> Unit,
     onAddAccount: (() -> Unit)?,
     onSummary: (Boolean) -> Unit,
@@ -77,12 +82,15 @@ internal fun BookHome(
     val next = pages.lastOrNull()?.next
     val range = JournalFilter(book.id, today.minusDays(days - 1L), today, currency = code, summaryOnly = true)
     val summary by remember(range) { load(range, null) }.collectAsStateWithLifecycle(null)
-    val totals = catalog.currentTotals(null)
-    val accounts = catalog.accounts.filter { it.currency == code }.map {
-        val label = if (it.archived) stringResource(R.string.common_day_header_total, it.name, stringResource(R.string.account_archived_badge)) else it.name
-        HomeAccount(it.id.toString(), label, it.iconKey, it.colorKey, homeMoney(it.balanceMinor, it.currency), it.balanceMinor < 0)
+    val debtModel = remember(catalog.debts, catalog.parties, code) {
+        HomeDebts.build(catalog.debts, catalog.parties, code)
     }
-    val balances = listOfNotNull(code?.let { HomeTotal(homeMoney(totals.cash[it] ?: 0L, it), (totals.cash[it] ?: 0L) < 0) })
+    val accounts = code?.let { BalanceCard.accountsForCurrency(catalog.accounts, it) }.orEmpty().map {
+        val label = if (it.archived) stringResource(R.string.common_day_header_total, it.name, stringResource(R.string.account_archived_badge)) else it.name
+        HomeAccount(it.id.toString(), label, it.iconKey, it.colorKey, MoneyText.money(it.balanceMinor, it.currency), it.balanceMinor < 0)
+    }
+    val balanceMinor = code?.let { BalanceCard.totalMinor(catalog.accounts, it) } ?: 0L
+    val balances = listOfNotNull(code?.let { HomeTotal(MoneyText.money(balanceMinor, it), balanceMinor < 0) })
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             state = list,
@@ -92,17 +100,28 @@ internal fun BookHome(
         ) {
             item("balances") {
                 BalanceHero(
-                    code?.takeIf { catalog.currencies.size > 1 }, balances, accounts, { onAccount(UUID.fromString(it)) }, onAddAccount, onCurrency,
+                    name = null,
+                    totals = balances,
+                    accounts = accounts,
+                    onAccountClick = { onAccount(UUID.fromString(it)) },
+                    onAddAccountClick = onAddAccount,
+                    onBalanceSwitcherClick = {},
                     modifier = Modifier.padding(bottom = 4.dp),
                     switchLabel = stringResource(R.string.book_currency_title),
+                    currencyCode = code,
+                    currencies = catalog.currencies,
+                    onCurrencySelect = onCurrency,
                 )
-                if (catalog.debts.isNotEmpty()) TextButton(onClick = onDebts) { Text(stringResource(HomeDestination.DEBTS.title)) }
-                for ((currency, amount) in totals.receivable) {
-                    Text(stringResource(R.string.common_day_header_total, stringResource(R.string.journal_receivable), homeMoney(amount, currency)))
-                }
-                for ((currency, amount) in totals.payable) {
-                    Text(stringResource(R.string.common_day_header_total, stringResource(R.string.journal_payable), homeMoney(amount, currency)))
-                }
+            }
+            item("debts") {
+                HomeDebtsCard(
+                    model = debtModel,
+                    onOpenDebts = onDebts,
+                    onAddDebt = onAddDebt,
+                    onOpenDebt = if (book.archived) null else onDebt,
+                    onOpenDebtGroup = if (book.archived) null else onDebtGroup,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
             }
             if (code != null) item("summary") {
                 val page = summary

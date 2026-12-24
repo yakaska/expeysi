@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,8 +45,10 @@ import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.common.SaveButton
+import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.DebtShare
 import com.expeysi.core.ledger.DebtSide
@@ -82,6 +85,7 @@ fun RepaymentFormScreen(
     ) -> Unit,
 ) {
     val side = debt.currentSide ?: DebtSide.RECEIVABLE
+    val locale = LocalConfiguration.current.locales[0]
     val activeAccounts = remember(accounts) { accounts.filterNot { it.archived } }
     val eligibleBase = remember(debts, debt.partyId, side, debt.currency) {
         debts.filter {
@@ -122,6 +126,28 @@ fun RepaymentFormScreen(
     val sortedSelected = selectedDebts.sortedWith(compareBy({ it.openingDate ?: Long.MAX_VALUE }, { it.id }))
     val paymentMinor = (parseOperationMoney(paymentText, accountCurrency) as? OperationParseResult.Value)?.minor
     val creditMinor = if (sameCurrency) paymentMinor else (parseOperationMoney(creditText, debt.currency) as? OperationParseResult.Value)?.minor
+    val accountMoneyInto = side == DebtSide.RECEIVABLE
+    val repaymentAccountAfterMinor = selectedAccount?.let { account ->
+        val moved = paymentMinor?.takeIf { it > 0L }
+        when {
+            moved == null -> account.balanceMinor
+            accountMoneyInto -> account.balanceMinor + moved
+            else -> account.balanceMinor - moved
+        }
+    }
+    val repaymentAccountSubtitle = selectedAccount?.let { account ->
+        val before = MoneyText.money(account.balanceMinor, account.currency, locale)
+        val after = repaymentAccountAfterMinor ?: account.balanceMinor
+        if (paymentMinor == null || paymentMinor <= 0L) {
+            before
+        } else {
+            stringResource(
+                R.string.debt_account_balance_before_after,
+                before,
+                MoneyText.money(after, account.currency, locale),
+            )
+        }
+    }
     val shareValues = sortedSelected.associate { item ->
         val key = item.id.toString()
         if (surplusMode) {
@@ -454,11 +480,23 @@ fun RepaymentFormScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = if (side == DebtSide.PAYABLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
-            FieldButton(
+            SelectorRow(
                 label = stringResource(R.string.common_account),
-                value = selectedAccount?.let {
-                    stringResource(R.string.add_transfer_account_subtitle, it.name, it.currency)
+                value = selectedAccount?.let { account ->
+                    stringResource(
+                        if (accountMoneyInto) {
+                            R.string.debt_money_to_account
+                        } else {
+                            R.string.debt_money_from_account
+                        },
+                        account.name,
+                    )
                 } ?: stringResource(R.string.common_select),
+                subtitle = repaymentAccountSubtitle,
+                subtitleNegative = (repaymentAccountAfterMinor ?: 0L) < 0L,
+                icon = selectedAccount?.let { account ->
+                    { CategoryIcon(account.iconKey, account.colorKey) }
+                },
                 onClick = { showAccountPicker = true },
             )
             OutlinedTextField(

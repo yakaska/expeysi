@@ -20,43 +20,22 @@ import com.expeysi.app.data.ledger.CategoryTotal
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.amounts
 import com.expeysi.app.ui.common.DayGroupHeader
+import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
-import java.math.BigDecimal
-import java.math.RoundingMode
-import com.expeysi.core.ledger.LedgerMoney
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Currency
-import java.util.Locale
 
-// Этап 9 хранит четыре знака. Округляем один раз при выводе, включая валюты без дробной части.
-internal fun homeNumber(value: Long, code: String): String = NumberFormat.getNumberInstance().run {
-    maximumFractionDigits = Currency.getInstance(code).defaultFractionDigits.coerceIn(0, LedgerMoney.DIGITS)
-    // Минимум равен максимуму: копейки не пропадают — «90,50 ₽», «0,00 $»; у JPY знаков нет.
-    minimumFractionDigits = maximumFractionDigits
-    roundingMode = RoundingMode.HALF_EVEN
-    format(BigDecimal.valueOf(value, LedgerMoney.DIGITS))
-}
+/** Алиасы для экранов главной; сама форматирующая логика — в [MoneyText]. */
+internal fun homeNumber(value: Long, code: String): String = MoneyText.number(value, code)
 
-/** Символ валюты: USD всегда «$»; прочие — символ по локали, неоднозначные рисуем кодом. */
-private fun homeCurrencySymbol(code: String): String = when (code) {
-    "USD" -> "$"
-    else -> {
-        val symbol = Currency.getInstance(code).getSymbol(Locale.getDefault())
-        // «¥», «£», «₩», «kr» совпадают у нескольких валют: вместо символа показываем код.
-        if (symbol in setOf("¥", "£", "₩", "kr")) code else symbol
-    }
-}
-
-internal fun homeMoney(value: Long, code: String): String = homeNumber(value, code) + "\u00a0" + homeCurrencySymbol(code)
+internal fun homeMoney(value: Long, code: String): String = MoneyText.money(value, code)
 
 @Composable
 internal fun LedgerDayHeader(date: LocalDate, totals: List<CategoryTotal>) {

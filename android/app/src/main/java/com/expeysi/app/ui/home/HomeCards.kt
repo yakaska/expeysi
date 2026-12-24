@@ -9,24 +9,32 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -46,21 +54,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.ui.common.categoriesLabel
 import com.expeysi.app.ui.common.operationsLabel
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
+import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
 import kotlin.math.abs
@@ -76,7 +90,27 @@ private val homePeriodLabels = listOf(R.string.home_today, R.string.home_seven_d
 private val homePeriodDays = listOf(1, 7, 30)
 
 internal const val TOP_CATEGORIES_VISIBLE = 3
-private const val VISIBLE_ACCOUNT_CHIPS = 3
+
+/** Общая оболочка карточек главной: фон, радиус 20dp и отступы 16/18/4. */
+@Composable
+internal fun HomeCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 4.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            content = content,
+        )
+    }
+}
 
 @Composable
 internal fun BalanceHero(
@@ -88,74 +122,75 @@ internal fun BalanceHero(
     onBalanceSwitcherClick: () -> Unit,
     modifier: Modifier = Modifier,
     switchLabel: String? = null,
+    currencyCode: String? = null,
+    currencies: List<String> = emptyList(),
+    onCurrencySelect: ((String) -> Unit)? = null,
+    initiallyExpanded: Boolean = false,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = TopCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(
+    var expanded by rememberSaveable(currencyCode.orEmpty()) { mutableStateOf(initiallyExpanded) }
+    HomeCard(modifier = modifier) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                            Color.Transparent,
-                        ),
-                    ),
-                    shape = TopCardShape,
-                )
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .height(32.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_balance),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                if (name != null) {
-                    SwitcherChip(
-                        chipText = name,
-                        description = switchLabel,
-                        onBalanceSwitcherClick = onBalanceSwitcherClick,
-                    )
-                }
-            }
-            totals.forEach { total ->
-                Text(
-                    text = total.text,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = if (total.negative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            SingleAccountRow(
-                account = accounts.singleOrNull(),
-                onAccountClick = onAccountClick,
-                modifier = Modifier.padding(top = 8.dp),
+            Text(
+                text = stringResource(R.string.home_balance),
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
-            if (accounts.size > 1) {
-                AccountChipsRow(
-                    accounts = accounts,
-                    onAccountClick = onAccountClick,
-                    onAddAccountClick = onAddAccountClick,
-                    modifier = Modifier.padding(top = 8.dp),
+            if (currencyCode != null && onCurrencySelect != null && currencies.size > 1) {
+                HeroCurrencyButton(
+                    currency = currencyCode,
+                    currencies = currencies,
+                    onCurrency = onCurrencySelect,
                 )
-            } else if (onAddAccountClick != null) {
-                // Нет единственного счёта (0) или он уже показан строкой выше (1) —
-                // отдельно держим чип быстрого добавления счёта.
-                AddAccountChip(
-                    onClick = onAddAccountClick,
-                    modifier = Modifier.padding(top = 8.dp),
+            } else if (name != null) {
+                SwitcherChip(
+                    chipText = name,
+                    description = switchLabel,
+                    onBalanceSwitcherClick = onBalanceSwitcherClick,
                 )
             }
         }
+        Spacer(Modifier.height(2.dp))
+        totals.forEach { total ->
+            val fontScale = LocalDensity.current.fontScale
+            val totalFontSize = heroTotalFontSize(total.text, fontScale)
+            Text(
+                text = total.text,
+                fontSize = totalFontSize,
+                lineHeight = totalFontSize,
+                fontWeight = FontWeight.Medium,
+                color = if (total.negative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (accounts.isNotEmpty() || onAddAccountClick != null) {
+            AccountsList(
+                accounts = accounts,
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                onAccountClick = onAccountClick,
+                onAddAccountClick = onAddAccountClick,
+            )
+        }
     }
+}
+
+private fun heroTotalFontSize(text: String, fontScale: Float): TextUnit = when {
+    text.length * fontScale <= 20f -> 36.sp
+    text.length * fontScale <= 22f -> 32.sp
+    text.length * fontScale <= 25f -> 28.sp
+    text.length * fontScale <= 29f -> 24.sp
+    else -> 20.sp
 }
 
 /** Чип переключателя баланса: имя и код валюты, если его нет в имени. */
@@ -199,127 +234,202 @@ internal fun balanceChipText(name: String, currencyCode: String): String {
 }
 
 @Composable
-private fun SingleAccountRow(
-    account: HomeAccount?,
-    onAccountClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (account == null) return
-    Row(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable { onAccountClick(account.id) }
-            .padding(vertical = 4.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CategoryIcon(account.iconKey, account.colorKey, size = 24.dp)
-        Text(
-            text = account.name,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 8.dp),
-        )
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun AccountChipsRow(
+private fun AccountsList(
     accounts: List<HomeAccount>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     onAccountClick: (String) -> Unit,
     onAddAccountClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val visibleAccounts = if (expanded || accounts.size <= VISIBLE_ACCOUNT_CHIPS) {
-        accounts
-    } else {
-        accounts.take(VISIBLE_ACCOUNT_CHIPS)
-    }
-    LazyRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(visibleAccounts, key = { it.id }) { balance ->
-            AccountChip(balance = balance, onAccountClick = onAccountClick)
+    Column(modifier = modifier.fillMaxWidth()) {
+        accounts.take(BalanceCard.visibleCount(accounts.size, expanded)).forEach { account ->
+            HomeCardDivider()
+            AccountRow(account = account, onClick = { onAccountClick(account.id) })
         }
-        if (!expanded && accounts.size > VISIBLE_ACCOUNT_CHIPS) {
-            item(key = "more-accounts") {
-                AssistChip(
-                    onClick = { expanded = true },
-                    label = {
-                        Text(stringResource(R.string.home_more_accounts, accounts.size - VISIBLE_ACCOUNT_CHIPS))
-                    },
-                )
-            }
+        BalanceCard.moreCount(accounts.size, expanded)?.let { count ->
+            HomeCardDivider()
+            ListControlRow(
+                label = stringResource(R.string.home_accounts_more, count),
+                icon = Icons.Filled.ExpandMore,
+                onClick = { onExpandedChange(true) },
+            )
         }
-        if (onAddAccountClick != null) item(key = "add-account") {
-            AddAccountChip(onClick = onAddAccountClick)
+        if (BalanceCard.showAdd(accounts.size, expanded, onAddAccountClick != null)) {
+            HomeCardDivider()
+            HomeAddRow(
+                label = stringResource(R.string.home_add_account),
+                onClick = onAddAccountClick!!,
+            )
+        }
+        if (BalanceCard.showLess(accounts.size, expanded)) {
+            HomeCardDivider()
+            ListControlRow(
+                label = stringResource(R.string.home_accounts_show_less),
+                icon = Icons.Filled.ExpandLess,
+                onClick = { onExpandedChange(false) },
+            )
         }
     }
 }
 
-/** Чип быстрого добавления счёта: ведёт на экран создания в выбранном балансе. */
 @Composable
-private fun AddAccountChip(
-    onClick: () -> Unit,
+internal fun HomeCardDivider() {
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+/** Общая строка списка главной: 52dp, опционально кликабельная; содержимое — слоты. */
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+internal fun HomeListRow(
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    height: Dp = 52.dp,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    content: @Composable RowScope.() -> Unit,
 ) {
-    AssistChip(
-        onClick = onClick,
-        leadingIcon = {
+    val interaction = when {
+        onLongClick != null -> Modifier.combinedClickable(
+            onClick = onClick ?: {},
+            onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
+        )
+        onClick != null -> Modifier.clickable(onClick = onClick)
+        else -> Modifier
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .then(interaction),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun AccountRow(
+    account: HomeAccount,
+    onClick: () -> Unit,
+) {
+    HomeListRow(onClick = onClick) {
+        HeroAccountIcon(iconKey = heroAccountIconKey(account), colorKey = account.colorKey)
+        Text(
+            text = account.name,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = account.amount,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            color = if (account.negative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun HeroAccountIcon(
+    iconKey: String,
+    colorKey: String,
+) {
+    val color = CategoryPalette.color(colorKey)
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .background(color.copy(alpha = 0.18f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            IconCatalog.icon(iconKey),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(17.dp),
+        )
+    }
+}
+
+/**
+ * Выбранный пользователем значок сохраняется. Для старых счетов с пустым
+ * iconKey подставляем карту для Card и банкноты для Cash.
+ */
+@Composable
+private fun heroAccountIconKey(account: HomeAccount): String {
+    if (account.iconKey.isNotBlank()) return account.iconKey
+    val card = stringResource(R.string.book_account_card)
+    val cash = stringResource(R.string.book_account_cash)
+    return when {
+        account.name.contains(card, ignoreCase = true) -> "credit_card"
+        account.name.contains(cash, ignoreCase = true) -> "payments"
+        else -> IconCatalog.DEFAULT_KEY
+    }
+}
+
+@Composable
+private fun ListControlRow(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    HomeListRow(onClick = onClick) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+internal fun HomeAddRow(
+    label: String,
+    onClick: () -> Unit,
+) {
+    HomeListRow(onClick = onClick) {
+        Box(
+            modifier = Modifier.size(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 Icons.Filled.Add,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
             )
-        },
-        label = {
-            Text(
-                text = stringResource(R.string.home_add_account),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun AccountChip(
-    balance: HomeAccount,
-    onAccountClick: (String) -> Unit,
-) {
-    AssistChip(
-        modifier = Modifier.widthIn(max = 200.dp),
-        onClick = { onAccountClick(balance.id) },
-        leadingIcon = {
-            CategoryIcon(
-                balance.iconKey,
-                balance.colorKey,
-                size = 20.dp,
-            )
-        },
-        label = {
-            Text(
-                text = stringResource(R.string.accounts_balance_row, balance.name, balance.amount),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (balance.negative) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    Color.Unspecified
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-    )
+        }
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
 }
 
 @Composable

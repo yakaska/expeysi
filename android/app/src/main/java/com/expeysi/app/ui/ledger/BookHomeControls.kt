@@ -63,7 +63,7 @@ internal fun BookTopBar(
                 Icon(Icons.Filled.History, stringResource(R.string.home_transaction_history))
             }
             // Семейные действия (приглашение, выход из семьи и аккаунта) — под тремя точками главного экрана.
-            if (home && onMore != null) {
+            if (onMore != null) {
                 Box {
                     IconButton(onClick = onMore) {
                         Icon(Icons.Filled.MoreVert, stringResource(R.string.references_more_cd))
