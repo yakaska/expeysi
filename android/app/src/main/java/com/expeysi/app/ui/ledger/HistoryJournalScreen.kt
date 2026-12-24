@@ -223,6 +223,17 @@ internal fun HistoryJournalScreen(
         ?.filter { it.direction == categoryDirection && it.currency == currency }
         ?.sumOf { it.total }
         ?: 0L
+    val operationsFilter = base.copy(direction = categoryDirection)
+    val operationsSummaryFilter = operationsFilter.copy(summaryOnly = true)
+    val operationsLoaded by remember(operationsSummaryFilter) {
+        load(operationsSummaryFilter, null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val operationsTotal = operationsLoaded
+        ?.takeIf { it.filter == operationsSummaryFilter }
+        ?.totals
+        ?.filter { it.currency == currency }
+        ?.sumOf { it.total }
+        ?: 0L
 
     LaunchedEffect(base, pager.currentPage, group) {
         headerCollapsed.value = false
@@ -280,15 +291,29 @@ internal fun HistoryJournalScreen(
             },
             onDismiss = { sheet = null },
         )
-        HistoryFilterSheet.CATEGORIES -> HistoryCategoryFilterSheet(
-            categories = catalog.categories,
-            initialSelection = appliedCategories,
-            onApply = {
-                selectedCategoriesValue = encodeIds(it)
-                sheet = null
-            },
-            onDismiss = { sheet = null },
-        )
+        HistoryFilterSheet.CATEGORIES -> {
+            val usageFilter = remember(book) { JournalFilter(book = book, summaryOnly = true) }
+            val usagePage by remember(usageFilter) {
+                load(usageFilter, null)
+            }.collectAsStateWithLifecycle(initialValue = null)
+            val popularity = remember(usagePage) {
+                val result = mutableMapOf<UUID, Int>()
+                usagePage?.counts.orEmpty().forEach { (key, count) ->
+                    result[key.categoryId] = (result[key.categoryId] ?: 0) + count
+                }
+                result
+            }
+            HistoryCategoryFilterSheet(
+                categories = catalog.categories,
+                initialSelection = appliedCategories,
+                onApply = {
+                    selectedCategoriesValue = encodeIds(it)
+                    sheet = null
+                },
+                onDismiss = { sheet = null },
+                popularity = popularity,
+            )
+        }
         null -> Unit
     }
 
@@ -351,11 +376,11 @@ internal fun HistoryJournalScreen(
                             )
                         }
                     }
-                    if (pager.currentPage == 1) {
-                        HistoryCategoryHeader(
+                    if (pager.currentPage != 2) {
+                        HistoryDirectionHeader(
                             direction = categoryDirection,
                             onDirection = { categoryDirection = it },
-                            totalMinor = categoryTotal,
+                            totalMinor = if (pager.currentPage == 0) operationsTotal else categoryTotal,
                             currency = currency,
                         )
                     }
@@ -392,7 +417,7 @@ internal fun HistoryJournalScreen(
                 HorizontalPager(pager, Modifier.weight(1f)) { index ->
                     when (index) {
                         0 -> HistoryOperationsFeed(
-                            filter = base,
+                            filter = operationsFilter,
                             catalog = catalog,
                             load = load,
                             searchQuery = searchQuery,
@@ -469,7 +494,7 @@ private fun HistoryFilterChip(
 
 /** Переключатель стороны и итог на вкладке «Категории». */
 @Composable
-private fun HistoryCategoryHeader(
+private fun HistoryDirectionHeader(
     direction: Direction,
     onDirection: (Direction) -> Unit,
     totalMinor: Long,
@@ -755,7 +780,13 @@ private fun HistoryOperationsFeed(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         ) {
             if (entries.isEmpty()) item {
-                Text(stringResource(if (searching) R.string.history_search_empty else R.string.report_empty))
+                val emptyRes = when {
+                    searching -> R.string.history_search_empty
+                    filter.direction == Direction.EXPENSE -> R.string.history_no_expenses
+                    filter.direction == Direction.INCOME -> R.string.history_no_income
+                    else -> R.string.report_empty
+                }
+                Text(stringResource(emptyRes))
             }
             days.forEach { (date, rows) ->
                 stickyHeader(key = date.toEpochDay()) {

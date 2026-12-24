@@ -40,6 +40,7 @@ import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.core.ledger.Direction
+import java.util.Locale
 import java.util.UUID
 
 private data class HistoryFilterOption(
@@ -84,6 +85,7 @@ internal fun HistoryAccountFilterSheet(
         initialSelection = initialSelection,
         onApply = onApply,
         onDismiss = onDismiss,
+        fillHeight = false,
     )
 }
 
@@ -94,9 +96,15 @@ internal fun HistoryCategoryFilterSheet(
     initialSelection: Set<UUID>,
     onApply: (Set<UUID>) -> Unit,
     onDismiss: () -> Unit,
+    popularity: Map<UUID, Int> = emptyMap(),
 ) {
+    val locale = Locale.getDefault()
     fun options(direction: Direction) = categories
         .filter { it.direction == direction }
+        .sortedWith(
+            compareByDescending<CategorySummary> { popularity[it.id] ?: 0 }
+                .thenBy { it.name.lowercase(locale) },
+        )
         .map {
             HistoryFilterOption(
                 id = it.id,
@@ -126,6 +134,7 @@ private fun HistoryMultiSelectSheet(
     initialSelection: Set<UUID>,
     onApply: (Set<UUID>) -> Unit,
     onDismiss: () -> Unit,
+    fillHeight: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var draft by remember { mutableStateOf(initialSelection) }
@@ -137,9 +146,13 @@ private fun HistoryMultiSelectSheet(
     val hasResults = filtered.any { it.second.isNotEmpty() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.9f),
+            modifier = if (fillHeight) {
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.9f)
+            } else {
+                Modifier.fillMaxWidth()
+            },
         ) {
             Row(
                 modifier = Modifier
@@ -170,7 +183,7 @@ private fun HistoryMultiSelectSheet(
             }
             LazyColumn(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f, fill = fillHeight)
                     .fillMaxWidth(),
             ) {
                 filtered.forEach { (section, options) ->
