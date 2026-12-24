@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -94,6 +94,12 @@ import java.util.UUID
 
 private enum class HistoryFilterSheet { ACCOUNTS, CATEGORIES }
 
+private enum class HistoryOperationsDirection(val direction: Direction?) {
+    ALL(null),
+    EXPENSE(Direction.EXPENSE),
+    INCOME(Direction.INCOME),
+}
+
 private val historyModes = listOf(
     R.string.history_mode_transactions,
     R.string.history_mode_categories,
@@ -154,6 +160,7 @@ internal fun HistoryJournalScreen(
     var sheet by remember { mutableStateOf<HistoryFilterSheet?>(null) }
     var showPeriodPicker by remember { mutableStateOf(false) }
     var categoryDirection by rememberSaveable { mutableStateOf(Direction.EXPENSE) }
+    var operationsDirection by rememberSaveable { mutableStateOf(HistoryOperationsDirection.EXPENSE) }
     val pager = rememberPagerState { historyModes.size }
     val scope = rememberCoroutineScope()
     val headerCollapsed = remember { mutableStateOf(false) }
@@ -223,7 +230,7 @@ internal fun HistoryJournalScreen(
         ?.filter { it.direction == categoryDirection && it.currency == currency }
         ?.sumOf { it.total }
         ?: 0L
-    val operationsFilter = base.copy(direction = categoryDirection)
+    val operationsFilter = base.copy(direction = operationsDirection.direction)
     val operationsSummaryFilter = operationsFilter.copy(summaryOnly = true)
     val operationsLoaded by remember(operationsSummaryFilter) {
         load(operationsSummaryFilter, null)
@@ -377,12 +384,32 @@ internal fun HistoryJournalScreen(
                         }
                     }
                     if (pager.currentPage != 2) {
-                        HistoryDirectionHeader(
-                            direction = categoryDirection,
-                            onDirection = { categoryDirection = it },
-                            totalMinor = if (pager.currentPage == 0) operationsTotal else categoryTotal,
-                            currency = currency,
-                        )
+                        if (pager.currentPage == 0) {
+                            HistoryDirectionHeader(
+                                direction = operationsDirection.direction,
+                                onDirection = { selected ->
+                                    operationsDirection = when (selected) {
+                                        null -> HistoryOperationsDirection.ALL
+                                        Direction.EXPENSE -> HistoryOperationsDirection.EXPENSE
+                                        Direction.INCOME -> HistoryOperationsDirection.INCOME
+                                    }
+                                },
+                                totalMinor = operationsTotal.takeIf {
+                                    operationsDirection != HistoryOperationsDirection.ALL
+                                },
+                                currency = currency,
+                                showAll = true,
+                            )
+                        } else {
+                            HistoryDirectionHeader(
+                                direction = categoryDirection,
+                                onDirection = { selected ->
+                                    if (selected != null) categoryDirection = selected
+                                },
+                                totalMinor = categoryTotal,
+                                currency = currency,
+                            )
+                        }
                     }
                 }
             }
@@ -492,13 +519,14 @@ private fun HistoryFilterChip(
     )
 }
 
-/** Переключатель стороны и итог на вкладке «Категории». */
+/** Переключатель направления и итог для операций или категорий. */
 @Composable
 private fun HistoryDirectionHeader(
-    direction: Direction,
-    onDirection: (Direction) -> Unit,
-    totalMinor: Long,
+    direction: Direction?,
+    onDirection: (Direction?) -> Unit,
+    totalMinor: Long?,
     currency: String,
+    showAll: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -507,6 +535,14 @@ private fun HistoryDirectionHeader(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (showAll) {
+            HistoryCategoryDirectionTab(
+                label = stringResource(R.string.history_filter_all),
+                selected = direction == null,
+                onClick = { onDirection(null) },
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         HistoryCategoryDirectionTab(
             label = stringResource(R.string.home_expenses),
             selected = direction == Direction.EXPENSE,
@@ -518,19 +554,21 @@ private fun HistoryDirectionHeader(
             selected = direction == Direction.INCOME,
             onClick = { onDirection(Direction.INCOME) },
         )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = homeMoney(totalMinor, currency),
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            textAlign = TextAlign.End,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(start = 8.dp),
-        )
+        if (totalMinor != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = homeMoney(totalMinor, currency),
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = 8.dp),
+            )
+        }
     }
 }
 
@@ -543,10 +581,8 @@ private fun HistoryCategoryDirectionTab(
     Box(
         modifier = Modifier
             .requiredHeight(48.dp)
-            .widthIn(min = 48.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Text(
             text = label,
