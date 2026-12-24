@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
+import com.expeysi.app.data.ledger.CategoryKey
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
@@ -207,7 +208,7 @@ internal fun LedgerAnalysisScreen(
                         colorKey = category?.colorKey.orEmpty(),
                         amount = row.total,
                         operations = if (type == Direction.EXPENSE && selectedAccountId == null) {
-                            p.counts[row.categoryId]
+                            p.counts[CategoryKey(row.categoryId, row.direction, row.currency)]
                         } else {
                             null
                         },

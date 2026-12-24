@@ -14,8 +14,8 @@ internal const val REPORT_FILTER = """
 
 // Сторона комиссии определяется знаком движения, в том числе при одной валюте.
 internal const val SIDE = """
- (:account IS NULL OR EXISTS (
- SELECT 1 FROM CashRow m WHERE m.book=e.book AND m.eventId=e.id AND m.accountId=:account
+ (:accountFilter = 0 OR EXISTS (
+ SELECT 1 FROM CashRow m WHERE m.book=e.book AND m.eventId=e.id AND m.accountId IN (:accounts)
  AND (a.role='REGULAR' OR (a.role='SOURCE_FEE' AND m.amount<0) OR (a.role='TARGET_FEE' AND m.amount>0))))
 """
 
@@ -24,9 +24,11 @@ internal const val JOURNAL_FILTER = "FROM EventRow e " + REPORT_FILTER + """
  OR (NOT EXISTS (SELECT 1 FROM CashRow c WHERE c.book=e.book AND c.eventId=e.id) AND (
  EXISTS (SELECT 1 FROM AllocationRow p WHERE p.book=e.book AND p.eventId=e.id AND p.currency=:currency)
  OR EXISTS (SELECT 1 FROM ClaimRow d WHERE d.book=e.book AND d.eventId=e.id AND d.currency=:currency))))
- AND (:account IS NULL OR EXISTS (SELECT 1 FROM CashRow c WHERE c.book=e.book AND c.eventId=e.id AND c.accountId=:account))
- AND ((:category IS NULL AND :direction IS NULL) OR EXISTS (SELECT 1 FROM AllocationRow a WHERE a.book=e.book AND a.eventId=e.id AND (:currency IS NULL OR a.currency=:currency) AND (:category IS NULL OR a.categoryId=:category) AND (:direction IS NULL OR a.direction=:direction) AND
+ AND (:accountFilter = 0 OR EXISTS (SELECT 1 FROM CashRow c WHERE c.book=e.book AND c.eventId=e.id AND c.accountId IN (:accounts)))
+ AND ((:categoryFilter = 0 AND :direction IS NULL) OR EXISTS (SELECT 1 FROM AllocationRow a WHERE a.book=e.book AND a.eventId=e.id AND (:currency IS NULL OR a.currency=:currency) AND (:categoryFilter = 0 OR a.categoryId IN (:categories)) AND (:direction IS NULL OR a.direction=:direction) AND
 """ + SIDE + "))"
+
+private val EMPTY_FILTER_ID = UUID(0L, 0L)
 
 data class TransferTotal(val currency: String, val outgoing: Boolean, val total: Long)
 
@@ -43,11 +45,15 @@ data class JournalFilter(
     val summaryOnly: Boolean = false,
     val groupAccounts: Boolean = false,
     val feedOnly: Boolean = false,
+    val accounts: Set<UUID> = emptySet(),
+    val categories: Set<UUID> = emptySet(),
 ) {
     init {
         require((first == null && last == null) || (first != null && last != null && !last.isBefore(first)))
     }
     fun midnight(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
+    val accountIds: Set<UUID> get() = accounts.ifEmpty { setOfNotNull(account) }
+    val categoryIds: Set<UUID> get() = categories.ifEmpty { setOfNotNull(category) }
     val start = first?.let(::midnight) ?: Long.MIN_VALUE
     val end = last?.plusDays(1)?.let(::midnight) ?: Long.MAX_VALUE
     val previousStart = if (first != null && last != null) midnight(first.minusDays(last.toEpochDay() - first.toEpochDay() + 1)) else null
@@ -56,7 +62,7 @@ data class JournalFilter(
 data class JournalCursor(val date: Long, val id: UUID)
 data class AccountActivity(val accountId: UUID, val currency: String, val net: Long)
 
-data class ExpenseCount(val categoryId: UUID, val operations: Int)
+data class CategoryCount(val categoryId: UUID, val currency: String, val direction: Direction, val operations: Int)
 
 data class JournalPage(
     val filter: JournalFilter,
@@ -67,10 +73,16 @@ data class JournalPage(
     val entries: List<DebtEventSummary>,
     val next: JournalCursor?,
     val activity: List<AccountActivity> = emptyList(),
-    val counts: Map<UUID, Int> = emptyMap(),
+    val counts: Map<CategoryKey, Int> = emptyMap(),
 )
 
-internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID? = null, category: UUID? = null, currency: String? = null): List<DebtEventSummary> {
+internal fun LedgerDao.project(
+    book: UUID,
+    events: List<EventRow>,
+    accounts: Set<UUID> = emptySet(),
+    categories: Set<UUID> = emptySet(),
+    currency: String? = null,
+): List<DebtEventSummary> {
     if (events.isEmpty()) return emptyList()
     val ids = events.map { it.id }
     val cash = pageCash(book, ids).groupBy { it.eventId }
@@ -79,11 +91,12 @@ internal fun LedgerDao.project(book: UUID, events: List<EventRow>, account: UUID
     return events.map { e ->
         val allMoves = cash[e.id].orEmpty()
         val allParts = parts[e.id].orEmpty()
-        val moves = allMoves.filter { account == null || it.accountId == account }
+        val moves = allMoves.filter { accounts.isEmpty() || it.accountId in accounts }
         val allocations = allParts.filter { p ->
-            (currency == null || p.currency == currency) && (category == null || p.categoryId == category) &&
+            (currency == null || p.currency == currency) &&
+                (categories.isEmpty() || p.categoryId in categories) &&
                 (
-                    account == null ||
+                    accounts.isEmpty() ||
                         moves.any { m ->
                             when (p.role) {
                                 AllocationRole.REGULAR -> true
@@ -115,21 +128,86 @@ internal suspend fun LedgerDatabase.journal(filter: JournalFilter, cursor: Journ
     require(size in 1..200)
     val dao = dao()
     with(filter) {
-        val rows = if (summaryOnly) emptyList() else dao.history(book, start, end, account, category, transfers, direction, cursor?.date, cursor?.id, size + 1, currency)
-        val entries = dao.project(book, rows.take(size), account, category, currency)
-        fun summary(a: Long, b: Long) = dao.reportTotals(book, a, b, account, category, transfers, direction, currency)
+        val filterAccounts = accountIds
+        val filterCategories = categoryIds
+        val accountList = filterAccounts.toList().ifEmpty { listOf(EMPTY_FILTER_ID) }
+        val categoryList = filterCategories.toList().ifEmpty { listOf(EMPTY_FILTER_ID) }
+        val accountFilter = if (filterAccounts.isEmpty()) 0 else 1
+        val categoryFilter = if (filterCategories.isEmpty()) 0 else 1
+        val rows = if (summaryOnly) emptyList() else dao.history(
+            book,
+            start,
+            end,
+            accountList,
+            accountFilter,
+            categoryList,
+            categoryFilter,
+            transfers,
+            direction,
+            cursor?.date,
+            cursor?.id,
+            size + 1,
+            currency,
+        )
+        val entries = dao.project(book, rows.take(size), filterAccounts, filterCategories, currency)
+        fun summary(a: Long, b: Long) = dao.reportTotals(
+            book,
+            a,
+            b,
+            accountList,
+            accountFilter,
+            categoryList,
+            categoryFilter,
+            transfers,
+            direction,
+            currency,
+        )
         // Шапка охватывает и записи за пределами видимой страницы того же дня.
         val days = entries.map { java.time.Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() }.distinct()
         JournalPage(
             filter,
             if (feedOnly) emptyList() else summary(start, end),
             previousStart?.takeUnless { summaryOnly }?.let { summary(it, start) } ?: emptyList(),
-            if (transfers && category == null) dao.transferTotals(book, start, end, account, currency) else emptyList(),
+            if (transfers && filterCategories.isEmpty()) {
+                dao.transferTotals(book, start, end, accountList, accountFilter, currency)
+            } else {
+                emptyList()
+            },
             days.associateWith { summary(midnight(it), midnight(it.plusDays(1))) },
             entries,
             if (rows.size > size) entries.last().let { JournalCursor(it.date, it.id) } else null,
-            if (groupAccounts) dao.accountActivity(book, start, end, account, category, transfers, direction, currency) else emptyList(),
-            if (summaryOnly && !groupAccounts && currency != null) dao.expenseCounts(book, start, end, currency).associate { it.categoryId to it.operations } else emptyMap(),
+            if (groupAccounts) {
+                dao.accountActivity(
+                    book,
+                    start,
+                    end,
+                    accountList,
+                    accountFilter,
+                    categoryList,
+                    categoryFilter,
+                    transfers,
+                    direction,
+                    currency,
+                )
+            } else {
+                emptyList()
+            },
+            if (summaryOnly && !groupAccounts) {
+                dao.categoryCounts(
+                    book,
+                    start,
+                    end,
+                    accountList,
+                    accountFilter,
+                    categoryList,
+                    categoryFilter,
+                    transfers,
+                    direction,
+                    currency,
+                ).associate { CategoryKey(it.categoryId, it.direction, it.currency) to it.operations }
+            } else {
+                emptyMap()
+            },
         )
     }
 }

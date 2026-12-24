@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.BookSummary
+import com.expeysi.app.data.ledger.CategoryKey
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.data.ledger.amounts
@@ -179,7 +180,14 @@ private fun HomeStatistics(
         key(code) {
             val expenses = page.totals.filter { it.direction == Direction.EXPENSE && it.currency == code }.mapNotNull {
                 val category = categories[it.categoryId] ?: return@mapNotNull null
-                HomeExpense(category.id.toString(), category.name, category.iconKey, category.colorKey, it.total, page.counts[it.categoryId])
+                HomeExpense(
+                    category.id.toString(),
+                    category.name,
+                    category.iconKey,
+                    category.colorKey,
+                    it.total,
+                    page.counts[CategoryKey(category.id, Direction.EXPENSE, code)],
+                )
             }
             HomeSummaryCard(
                 incomeMinor = amounts[Direction.INCOME to code] ?: 0L,

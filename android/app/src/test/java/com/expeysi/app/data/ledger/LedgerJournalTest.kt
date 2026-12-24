@@ -138,4 +138,46 @@ class LedgerJournalTest {
         val f = JournalFilter(book, date, date, zone = ZoneId.of("Europe/Berlin"))
         assertEquals(23 * 3600000L, f.end - f.start)
     }
+
+    @Test fun j05MultiSelectOrWithinAndAndBetweenWithFilteredCounts() = runBlocking {
+        val income = dao.categories(book).first {
+            it.direction == Direction.INCOME && it.role == CategoryRole.NONE
+        }.id
+        val wallet = UUID.randomUUID()
+        store.createAccount(wallet, "Wallet", "RUB", "wallet", "orange", "a", stamp)
+        expense()
+        store.saveExpense(null, card, rub(300), listOf(AllocationPart(other, rub(300))), day, "", "a", stamp, LocalTime.NOON)
+        store.saveExpense(null, wallet, rub(400), listOf(AllocationPart(other, rub(400))), day, "", "a", stamp, LocalTime.NOON)
+        store.saveIncome(null, card, rub(2500), income, day, "", "a", stamp, LocalTime.of(13, 0))
+
+        val bothCategories = all.copy(categories = setOf(food, other))
+        assertEquals(3, db.journal(bothCategories).entries.size)
+        val bothAccounts = all.copy(accounts = setOf(card, wallet))
+        assertEquals(5, db.journal(bothAccounts).entries.size)
+
+        val combined = all.copy(
+            accounts = setOf(card, wallet),
+            categories = setOf(food, other),
+            currency = "RUB",
+        )
+        val page = db.journal(combined)
+        assertEquals(3, page.entries.size)
+        assertEquals(rub(2200).amountMinor, page.expenses("RUB"))
+        assertEquals(page.totals, page.daily.getValue(day))
+
+        val counted = db.journal(combined.copy(summaryOnly = true))
+        assertEquals(1, counted.counts[CategoryKey(food, Direction.EXPENSE, "RUB")])
+        assertEquals(2, counted.counts[CategoryKey(other, Direction.EXPENSE, "RUB")])
+        assertTrue(CategoryKey(income, Direction.INCOME, "RUB") !in counted.counts)
+
+        val allDirections = db.journal(all.copy(summaryOnly = true, currency = "RUB"))
+        assertEquals(1, allDirections.counts[CategoryKey(income, Direction.INCOME, "RUB")])
+        assertEquals(1, allDirections.counts[CategoryKey(food, Direction.EXPENSE, "RUB")])
+        assertEquals(2, allDirections.counts[CategoryKey(other, Direction.EXPENSE, "RUB")])
+
+        val noMatch = db.journal(all.copy(accounts = setOf(wallet), categories = setOf(food)))
+        assertTrue(noMatch.entries.isEmpty())
+        assertTrue(noMatch.totals.isEmpty())
+        assertTrue(noMatch.counts.isEmpty())
+    }
 }
