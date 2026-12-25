@@ -71,8 +71,6 @@
     <string name="common_copy">Копировать</string>
     <string name="common_back">Назад</string>
     <string name="drawer_category_comparison">Сравнение категорий</string>
-    <string name="drawer_expenses_report">Расходы</string>
-    <string name="drawer_incomes_report">Доходы</string>
     <string name="drawer_transfers_report">Переводы</string>
     <string name="drawer_data_export">Экспорт</string>
     <string name="drawer_data_import">Импорт</string>

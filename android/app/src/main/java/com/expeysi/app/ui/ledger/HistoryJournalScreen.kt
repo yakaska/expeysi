@@ -100,6 +100,11 @@ private enum class HistoryOperationsDirection(val direction: Direction?) {
     INCOME(Direction.INCOME),
 }
 
+private fun Direction?.toHistoryOperationsDirection(): HistoryOperationsDirection = when (this) {
+    Direction.INCOME -> HistoryOperationsDirection.INCOME
+    Direction.EXPENSE, null -> HistoryOperationsDirection.EXPENSE
+}
+
 private val historyModes = listOf(
     R.string.history_mode_transactions,
     R.string.history_mode_categories,
@@ -119,6 +124,7 @@ internal fun HistoryJournalScreen(
     initialAccountId: UUID?,
     initialPeriodDays: Int,
     initialCategoryId: UUID?,
+    initialDirection: Direction? = null,
     eventDetails: EventLoader,
     edit: (UUID) -> Unit,
     openDebt: (UUID) -> Unit,
@@ -129,7 +135,7 @@ internal fun HistoryJournalScreen(
     onSearchAvailable: (Boolean) -> Unit,
     currency: String,
     onGroupTitleChange: (String?) -> Unit,
-) = key(book, initialAccountId, initialPeriodDays, initialCategoryId) {
+) = key(book, initialAccountId, initialPeriodDays, initialCategoryId, initialDirection) {
     val today = LocalDate.now()
     val zone = ZoneId.systemDefault()
     val initialAccounts = initialAccountId
@@ -160,7 +166,9 @@ internal fun HistoryJournalScreen(
     var sheet by remember { mutableStateOf<HistoryFilterSheet?>(null) }
     var showPeriodPicker by remember { mutableStateOf(false) }
     var categoryDirection by rememberSaveable { mutableStateOf(Direction.EXPENSE) }
-    var operationsDirection by rememberSaveable { mutableStateOf(HistoryOperationsDirection.EXPENSE) }
+    var operationsDirection by rememberSaveable {
+        mutableStateOf(initialDirection.toHistoryOperationsDirection())
+    }
     val pager = rememberPagerState { historyModes.size }
     val scope = rememberCoroutineScope()
     val headerCollapsed = remember { mutableStateOf(false) }

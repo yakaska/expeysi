@@ -61,6 +61,7 @@ import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.core.ledger.Direction
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -130,6 +131,7 @@ internal fun BookReaderScreen(
     var historyVisit by rememberSaveable(bookId) { mutableIntStateOf(0) }
     var historyGroupTitle by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
     var historyCurrency by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
+    var historyInitialDirectionName by rememberSaveable(bookId) { mutableStateOf("") }
     var historyCurrencyDialog by remember { mutableStateOf(false) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
@@ -144,6 +146,7 @@ internal fun BookReaderScreen(
         target: HomeDestination,
         selectedAccount: UUID? = null,
         selectedCategory: UUID? = null,
+        selectedHistoryDirection: Direction? = null,
         range: Int = if (target == HomeDestination.COMPARISON) days else 0,
     ) {
         if (target == HomeDestination.BOOKS) {
@@ -152,6 +155,7 @@ internal fun BookReaderScreen(
         }
         account = selectedAccount
         category = selectedCategory
+        historyInitialDirectionName = selectedHistoryDirection?.name.orEmpty()
         moreOpen = false
         period = range
         historySearchActive = false
@@ -331,8 +335,25 @@ internal fun BookReaderScreen(
                             onAddDebt = if (readOnly) null else onAddDebt,
                             onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
                             onAddAccount = if (readOnly) null else onCreateAccount,
-                            onSummary = { navigate(if (it) HomeDestination.INCOMES else HomeDestination.EXPENSES, range = days) },
-                            onAnalysis = { navigate(if (it == null) HomeDestination.ANALYSIS else HomeDestination.EXPENSES, selectedCategory = it, range = days) },
+                            onSummary = { income ->
+                                navigate(
+                                    HomeDestination.HISTORY,
+                                    selectedHistoryDirection = if (income) Direction.INCOME else Direction.EXPENSE,
+                                    range = days,
+                                )
+                            },
+                            onAnalysis = { categoryId ->
+                                if (categoryId == null) {
+                                    navigate(HomeDestination.ANALYSIS, range = days)
+                                } else {
+                                    navigate(
+                                        HomeDestination.HISTORY,
+                                        selectedCategory = categoryId,
+                                        selectedHistoryDirection = Direction.EXPENSE,
+                                        range = days,
+                                    )
+                                }
+                            },
                             onHistory = { navigate(HomeDestination.HISTORY) },
                             onAdd = if (readOnly) null else ({ adding = true }),
                             onOperation = onEditOperation,
@@ -409,6 +430,9 @@ internal fun BookReaderScreen(
                                 initialAccountId = account,
                                 initialPeriodDays = period,
                                 initialCategoryId = category,
+                                initialDirection = historyInitialDirectionName
+                                    .takeIf { it.isNotBlank() }
+                                    ?.let { runCatching { Direction.valueOf(it) }.getOrNull() },
                                 eventDetails = eventDetails,
                                 edit = onEditOperation,
                                 openDebt = onOpenDebt,

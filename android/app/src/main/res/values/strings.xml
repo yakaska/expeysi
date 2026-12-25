@@ -74,8 +74,6 @@
     <string name="common_copy">Copy</string>
     <string name="common_back">Back</string>
     <string name="drawer_category_comparison">Category comparison</string>
-    <string name="drawer_expenses_report">Expenses</string>
-    <string name="drawer_incomes_report">Incomes</string>
     <string name="drawer_transfers_report">Transfers</string>
     <string name="drawer_data_export">Export</string>
     <string name="drawer_data_import">Import</string>

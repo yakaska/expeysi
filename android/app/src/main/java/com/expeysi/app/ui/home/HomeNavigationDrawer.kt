@@ -37,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AutoStories
@@ -51,7 +50,6 @@ import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.StackedBarChart
@@ -133,8 +131,6 @@ private val DrawerDividerThickness = 1.5.dp
 
 internal enum class HomeDestination(val title: Int, val icon: ImageVector) {
     HOME(R.string.drawer_home, Icons.Outlined.Home),
-    EXPENSES(R.string.drawer_expenses_report, Icons.AutoMirrored.Outlined.ReceiptLong),
-    INCOMES(R.string.drawer_incomes_report, Icons.Outlined.Payments),
     TRANSFERS(R.string.drawer_transfers_report, Icons.Outlined.SwapHoriz),
     ANALYSIS(R.string.analysis_title, Icons.Outlined.PieChart),
     COMPARISON(R.string.drawer_category_comparison, Icons.Outlined.StackedBarChart),
@@ -286,8 +282,8 @@ internal fun HomeNavigationDrawer(
                         if (selected != HomeDestination.BOOKS) {
                             DrawerSection(stringResource(R.string.drawer_section_reports))
                             DrawerLinks(
-                                selected, onNavigate, HomeDestination.HOME, HomeDestination.EXPENSES,
-                                HomeDestination.INCOMES, HomeDestination.TRANSFERS, HomeDestination.DEBTS,
+                                selected, onNavigate, HomeDestination.HOME,
+                                HomeDestination.TRANSFERS, HomeDestination.DEBTS,
                             )
                             DrawerSectionDivider()
                             DrawerSection(stringResource(R.string.drawer_section_analytics))
@@ -885,8 +881,8 @@ private fun DrawerPreviewContent(expanded: Boolean, darkTheme: Boolean) {
                 HomeDestination.HOME,
                 {},
                 HomeDestination.HOME,
-                HomeDestination.EXPENSES,
-                HomeDestination.INCOMES,
+                HomeDestination.TRANSFERS,
+                HomeDestination.DEBTS,
             )
             DrawerSectionDivider()
             DrawerSection(stringResource(R.string.drawer_section_preferences))
