@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 data class FinanceColors(
     val income: Color,
     val expense: Color,
+    /** Комиссии переводов: янтарный акцент, не являющийся расходом получателя. */
+    val fee: Color,
 )
 
 /*
@@ -19,6 +21,7 @@ data class FinanceColors(
 val LightFinanceColors = FinanceColors(
     income = Color(0xFF1B5E20),
     expense = Color(0xFFB3261E),
+    fee = Color(0xFF9A5B00),
 )
 
 /*
@@ -29,6 +32,7 @@ val LightFinanceColors = FinanceColors(
 val DarkFinanceColors = FinanceColors(
     income = Color(0xFF66BB6A),
     expense = Color(0xFFF28B82),
+    fee = Color(0xFFFFB74D),
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }

@@ -291,6 +291,27 @@
     <string name="transfer_title">Transfer</string>
     <!-- Псевдо-категория комиссий переводов в разрезках (донаты, итоги). -->
     <string name="transfer_fees_category">Transfer fees</string>
+    <string name="transfers_volume">Transfer volume</string>
+    <string name="transfers_volume_note">Transfer amount excluding fees</string>
+    <string name="transfers_debited">Debited</string>
+    <string name="transfers_credited">Credited</string>
+    <string name="transfers_fees">Fees</string>
+    <string name="transfers_fee_percent_base">%1$s of debited amount</string>
+    <string name="transfers_no_fees">No fees</string>
+    <string name="transfers_cross_currency_excluded">Cross-currency transfers are excluded from the volume and charts.</string>
+    <string name="transfers_flow">Money flow</string>
+    <string name="transfers_dynamics">Dynamics</string>
+    <string name="transfers_from">From</string>
+    <string name="transfers_to">To</string>
+    <string name="transfers_show_all_accounts">Show all accounts</string>
+    <string name="transfers_route">%1$s → %2$s</string>
+    <string name="transfers_fee_amount">Fee %1$s</string>
+    <string name="transfers_day_fees">Fees: %1$s</string>
+    <string name="transfers_bar_cd">Credited: %1$s, fees: %2$s</string>
+    <string name="transfers_filter_clear_cd">Clear chart filter</string>
+    <string name="transfers_chart_cd">Money flow chart</string>
+    <string name="transfers_period_year">%1$s %2$d</string>
+    <string name="transfers_period_year_range">%1$s %2$d–%3$d</string>
     <!-- %1$s — начальный остаток, %2$s — символ валюты. -->
     <string name="accounts_opening_balance">Opening balance: %1$s %2$s</string>
     <string name="account_delete_title">Delete account?</string>

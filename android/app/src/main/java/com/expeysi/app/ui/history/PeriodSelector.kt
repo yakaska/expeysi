@@ -1,22 +1,33 @@
 package com.expeysi.app.ui.history
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -26,12 +37,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.ui.common.DateRangePickerDialog
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -143,33 +157,26 @@ fun PeriodSelector(
     customRange: DateRangeFilter?,
     onPeriodSelected: (HistoryPeriod) -> Unit,
     onRangeSelected: (LocalDate, LocalDate) -> Unit,
+    modifier: Modifier = Modifier.padding(
+        horizontal = ExpeysiSpacing.ScreenHorizontal,
+        vertical = ExpeysiSpacing.CompactGap,
+    ),
+    label: String? = null,
+    onPrevious: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
+    previousEnabled: Boolean = true,
+    nextEnabled: Boolean = true,
 ) {
     var showSheet by remember { mutableStateOf(false) }
-    OutlinedCard(
+    PeriodFilterChip(
+        label = label ?: customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes()),
         onClick = { showSheet = true },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        ) {
-            Text(
-                stringResource(R.string.period_title),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes()),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.period_pick_cd))
-        }
-    }
+        modifier = modifier,
+        onPrevious = onPrevious,
+        onNext = onNext,
+        previousEnabled = previousEnabled,
+        nextEnabled = nextEnabled,
+    )
     if (showSheet) {
         PeriodPickerSheet(
             period = period,
@@ -178,6 +185,99 @@ fun PeriodSelector(
             onRangeSelected = onRangeSelected,
             onDismiss = { showSheet = false },
         )
+    }
+}
+
+/**
+ * Общий компактный триггер периода для фильтров отчётов: визуально та же
+ * tonal-плашка, что и chips, с отдельными кнопками-стрелками по краям.
+ * Стрелки имеют touch target 48dp; стрелки не показываются, если навигация
+ * недоступна вызывающему экрану.
+ */
+@Composable
+internal fun PeriodFilterChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPrevious: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
+    previousEnabled: Boolean = true,
+    nextEnabled: Boolean = true,
+) {
+    val pickLabel = stringResource(R.string.period_pick_cd)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onPrevious != null) {
+                IconButton(
+                    onClick = onPrevious,
+                    enabled = previousEnabled,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.ChevronLeft,
+                        contentDescription = stringResource(R.string.analysis_prev_period_cd),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(onClickLabel = pickLabel, onClick = onClick)
+                    .padding(horizontal = ExpeysiSpacing.CompactGap),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(ExpeysiSpacing.TinyGap))
+                    Icon(
+                        Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (onNext != null) {
+                IconButton(
+                    onClick = onNext,
+                    enabled = nextEnabled,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = stringResource(R.string.analysis_next_period_cd),
+                    )
+                }
+            }
+        }
     }
 }
 

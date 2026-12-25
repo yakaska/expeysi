@@ -24,14 +24,12 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.CurrencyLabels
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,7 +65,8 @@ internal fun BookTopBar(
     onSearchOpen: (() -> Unit)? = null,
     onSearchClose: (() -> Unit)? = null,
     currencyCode: String? = null,
-    onCurrencyClick: (() -> Unit)? = null,
+    currencies: List<String> = emptyList(),
+    onCurrency: (String) -> Unit = {},
 ) {
     TopAppBar(
         title = {
@@ -136,31 +134,12 @@ internal fun BookTopBar(
                 if (home) IconButton(onClick = onHistory) {
                     Icon(Icons.Filled.History, stringResource(R.string.home_transaction_history))
                 }
-                if (currencyCode != null && onCurrencyClick != null) {
-                    TextButton(
-                        onClick = onCurrencyClick,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .widthIn(min = 48.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    ) {
-                        Text(
-                            text = CurrencyLabels.symbolOrCode(currencyCode),
-                            fontSize = 20.sp,
-                            lineHeight = 24.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                        )
-                        Icon(
-                            Icons.Filled.ArrowDropDown,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(start = 4.dp)
-                                .size(20.dp),
-                        )
-                    }
+                if (currencyCode != null) {
+                    ReportCurrencyChip(
+                        currency = currencyCode,
+                        currencies = currencies,
+                        onCurrency = onCurrency,
+                    )
                 }
                 if (onSearchOpen != null) IconButton(onClick = onSearchOpen) {
                     Icon(Icons.Filled.Search, stringResource(R.string.common_search))

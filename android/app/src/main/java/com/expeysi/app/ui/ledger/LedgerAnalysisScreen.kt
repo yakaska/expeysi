@@ -87,7 +87,7 @@ private data class AnalysisCategory(
     val operations: Int?,
 )
 
-private val AnalysisPeriodSaver = Saver<AnalysisPeriod, String>(
+internal val AnalysisPeriodSaver = Saver<AnalysisPeriod, String>(
     save = { period ->
         listOf(
             period.kind.name,
@@ -432,7 +432,7 @@ private fun AnalysisFilterButton(active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AnalysisTypePill(
+internal fun AnalysisTypePill(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,

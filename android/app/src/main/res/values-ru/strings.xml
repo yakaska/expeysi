@@ -285,6 +285,27 @@
     <string name="transfer_title">Перевод</string>
     <!-- Псевдо-категория комиссий переводов в разрезках (донаты, итоги). -->
     <string name="transfer_fees_category">Комиссии переводов</string>
+    <string name="transfers_volume">Объём переводов</string>
+    <string name="transfers_volume_note">Сумма переводов без комиссий</string>
+    <string name="transfers_debited">Списано</string>
+    <string name="transfers_credited">Зачислено</string>
+    <string name="transfers_fees">Комиссии</string>
+    <string name="transfers_fee_percent_base">%1$s от списанного</string>
+    <string name="transfers_no_fees">Без комиссий</string>
+    <string name="transfers_cross_currency_excluded">Межвалютные переводы не включены в объём и диаграммы.</string>
+    <string name="transfers_flow">Движение средств</string>
+    <string name="transfers_dynamics">Динамика</string>
+    <string name="transfers_from">Откуда</string>
+    <string name="transfers_to">Куда</string>
+    <string name="transfers_show_all_accounts">Показать все счета</string>
+    <string name="transfers_route">%1$s → %2$s</string>
+    <string name="transfers_fee_amount">Комиссия %1$s</string>
+    <string name="transfers_day_fees">Комиссии: %1$s</string>
+    <string name="transfers_bar_cd">Зачислено: %1$s, комиссии: %2$s</string>
+    <string name="transfers_filter_clear_cd">Сбросить фильтр диаграммы</string>
+    <string name="transfers_chart_cd">Диаграмма движения средств</string>
+    <string name="transfers_period_year">%1$s %2$d</string>
+    <string name="transfers_period_year_range">%1$s %2$d–%3$d</string>
     <!-- %1$s — начальный остаток, %2$s — символ валюты. -->
     <string name="accounts_opening_balance">Начальный остаток: %1$s %2$s</string>
     <string name="account_delete_title">Удалить счёт?</string>

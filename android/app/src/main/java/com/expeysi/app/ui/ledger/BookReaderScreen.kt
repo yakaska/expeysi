@@ -132,7 +132,6 @@ internal fun BookReaderScreen(
     var historyGroupTitle by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
     var historyCurrency by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
     var historyInitialDirectionName by rememberSaveable(bookId) { mutableStateOf("") }
-    var historyCurrencyDialog by remember { mutableStateOf(false) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
     var books by remember { mutableStateOf(false) }
@@ -165,12 +164,13 @@ internal fun BookReaderScreen(
         if (target == HomeDestination.HISTORY) {
             historyVisit++
             historyCurrency = null
-            historyCurrencyDialog = false
         }
         tab = target
     }
     val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val historyCurrencyCode = historyCurrency ?: catalog.currency ?: catalog.currencies.firstOrNull().orEmpty()
+    val transfersCurrencyCode = catalog.currency?.takeIf { it.isNotBlank() }
+        ?: catalog.currencies.firstOrNull().orEmpty()
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !home && drawer.isClosed) { navigate(HomeDestination.HOME) }
     val moreContent: (@Composable () -> Unit)?
@@ -188,18 +188,6 @@ internal fun BookReaderScreen(
         }
     } else {
         moreContent = null
-    }
-    if (historyCurrencyDialog && tab == HomeDestination.HISTORY) {
-        LedgerCurrencyPickerDialog(
-            selectedCode = historyCurrencyCode,
-            currencies = catalog.currencies,
-            subtitle = stringResource(R.string.currency_picker_subtitle_report),
-            onSelect = { code ->
-                historyCurrencyDialog = false
-                if (code != historyCurrencyCode) historyCurrency = code
-            },
-            onDismiss = { historyCurrencyDialog = false },
-        )
     }
     if (adding && !readOnly && book != null) {
         AddEntrySheet({ adding = false }, onCreateExpense, onCreateIncome, onCreateTransfer, onAddDebt)
@@ -262,15 +250,30 @@ internal fun BookReaderScreen(
                 } else {
                     null
                 },
-                currencyCode = if (tab == HomeDestination.HISTORY && catalog.currencies.size > 1) {
-                    historyCurrencyCode
-                } else {
-                    null
+                currencyCode = when {
+                    catalog.currencies.size <= 1 -> null
+                    tab == HomeDestination.HISTORY -> historyCurrencyCode
+                    tab == HomeDestination.TRANSFERS -> transfersCurrencyCode
+                    else -> null
                 },
-                onCurrencyClick = if (tab == HomeDestination.HISTORY && catalog.currencies.size > 1) {
-                    { historyCurrencyDialog = true }
+                currencies = if (
+                    catalog.currencies.size > 1 &&
+                    (tab == HomeDestination.HISTORY || tab == HomeDestination.TRANSFERS)
+                ) {
+                    catalog.currencies
                 } else {
-                    null
+                    emptyList()
+                },
+                onCurrency = { code ->
+                    when (tab) {
+                        HomeDestination.HISTORY -> {
+                            if (code != historyCurrencyCode) historyCurrency = code
+                        }
+                        HomeDestination.TRANSFERS -> {
+                            if (code != transfersCurrencyCode) onCurrency(code)
+                        }
+                        else -> Unit
+                    }
                 },
             )
         },
@@ -448,6 +451,20 @@ internal fun BookReaderScreen(
                                 onGroupTitleChange = { historyGroupTitle = it },
                             )
                         }
+                    }
+                    HomeDestination.TRANSFERS -> if (dataReady) {
+                        TransfersReportScreen(
+                            bookId = bookId,
+                            catalog = catalog,
+                            load = journal,
+                            periodDays = period,
+                            accountId = account,
+                            currency = catalog.currency,
+                            onOpen = onEditOperation,
+                            onEdit = onEditOperation,
+                            onOpenDebt = onOpenDebt,
+                            onRetry = onRetry,
+                        )
                     }
                     else -> if (dataReady) {
                         androidx.compose.runtime.key(tab, catalog.currency) {
