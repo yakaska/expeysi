@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
@@ -441,9 +442,13 @@ internal fun AnalysisTypePill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     ensureTouchTarget: Boolean = false,
+    dense: Boolean = false,
+    singleLine: Boolean = false,
 ) {
     val background = if (selected) {
         MaterialTheme.colorScheme.inverseSurface
+    } else if (dense) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
@@ -452,6 +457,16 @@ internal fun AnalysisTypePill(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val labelStyle = if (dense) {
+        MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.sp,
+        )
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+    val horizontalPadding = if (dense) 6.dp else 12.dp
     if (ensureTouchTarget) {
         Box(
             modifier = modifier
@@ -465,15 +480,15 @@ internal fun AnalysisTypePill(
                     .fillMaxHeight()
                     .heightIn(min = 40.dp)
                     .background(background, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = horizontalPadding, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = labelStyle,
                     color = contentColor,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = if (singleLine) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -484,15 +499,15 @@ internal fun AnalysisTypePill(
                 .heightIn(min = 40.dp)
                 .background(background, RoundedCornerShape(20.dp))
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = horizontalPadding, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = labelStyle,
                 color = contentColor,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (singleLine) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

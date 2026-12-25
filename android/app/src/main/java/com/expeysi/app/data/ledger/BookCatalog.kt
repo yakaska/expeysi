@@ -144,6 +144,8 @@ data class DebtEventSummary(
     val searchCategoryIds: Set<UUID> = categoryAllocations.mapTo(mutableSetOf()) { it.categoryId },
     /** Все распределения события без фильтров — для полной суммы разбиваемой операции. */
     val allCategoryAllocations: List<OperationAllocation> = categoryAllocations,
+    /** Все движения денег без фильтров — для направления и сумм перевода в срезе счёта. */
+    val allAccountMovements: List<OperationMovement> = accountMovements,
 )
 
 /**

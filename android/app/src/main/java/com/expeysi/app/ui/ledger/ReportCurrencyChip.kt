@@ -129,14 +129,14 @@ internal fun ReportCurrencyChip(
     val description = stringResource(R.string.report_currency_cd, currency)
     Box(
         modifier = Modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = { open = true })
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
-                .height(32.dp)
+                .heightIn(min = 32.dp)
                 .widthIn(max = 140.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)

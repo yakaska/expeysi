@@ -43,7 +43,6 @@ import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.home.BalanceCard
 import com.expeysi.app.ui.home.BalanceHero
 import com.expeysi.app.ui.home.HomeAccount
-import com.expeysi.app.ui.home.HomeDebts
 import com.expeysi.app.ui.home.HomeDebtsCard
 import com.expeysi.app.ui.home.HomeExpense
 import com.expeysi.app.ui.home.HomeSummaryCard
@@ -62,8 +61,9 @@ internal fun BookHome(
     days: Int,
     onPeriod: (Int) -> Unit,
     onCurrency: (String) -> Unit,
+    selectedDebtCurrency: String?,
+    onDebtCurrency: (String) -> Unit,
     onDebts: () -> Unit,
-    onAddDebt: (() -> Unit)?,
     onAccount: (UUID) -> Unit,
     onAddAccount: (() -> Unit)?,
     onSummary: (Boolean) -> Unit,
@@ -80,8 +80,17 @@ internal fun BookHome(
     val next = pages.lastOrNull()?.next
     val range = JournalFilter(book.id, today.minusDays(days - 1L), today, currency = code, summaryOnly = true)
     val summary by remember(range) { load(range, null) }.collectAsStateWithLifecycle(null)
-    val debtModel = remember(catalog.debts, catalog.parties, code) {
-        HomeDebts.build(catalog.debts, catalog.parties, code)
+    val debtBalances = remember(catalog.debts) { debtCurrencyBalances(catalog.debts) }
+    val debtCurrencies = remember(debtBalances) { debtBalances.map { it.currency } }
+    val effectiveDebtCurrency = selectedDebtCurrency?.takeIf { it in debtCurrencies }
+        ?: code?.takeIf { it in debtCurrencies }
+        ?: debtCurrencies.firstOrNull()
+    // Запоминаем стартовую валюту долгов один раз: дальнейшая смена валюты
+    // общего баланса не должна незаметно менять валютный контекст долгов.
+    LaunchedEffect(debtCurrencies, code, selectedDebtCurrency, effectiveDebtCurrency) {
+        if (selectedDebtCurrency.isNullOrBlank() && effectiveDebtCurrency != null) {
+            onDebtCurrency(effectiveDebtCurrency)
+        }
     }
     val accounts = code?.let { BalanceCard.accountsForCurrency(catalog.accounts, it) }.orEmpty().map {
         val label = if (it.archived) stringResource(R.string.common_day_header_total, it.name, stringResource(R.string.account_archived_badge)) else it.name
@@ -94,7 +103,7 @@ internal fun BookHome(
             state = list,
             modifier = Modifier.widthIn(max = 600.dp).fillMaxSize(),
             // Нижний отступ больше FAB с запасом: последняя строка не уходит под кнопку.
-            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 112.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item("balances") {
@@ -105,7 +114,6 @@ internal fun BookHome(
                     onAccountClick = { onAccount(UUID.fromString(it)) },
                     onAddAccountClick = onAddAccount,
                     onBalanceSwitcherClick = {},
-                    modifier = Modifier.padding(bottom = 4.dp),
                     switchLabel = stringResource(R.string.book_currency_title),
                     currencyCode = code,
                     currencies = catalog.currencies,
@@ -114,22 +122,35 @@ internal fun BookHome(
             }
             item("debts") {
                 HomeDebtsCard(
-                    model = debtModel,
+                    balances = debtBalances,
+                    selectedCurrency = effectiveDebtCurrency,
+                    onSelectCurrency = onDebtCurrency,
                     onOpenDebts = onDebts,
-                    onAddDebt = onAddDebt,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             if (code != null) item("summary") {
                 val page = summary
                 if (page == null || page.filter != range) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
                 } else {
-                    HomeStatistics(page, catalog, days, onPeriod, onSummary, onAnalysis)
+                    HomeStatistics(
+                        page = page,
+                        catalog = catalog,
+                        days = days,
+                        onPeriod = onPeriod,
+                        onSummary = onSummary,
+                        onAnalysis = onAnalysis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
             item("transactions") {
-                Text(stringResource(R.string.home_transactions), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.home_transactions), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             }
             val feed = pages.firstOrNull()
             if (feed == null) {
@@ -172,6 +193,7 @@ private fun HomeStatistics(
     onPeriod: (Int) -> Unit,
     onSummary: (Boolean) -> Unit,
     onAnalysis: (UUID?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val amounts = page.totals.amounts()
     val currencies = listOfNotNull(page.filter.currency)
@@ -194,15 +216,12 @@ private fun HomeStatistics(
                 expenseMinor = amounts[Direction.EXPENSE to code] ?: 0L,
                 periodDays = days,
                 onSelectPeriod = onPeriod,
-                currencySymbol = code,
+                currency = code,
                 onSummary = onSummary,
-                format = { homeNumber(it, code) },
-                categoryFormat = { homeMoney(it, code) },
                 categories = expenses,
                 onCategory = { onAnalysis(UUID.fromString(it)) },
                 onAnalysisClick = { onAnalysis(null) },
-                modifier = Modifier.padding(bottom = 12.dp),
-                showSelector = index == 0,
+                modifier = if (index == 0) modifier else Modifier,
             )
         }
     }

@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,209 +31,285 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.MoneyText
+import com.expeysi.app.ui.ledger.DebtCurrencyBalance
+import com.expeysi.app.ui.ledger.FinanceAutoSizeMoneyText
+import com.expeysi.app.ui.ledger.ReportCurrencyChip
+import com.expeysi.app.ui.ledger.SegmentedAmountIndicator
+import com.expeysi.app.ui.ledger.homeMoney
+import com.expeysi.app.ui.ledger.signedHomeMoney
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
 
 /**
- * Карточка долгов главной. При открытых долгах показывает только заголовок
- * и сводку по всем валютам, без открытых — заголовок и действие «Новый долг».
- * Вся карточка, кроме строки «Новый долг», открывает экран долгов.
+ * Компактная аналитическая сводка долгов для главной. В отличие от полной
+ * сводки Debts Screen показывает один явно выбранный валютный контекст;
+ * остальные валюты доступны отдельной строкой без пересчёта и конвертации.
  */
 @Composable
 internal fun HomeDebtsCard(
-    model: HomeDebtsModel,
+    balances: List<DebtCurrencyBalance>,
+    selectedCurrency: String?,
+    onSelectCurrency: (String) -> Unit,
     onOpenDebts: () -> Unit,
-    onAddDebt: (() -> Unit)?,
     modifier: Modifier = Modifier,
     locale: Locale = Locale.getDefault(),
 ) {
-    HomeCard(modifier = modifier.clickable(onClick = onOpenDebts)) {
+    val selected = remember(balances, selectedCurrency) {
+        balances.firstOrNull { it.currency == selectedCurrency } ?: balances.firstOrNull()
+    }
+    val currencies = remember(balances) { balances.map { it.currency } }
+    val others = remember(balances, selected) {
+        if (selected == null) emptyList() else balances.filter { it.currency != selected.currency }
+    }
+    val windowWidth = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    val stacked = windowWidth < 360.dp || LocalDensity.current.fontScale > 1.15f
+    HomeCard(
+        modifier = modifier,
+        shape = DashboardCardShape,
+        contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(32.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.debts_section_debts),
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (model.hasHistory) {
-                AllDebtsButton(onClick = onOpenDebts)
+            if (selected != null && currencies.size > 1) {
+                ReportCurrencyChip(
+                    currency = selected.currency,
+                    currencies = currencies,
+                    onCurrency = onSelectCurrency,
+                )
             }
-        }
-        if (model.hasOpenDebts) {
-            Spacer(Modifier.height(12.dp))
-            DebtsSummary(
-                receivable = model.receivable,
-                payable = model.payable,
-                locale = locale,
+            HomeCardAction(
+                text = stringResource(R.string.home_debts_all),
+                onClick = onOpenDebts,
             )
-            Spacer(Modifier.height(12.dp))
-        } else if (onAddDebt != null) {
-            Spacer(Modifier.height(12.dp))
-            HomeCardDivider()
-            HomeAddRow(label = stringResource(R.string.debts_add), onClick = onAddDebt)
-        } else {
-            // Только чтение: строку добавления не показываем, оставляем прежнюю подсказку.
-            Spacer(Modifier.height(8.dp))
+        }
+        if (selected == null) {
             Text(
-                text = stringResource(R.string.home_debts_empty),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                text = stringResource(R.string.debts_summary_no_debts),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            return@HomeCard
+        }
+        Column {
+            Text(
+                text = stringResource(R.string.debt_analytics_net_balance),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
+            FinanceAutoSizeMoneyText(
+                text = signedHomeMoney(selected.netMinor, selected.currency),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 26.sp,
+                minFontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeightRatio = 32f / 26f,
+            )
+        }
+        Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+        val financeColors = LocalFinanceColors.current
+        val incomeAccent = financeColors.income.copy(alpha = 0.82f)
+        val expenseAccent = financeColors.expense.copy(alpha = 0.82f)
+        SegmentedAmountIndicator(
+            leadingFraction = selected.receivableRatio,
+            trailingFraction = selected.payableRatio,
+            leadingColor = incomeAccent,
+            trailingColor = expenseAccent,
+            height = 6.dp,
+            minTrailingWidth = 0.dp,
+            gap = 0.dp,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentDescription = stringResource(
+                R.string.debts_balance_bar_cd,
+                homeMoney(selected.receivableMinor, selected.currency),
+                homeMoney(selected.payableMinor, selected.currency),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+        if (stacked) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap),
+            ) {
+                HomeDebtDirection(
+                    label = stringResource(R.string.debt_direction_receivable),
+                    amountText = homeMoney(selected.receivableMinor, selected.currency),
+                    icon = Icons.Filled.SouthWest,
+                    accent = incomeAccent,
+                )
+                HomeDebtDirection(
+                    label = stringResource(R.string.debt_direction_payable),
+                    amountText = homeMoney(selected.payableMinor, selected.currency),
+                    icon = Icons.Filled.NorthEast,
+                    accent = expenseAccent,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                HomeDebtDirection(
+                    label = stringResource(R.string.debt_direction_receivable),
+                    amountText = homeMoney(selected.receivableMinor, selected.currency),
+                    icon = Icons.Filled.SouthWest,
+                    accent = incomeAccent,
+                    modifier = Modifier.weight(1f),
+                )
+                HomeDebtDirection(
+                    label = stringResource(R.string.debt_direction_payable),
+                    amountText = homeMoney(selected.payableMinor, selected.currency),
+                    icon = Icons.Filled.NorthEast,
+                    accent = expenseAccent,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (others.isNotEmpty()) {
+            Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+            HomeCardDivider()
+            HomeOtherCurrenciesRow(
+                balances = others,
+                locale = locale,
+                onClick = onOpenDebts,
+            )
         }
     }
 }
 
 @Composable
-private fun AllDebtsButton(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .height(32.dp)
-            .clip(RoundedCornerShape(16.dp))
-            // Обычный clickable: системный слой сам расширяет область нажатия до 48dp,
-            // не растягивая строку заголовка 32dp.
-            .clickable(role = Role.Button, onClick = onClick)
-            // Слева оставляем воздух; справа его нет — шеврон совпадает с колонкой сумм.
-            .padding(start = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.home_debts_all),
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(2.dp))
-        Icon(
-            Icons.Filled.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
-internal fun DebtsSummary(
-    receivable: List<HomeDebtTotal>,
-    payable: List<HomeDebtTotal>,
-    locale: Locale,
-    receivableLabel: String = stringResource(R.string.journal_receivable),
-    payableLabel: String = stringResource(R.string.journal_payable),
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        DebtSummaryColumn(
-            label = receivableLabel,
-            totals = receivable,
-            amountColor = LocalFinanceColors.current.income,
-            locale = locale,
-            modifier = Modifier.weight(1f),
-        )
-        DebtSummaryColumn(
-            label = payableLabel,
-            totals = payable,
-            amountColor = MaterialTheme.colorScheme.error,
-            locale = locale,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun DebtSummaryColumn(
+private fun HomeDebtDirection(
     label: String,
-    totals: List<HomeDebtTotal>,
-    amountColor: Color,
-    locale: Locale,
+    amountText: String,
+    icon: ImageVector,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            totals.forEach { total ->
-                DebtSummaryAmount(
-                    text = MoneyText.money(total.amountMinor, total.currency, locale),
-                    color = if (total.amountMinor == 0L) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        amountColor
-                    },
-                )
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
+        FinanceAutoSizeMoneyText(
+            text = amountText,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxFontSize = 20.sp,
+            minFontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeightRatio = 26f / 20f,
+            fillWidth = true,
+        )
     }
 }
 
-/** 22sp medium; длинная сумма или увеличенный шрифт подбирает размер по ширине колонки. */
 @Composable
-private fun DebtSummaryAmount(
-    text: String,
-    color: Color,
+private fun HomeOtherCurrenciesRow(
+    balances: List<DebtCurrencyBalance>,
+    locale: Locale,
+    onClick: () -> Unit,
 ) {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val baseStyle = MaterialTheme.typography.titleMedium.copy(
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        fontWeight = FontWeight.Medium,
-    )
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val availablePx = with(density) { maxWidth.toPx() }
-        val fontSize = remember(text, availablePx, baseStyle) {
-            var probeSize = 22f
-            while (probeSize > 12f) {
-                val probe = baseStyle.copy(
-                    fontSize = probeSize.sp,
-                    lineHeight = (probeSize + 4f).sp,
-                )
-                val width = measurer.measure(
-                    text = text,
-                    style = probe,
-                    maxLines = 1,
-                    softWrap = false,
-                ).size.width
-                if (width <= availablePx) break
-                probeSize -= 1f
-            }
-            probeSize.sp
-        }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
-            text = text,
-            fontSize = fontSize,
-            lineHeight = (fontSize.value + 4f).sp,
-            fontWeight = FontWeight.Medium,
-            color = color,
+            text = stringResource(R.string.debts_other_currencies),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.fillMaxWidth(),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
+        if (balances.size == 1) {
+            val other = balances.first()
+            FinanceAutoSizeMoneyText(
+                text = signedHomeMoney(other.netMinor, other.currency),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 14.sp,
+                minFontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.End,
+                fillWidth = false,
+                lineHeightRatio = 20f / 14f,
+            )
+        } else {
+            Text(
+                text = pluralStringResource(
+                    R.plurals.debts_other_currencies_count,
+                    balances.size,
+                    balances.size,
+                ),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -279,7 +359,7 @@ internal fun DebtRowAmount(
         modifier = Modifier.widthIn(max = maxWidth),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        val availablePx = with(density) { maxWidth.toPx() }
+        val availablePx = with(density) { this@BoxWithConstraints.maxWidth.toPx() }
         val fontSize = remember(text, availablePx, baseStyle, minFontSize) {
             var probeSize = 15f
             while (probeSize > minFontSize) {

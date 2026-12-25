@@ -4,17 +4,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
@@ -41,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -54,6 +59,7 @@ import com.expeysi.app.R
 internal fun BookTopBar(
     title: String,
     home: Boolean,
+    titleEmphasis: Boolean = false,
     onMenu: () -> Unit,
     onBack: () -> Unit,
     onBooks: () -> Unit,
@@ -74,6 +80,7 @@ internal fun BookTopBar(
         title = {
             if (searchActive && onSearchQueryChange != null) {
                 val focusRequester = remember { FocusRequester() }
+                val keyboardController = LocalSoftwareKeyboardController.current
                 LaunchedEffect(Unit) { focusRequester.requestFocus() }
                 BasicTextField(
                     value = searchQuery,
@@ -82,6 +89,7 @@ internal fun BookTopBar(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp)
@@ -95,24 +103,65 @@ internal fun BookTopBar(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.common_search),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = if (searchQuery.isNotEmpty()) 40.dp else 0.dp),
+                            ) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.common_search),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                inner()
                             }
-                            inner()
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { onSearchQueryChange("") },
+                                    modifier = Modifier.align(Alignment.CenterEnd),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = stringResource(R.string.common_search_clear),
+                                    )
+                                }
+                            }
                         }
                     },
                 )
             } else {
                 Row(
-                    modifier = if (home) Modifier.clickable(onClick = onBooks) else Modifier,
+                    modifier = if (home) {
+                        Modifier
+                            .heightIn(min = 48.dp)
+                            .widthIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onBooks)
+                    } else {
+                        Modifier
+                    },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (home) Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.books_title))
+                    Text(
+                        title,
+                        Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = if (home || titleEmphasis) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.sp,
+                            )
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                    )
+                    if (home) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.books_title))
+                    }
                 }
             }
         },

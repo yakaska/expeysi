@@ -38,10 +38,20 @@
     <string name="home_yesterday">Вчера</string>
     <string name="home_seven_days">7 дней</string>
     <string name="home_thirty_days">30 дней</string>
-<string name="home_balance">Всего</string>
+<string name="home_balance">Общий баланс</string>
 <string name="home_title_with_currency">%1$s · %2$s</string>
-<string name="home_accounts_more">Ещё %1$d</string>
+<plurals name="home_accounts_more">
+    <item quantity="one">Ещё %1$d счёт</item>
+    <item quantity="few">Ещё %1$d счёта</item>
+    <item quantity="many">Ещё %1$d счетов</item>
+    <item quantity="other">Ещё %1$d счёта</item>
+</plurals>
 <string name="home_accounts_show_less">Свернуть</string>
+<string name="home_net_cash_flow">Чистый денежный поток</string>
+<string name="home_cash_flow_title">Движение средств</string>
+<string name="home_analysis_action">Анализ</string>
+<string name="home_top_expenses">Основные расходы</string>
+<string name="home_view_all_categories">Все категории</string>
     <string name="home_add_account">Добавить счёт</string>
     <string name="history_mode_transactions">Операции</string>
     <string name="history_mode_categories">Категории</string>
@@ -54,8 +64,15 @@
     <string name="history_share_less_than_one">&lt;1%</string>
     <string name="history_no_expenses">Нет расходов за период</string>
     <string name="history_no_income">Нет доходов за период</string>
-    <string name="history_accounts_count">Счета: %1$d</string>
-    <string name="history_categories_count">Категории: %1$d</string>
+    <string name="history_accounts_count">Счета · %1$d</string>
+    <string name="history_categories_count">Категории · %1$d</string>
+    <string name="history_total_expenses">Всего расходов</string>
+    <string name="history_total_income">Всего доходов</string>
+    <string name="history_fees_sum">Комиссии · %1$s</string>
+    <string name="history_no_account_changes">Нет изменений по счетам за выбранный период</string>
+    <string name="history_empty_filtered">Нет операций по выбранным фильтрам</string>
+    <string name="history_legend_decrease">Уменьшение</string>
+    <string name="history_legend_increase">Увеличение</string>
     <string name="history_split_of_total">из %1$s</string>
     <string name="history_back_groups_cd">К группам</string>
     <string name="history_expand_cd">Развернуть</string>
@@ -361,6 +378,12 @@
         <item quantity="many">%1$d категорий</item>
         <item quantity="other">%1$d категории</item>
     </plurals>
+    <plurals name="common_accounts">
+        <item quantity="one">%1$d счёт</item>
+        <item quantity="few">%1$d счёта</item>
+        <item quantity="many">%1$d счетов</item>
+        <item quantity="other">%1$d счёта</item>
+    </plurals>
     <plurals name="common_rubles">
         <item quantity="one">%1$d рубль</item>
         <item quantity="few">%1$d рубля</item>
@@ -577,9 +600,6 @@
     <string name="debts_empty_body">Создайте контрагента и добавьте долг.</string>
 <string name="debts_offset_action">Зачёт</string>
 <string name="home_debts_all">Все</string>
-<string name="home_debts_empty">Пока никто никому не должен</string>
-<string name="home_debts_receivable_subtitle">должны нам</string>
-<string name="home_debts_payable_subtitle">должны мы</string>
 <string name="debts_mutual_subtitle">взаимные долги</string>
 <string name="debts_closed_summary">Закрытые · %1$d</string>
 <string name="debts_offset_apply">Зачесть</string>

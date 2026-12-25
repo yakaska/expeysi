@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.theme.ExpeysiTheme
+import com.expeysi.app.ui.ledger.debtCurrencyBalances
 import com.expeysi.core.ledger.DebtSide
 import java.util.Locale
 import java.util.UUID
@@ -128,7 +129,9 @@ private fun HomeDebtsPreview(
     parties: List<PartySummary>,
     dark: Boolean,
 ) {
-    val model = HomeDebts.build(debts, parties, selectedCurrency = "RUB")
+    val balances = debtCurrencyBalances(debts)
+    val selected = "RUB".takeIf { code -> balances.any { it.currency == code } }
+        ?: balances.firstOrNull()?.currency
     ExpeysiTheme(darkTheme = dark) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -136,9 +139,10 @@ private fun HomeDebtsPreview(
         ) {
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                 HomeDebtsCard(
-                    model = model,
+                    balances = balances,
+                    selectedCurrency = selected,
+                    onSelectCurrency = {},
                     onOpenDebts = {},
-                    onAddDebt = {},
                     locale = PREVIEW_LOCALE,
                 )
             }

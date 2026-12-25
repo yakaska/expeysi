@@ -127,6 +127,7 @@ class LedgerJournalTest {
             val side = db.journal(f.copy(account = account))
             assertEquals(amount.amountMinor, side.transfers.single().total)
             assertEquals(amount.amountMinor, side.entries.single().accountMovements.single().amountMinor)
+            assertEquals(2, side.entries.single().allAccountMovements.size)
             assertEquals(fee.amountMinor, side.entries.single().categoryAllocations.single().amountMinor)
             assertEquals(setOf(card, usd), side.entries.single().searchAccountIds)
             assertEquals(fee.amountMinor, side.totals.single().total)

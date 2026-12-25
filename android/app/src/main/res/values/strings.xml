@@ -40,11 +40,19 @@
     <string name="home_yesterday">Yesterday</string>
     <string name="home_seven_days">7 days</string>
     <string name="home_thirty_days">30 days</string>
-<string name="home_balance">Total</string>
+<string name="home_balance">Total balance</string>
 <string name="home_title_with_currency">%1$s · %2$s</string>
 <string name="home_more_accounts" translatable="false">+%1$d</string>
-<string name="home_accounts_more">%1$d more</string>
+<plurals name="home_accounts_more">
+    <item quantity="one">%1$d more account</item>
+    <item quantity="other">%1$d more accounts</item>
+</plurals>
 <string name="home_accounts_show_less">Show less</string>
+<string name="home_net_cash_flow">Net cash flow</string>
+<string name="home_cash_flow_title">Cash flow</string>
+<string name="home_analysis_action">Analysis</string>
+<string name="home_top_expenses">Top expenses</string>
+<string name="home_view_all_categories">View all categories</string>
 <string name="home_add_account">Add account</string>
     <string name="history_mode_transactions">Transactions</string>
     <string name="history_mode_categories">Categories</string>
@@ -57,8 +65,15 @@
     <string name="history_share_less_than_one">&lt;1%</string>
     <string name="history_no_expenses">No expenses for the period</string>
     <string name="history_no_income">No income for the period</string>
-    <string name="history_accounts_count">Accounts: %1$d</string>
-    <string name="history_categories_count">Categories: %1$d</string>
+    <string name="history_accounts_count">Accounts · %1$d</string>
+    <string name="history_categories_count">Categories · %1$d</string>
+    <string name="history_total_expenses">Total expenses</string>
+    <string name="history_total_income">Total income</string>
+    <string name="history_fees_sum">Fees · %1$s</string>
+    <string name="history_no_account_changes">No account changes for the selected period</string>
+    <string name="history_empty_filtered">No operations match the selected filters</string>
+    <string name="history_legend_decrease">Decrease</string>
+    <string name="history_legend_increase">Increase</string>
     <string name="history_split_of_total">of %1$s</string>
     <string name="history_back_groups_cd">Back to groups</string>
     <string name="history_expand_cd">Expand</string>
@@ -363,6 +378,10 @@
         <item quantity="one">%1$d category</item>
         <item quantity="other">%1$d categories</item>
     </plurals>
+    <plurals name="common_accounts">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
     <plurals name="common_rubles">
         <item quantity="one">%1$d ruble</item>
         <item quantity="other">%1$d rubles</item>
@@ -575,9 +594,6 @@
     <string name="debts_empty_body">Create a counterparty and add a debt to start tracking.</string>
 <string name="debts_offset_action">Offset</string>
 <string name="home_debts_all">All</string>
-<string name="home_debts_empty">Nobody owes anybody yet</string>
-<string name="home_debts_receivable_subtitle">they owe us</string>
-<string name="home_debts_payable_subtitle">we owe them</string>
 <string name="debts_mutual_subtitle">mutual debts</string>
 <string name="debts_closed_summary">Closed · %1$d</string>
 <string name="debts_offset_apply">Offset</string>

@@ -120,6 +120,9 @@ internal fun LedgerDao.project(
             allCategoryAllocations = allParts.map {
                 OperationAllocation(it.categoryId, it.amount, it.currency, it.direction, it.role)
             },
+            allAccountMovements = allMoves.map {
+                OperationMovement(it.accountId, it.amount, it.currency)
+            },
         )
     }
 }

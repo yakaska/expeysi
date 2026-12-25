@@ -47,19 +47,31 @@ internal fun homeNumber(value: Long, code: String): String = MoneyText.number(va
 internal fun homeMoney(value: Long, code: String): String = MoneyText.money(value, code)
 
 @Composable
-internal fun LedgerDayHeader(date: LocalDate, totals: List<CategoryTotal>) {
-    val today = LocalDate.now()
-    val label = when (date) {
+internal fun ledgerDayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String =
+    when (date) {
         today -> stringResource(R.string.home_today)
         today.minusDays(1) -> stringResource(R.string.home_yesterday)
         else -> date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "d MMMM" else "d MMMM yyyy"))
     }
+
+internal fun ledgerDayNetText(totals: List<CategoryTotal>): String? {
     val amounts = totals.amounts()
-    val net = totals.map { it.currency }.distinct().sorted().joinToString(" · ") { code ->
+    val codes = totals.map { it.currency }.distinct().sorted()
+    if (codes.isEmpty()) return null
+    return codes.joinToString(" · ") { code ->
         val value = (amounts[Direction.INCOME to code] ?: 0L) - (amounts[Direction.EXPENSE to code] ?: 0L)
         homeMoney(value, code)
     }
-    DayGroupHeader(if (net.isEmpty()) label else stringResource(R.string.common_day_header_total, label, net), Modifier.padding(vertical = 8.dp))
+}
+
+@Composable
+internal fun LedgerDayHeader(date: LocalDate, totals: List<CategoryTotal>) {
+    val label = ledgerDayLabel(date, LocalDate.now())
+    val net = ledgerDayNetText(totals)
+    DayGroupHeader(
+        if (net == null) label else stringResource(R.string.common_day_header_total, label, net),
+        Modifier.padding(vertical = 8.dp),
+    )
 }
 
 /**
@@ -76,7 +88,7 @@ internal fun debtCashIncoming(entry: DebtEventSummary): Boolean? = when (entry.t
 
 /** Нейтральный круг со стрелкой направления денег для долговых операций. */
 @Composable
-private fun DebtCashIcon(incoming: Boolean) {
+internal fun DebtCashIcon(incoming: Boolean) {
     val color = CategoryPalette.color(CategoryPalette.DEFAULT_KEY)
     Box(
         modifier = Modifier

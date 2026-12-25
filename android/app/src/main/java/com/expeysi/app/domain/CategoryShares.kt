@@ -1,6 +1,7 @@
 package com.expeysi.app.domain
 
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 
 /** Доли суммы по элементам списка; отрицательная или нулевая сумма даёт нулевые доли. */
@@ -8,9 +9,13 @@ object CategoryShares {
 
     /** Доля каждого элемента = amount / сумма списка; в сумме доли дают 1. */
     fun of(amountsMinor: List<Long>): List<Float> {
-        val total = amountsMinor.sumOf { it }
-        if (total <= 0L) return amountsMinor.map { 0f }
-        return amountsMinor.map { it.toFloat() / total }
+        val total = amountsMinor.fold(BigDecimal.ZERO) { sum, amount ->
+            sum.add(BigDecimal.valueOf(amount))
+        }
+        if (total.signum() <= 0) return amountsMinor.map { 0f }
+        return amountsMinor.map { amount ->
+            BigDecimal.valueOf(amount).divide(total, MathContext.DECIMAL32).toFloat()
+        }
     }
 
     /**
@@ -18,10 +23,11 @@ object CategoryShares {
      * остатков: сумма положительных долей — ровно 10 000 (100,00 %).
      */
     fun percentHundredths(amountsMinor: List<Long>): List<Int> {
-        val total = amountsMinor.sumOf { it }
-        if (total <= 0L) return amountsMinor.map { 0 }
+        val totalScaled = amountsMinor.fold(BigDecimal.ZERO) { sum, amount ->
+            sum.add(BigDecimal.valueOf(amount))
+        }
+        if (totalScaled.signum() <= 0) return amountsMinor.map { 0 }
         val target = 10_000
-        val totalScaled = BigDecimal.valueOf(total)
         val raw = amountsMinor.map { amount ->
             if (amount <= 0L) BigDecimal.ZERO
             else BigDecimal.valueOf(amount)

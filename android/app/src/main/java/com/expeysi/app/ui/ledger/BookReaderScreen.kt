@@ -138,6 +138,7 @@ internal fun BookReaderScreen(
     var category by rememberSaveable(bookId) { mutableStateOf<UUID?>(null) }
     var period by rememberSaveable(bookId) { mutableIntStateOf(0) }
     var days by rememberSaveable(bookId) { mutableIntStateOf(30) }
+    var debtCurrency by rememberSaveable(bookId) { mutableStateOf("") }
     var adding by rememberSaveable(bookId) { mutableStateOf(false) }
     var historySearchActive by rememberSaveable(bookId) { mutableStateOf(false) }
     var historySearchQuery by rememberSaveable(bookId) { mutableStateOf("") }
@@ -279,6 +280,7 @@ internal fun BookReaderScreen(
             BookTopBar(
                 title = topTitle,
                 home = home,
+                titleEmphasis = tab == HomeDestination.HISTORY,
                 onMenu = { scope.launch { drawer.open() } },
                 onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
                 onBooks = { books = true },
@@ -402,8 +404,9 @@ internal fun BookReaderScreen(
                                 category = null
                                 onCurrency(code)
                             },
+                            selectedDebtCurrency = debtCurrency,
+                            onDebtCurrency = { debtCurrency = it },
                             onDebts = { navigate(HomeDestination.DEBTS) },
-                            onAddDebt = if (readOnly) null else onAddDebt,
                             onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
                             onAddAccount = if (readOnly) null else onCreateAccount,
                             onSummary = { income ->
