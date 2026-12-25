@@ -65,6 +65,8 @@ internal fun AnalysisDonut(
     onNext: () -> Unit,
     onCenterClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Стрелки навигации периода; финансовый анализ оставляет их видимыми по умолчанию. */
+    showNavigation: Boolean = true,
 ) {
     val strokePx = with(LocalDensity.current) { donutStroke.toPx() }
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -85,16 +87,18 @@ internal fun AnalysisDonut(
     }
 
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrevious, enabled = previousVisible) {
-            Icon(
-                Icons.Filled.ChevronLeft,
-                contentDescription = if (previousVisible) {
-                    stringResource(R.string.analysis_prev_period_cd)
-                } else {
-                    null
-                },
-                tint = if (previousVisible) onSurface else Color.Transparent,
-            )
+        if (showNavigation) {
+            IconButton(onClick = onPrevious, enabled = previousVisible) {
+                Icon(
+                    Icons.Filled.ChevronLeft,
+                    contentDescription = if (previousVisible) {
+                        stringResource(R.string.analysis_prev_period_cd)
+                    } else {
+                        null
+                    },
+                    tint = if (previousVisible) onSurface else Color.Transparent,
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -181,16 +185,18 @@ internal fun AnalysisDonut(
                 }
             }
         }
-        IconButton(onClick = onNext, enabled = nextVisible) {
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = if (nextVisible) {
-                    stringResource(R.string.analysis_next_period_cd)
-                } else {
-                    null
-                },
-                tint = if (nextVisible) onSurface else Color.Transparent,
-            )
+        if (showNavigation) {
+            IconButton(onClick = onNext, enabled = nextVisible) {
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = if (nextVisible) {
+                        stringResource(R.string.analysis_next_period_cd)
+                    } else {
+                        null
+                    },
+                    tint = if (nextVisible) onSurface else Color.Transparent,
+                )
+            }
         }
     }
 }

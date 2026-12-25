@@ -238,11 +238,15 @@ private fun DebtSummaryAmount(
 internal fun DebtInitialsCircle(
     initials: String,
     circleSize: Dp = 32.dp,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
 ) {
+    val actualContainer = containerColor ?: MaterialTheme.colorScheme.secondaryContainer
+    val actualContent = contentColor ?: MaterialTheme.colorScheme.onSecondaryContainer
     Box(
         modifier = Modifier
             .size(circleSize)
-            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            .background(actualContainer, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -250,7 +254,7 @@ internal fun DebtInitialsCircle(
             fontSize = if (circleSize >= 40.dp) 16.sp else 13.sp,
             lineHeight = if (circleSize >= 40.dp) 20.sp else 16.sp,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = actualContent,
             maxLines = 1,
         )
     }

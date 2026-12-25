@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,8 +63,11 @@ import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.core.ledger.Direction
+import com.expeysi.core.ledger.LedgerMoney
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+private const val TabHistorySeparator = "|"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,6 +114,16 @@ internal fun BookReaderScreen(
     onOffset: () -> Unit,
     onOpenCounterpartyDebts: (UUID) -> Unit,
     onOffsetForParty: (UUID, UUID, UUID) -> Unit,
+    onOpenDebtHistory: () -> Unit,
+    onOpenDebtAnalytics: () -> Unit,
+    onConfirmOffset: (
+        firstDebtId: UUID,
+        firstAmount: LedgerMoney,
+        secondDebtId: UUID,
+        secondAmount: LedgerMoney,
+        onSuccess: () -> Unit,
+    ) -> Unit,
+    onRepayDebt: (UUID) -> Unit,
 ) {
     val catalog = family.catalog
     val activeBook = catalog.active.firstOrNull { it.id == bookId }
@@ -132,6 +146,7 @@ internal fun BookReaderScreen(
     var historyGroupTitle by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
     var historyCurrency by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
     var historyInitialDirectionName by rememberSaveable(bookId) { mutableStateOf("") }
+    var tabHistory by rememberSaveable(bookId) { mutableStateOf("") }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
     var books by remember { mutableStateOf(false) }
@@ -165,19 +180,54 @@ internal fun BookReaderScreen(
             historyVisit++
             historyCurrency = null
         }
+        if (target == HomeDestination.HOME) {
+            tabHistory = ""
+        } else if (target != tab) {
+            tabHistory = if (tabHistory.isEmpty()) {
+                tab.name
+            } else {
+                tabHistory + TabHistorySeparator + tab.name
+            }
+        }
         tab = target
+    }
+    fun goBackTab() {
+        val stack = tabHistory.split(TabHistorySeparator).filter { it.isNotBlank() }
+        val previousName = stack.lastOrNull()
+        if (previousName == null) {
+            tabHistory = ""
+            if (tab != HomeDestination.HOME) tab = HomeDestination.HOME
+            return
+        }
+        tabHistory = stack.dropLast(1).joinToString(TabHistorySeparator)
+        moreOpen = false
+        tab = HomeDestination.entries.firstOrNull { it.name == previousName } ?: HomeDestination.HOME
     }
     val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val historyCurrencyCode = historyCurrency ?: catalog.currency ?: catalog.currencies.firstOrNull().orEmpty()
     val transfersCurrencyCode = catalog.currency?.takeIf { it.isNotBlank() }
         ?: catalog.currencies.firstOrNull().orEmpty()
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    BackHandler(enabled = !home && drawer.isClosed) { navigate(HomeDestination.HOME) }
+    BackHandler(enabled = !home && drawer.isClosed) { goBackTab() }
     val moreContent: (@Composable () -> Unit)?
     if (!home && tab == HomeDestination.DEBTS && moreOpen) {
         moreContent = {
             DropdownMenu(expanded = true, onDismissRequest = { moreOpen = false }) {
                 DropdownMenuItem(
+                    text = { Text(stringResource(R.string.debt_analytics_title)) },
+                    onClick = {
+                        moreOpen = false
+                        onOpenDebtAnalytics()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.debt_history_title)) },
+                    onClick = {
+                        moreOpen = false
+                        onOpenDebtHistory()
+                    },
+                )
+                if (!readOnly) DropdownMenuItem(
                     text = { Text(stringResource(R.string.debts_offset_action)) },
                     onClick = {
                         moreOpen = false
@@ -195,6 +245,7 @@ internal fun BookReaderScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val errorText = error?.asString()
+    val offsetSavedText = stringResource(R.string.debts_offset_saved)
 
     LaunchedEffect(errorText) {
         if (errorText != null) {
@@ -232,7 +283,7 @@ internal fun BookReaderScreen(
                 onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
                 onBooks = { books = true },
                 onHistory = { navigate(HomeDestination.HISTORY) },
-                onMore = if (!home && tab == HomeDestination.DEBTS && !readOnly) ({ moreOpen = true }) else null,
+                onMore = if (!home && tab == HomeDestination.DEBTS) ({ moreOpen = true }) else null,
                 moreContent = moreContent,
                 searchActive = tab == HomeDestination.HISTORY && historySearchActive,
                 searchQuery = historySearchQuery,
@@ -275,11 +326,28 @@ internal fun BookReaderScreen(
                         else -> Unit
                     }
                 },
+                onCounterparties = if (!home && tab == HomeDestination.DEBTS && book != null) {
+                    { navigate(HomeDestination.COUNTERPARTIES) }
+                } else {
+                    null
+                },
             )
         },
         floatingActionButton = {
             if (home && book != null && !readOnly && !busy && catalog.bookLoaded) {
                 HomeActionButton(list) { adding = true }
+            } else if (book != null && !readOnly && !busy && dataReady && tab == HomeDestination.DEBTS) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddDebt,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.debts_add)) },
+                )
+            } else if (book != null && !readOnly && !busy && dataReady && tab == HomeDestination.COUNTERPARTIES) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddParty,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.parties_add)) },
+                )
             } else if (book != null && !readOnly && !busy && (tab == HomeDestination.ACCOUNTS || tab == HomeDestination.CATEGORIES)) {
                 FloatingActionButton(
                     onClick = { if (tab == HomeDestination.ACCOUNTS) onCreateAccount() else onCreateCategory() },
@@ -380,21 +448,35 @@ internal fun BookReaderScreen(
                         onRestore = onRestoreArchivedCategory,
                         onDelete = onDeleteCategory,
                     )
-                    HomeDestination.DEBTS -> DebtsTab(
-                        parties = catalog.parties,
-                        debts = catalog.debts,
-                        currency = catalog.currency,
-                        readOnly = readOnly,
-                        onAddDebt = onAddDebt,
-                        onAddParty = onAddParty,
-                        onOpenDebt = onOpenDebt,
-                        onOpenCounterparty = onOpenCounterpartyDebts,
-                        onOffsetForParty = onOffsetForParty,
-                        onEditParty = onEditParty,
-                        onArchiveParty = onArchiveParty,
-                        onRestoreParty = onRestoreParty,
-                        onDeleteParty = onDeleteParty,
-                    )
+                    HomeDestination.DEBTS -> if (dataReady) {
+                        DebtsScreen(
+                            debts = catalog.debts,
+                            parties = catalog.parties,
+                            preferredCurrency = catalog.currency,
+                            busy = busy,
+                            readOnly = readOnly,
+                            onOpenCounterparty = onOpenCounterpartyDebts,
+                            onRepayDebt = onRepayDebt,
+                            onOpenGeneralOffset = onOffset,
+                            onOpenDebtHistory = onOpenDebtHistory,
+                            onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
+                                onConfirmOffset(firstId, firstAmount, secondId, secondAmount) {
+                                    onSuccess()
+                                    snackbarScope.launch { snackbarHostState.showSnackbar(offsetSavedText) }
+                                }
+                            },
+                            errorText = errorText,
+                        )
+                    }
+                    HomeDestination.COUNTERPARTIES -> if (dataReady) {
+                        CounterpartiesScreen(
+                            parties = catalog.parties,
+                            debts = catalog.debts,
+                            preferredCurrency = catalog.currency,
+                            readOnly = readOnly,
+                            onOpenCounterparty = onOpenCounterpartyDebts,
+                        )
+                    }
                     HomeDestination.ANALYSIS -> {
                         val currency = catalog.currency
                         if (dataReady && currency != null) {

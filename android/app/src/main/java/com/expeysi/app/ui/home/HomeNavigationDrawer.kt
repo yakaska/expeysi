@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.StackedBarChart
@@ -139,6 +140,7 @@ internal enum class HomeDestination(val title: Int, val icon: ImageVector) {
     CATEGORIES(R.string.history_mode_categories, Icons.Outlined.Category),
     ACCOUNTS(R.string.home_accounts, Icons.Outlined.AccountBalanceWallet),
     DEBTS(R.string.references_debts_tab, Icons.Outlined.Handshake),
+    COUNTERPARTIES(R.string.debts_section_parties, Icons.Outlined.People),
 }
 
 @Composable
@@ -283,16 +285,20 @@ internal fun HomeNavigationDrawer(
                             DrawerSection(stringResource(R.string.drawer_section_reports))
                             DrawerLinks(
                                 selected, onNavigate, HomeDestination.HOME,
-                                HomeDestination.TRANSFERS, HomeDestination.DEBTS,
                             )
                             DrawerSectionDivider()
                             DrawerSection(stringResource(R.string.drawer_section_analytics))
-                            DrawerLinks(selected, onNavigate, HomeDestination.ANALYSIS, HomeDestination.COMPARISON)
+                            DrawerLinks(
+                                selected, onNavigate,
+                                HomeDestination.ANALYSIS, HomeDestination.COMPARISON,
+                                HomeDestination.DEBTS, HomeDestination.TRANSFERS,
+                            )
                             DrawerSectionDivider()
                             DrawerSection(stringResource(R.string.drawer_section_finance_management))
                             DrawerLinks(
                                 selected, onNavigate, HomeDestination.BOOKS, HomeDestination.ACCOUNTS,
                                 HomeDestination.CATEGORIES, HomeDestination.HISTORY,
+                                HomeDestination.COUNTERPARTIES,
                             )
                         } else {
                             DrawerSection(stringResource(R.string.drawer_section_finance_management))
@@ -881,8 +887,27 @@ private fun DrawerPreviewContent(expanded: Boolean, darkTheme: Boolean) {
                 HomeDestination.HOME,
                 {},
                 HomeDestination.HOME,
-                HomeDestination.TRANSFERS,
+            )
+            DrawerSectionDivider()
+            DrawerSection(stringResource(R.string.drawer_section_analytics))
+            DrawerLinks(
+                HomeDestination.HOME,
+                {},
+                HomeDestination.ANALYSIS,
+                HomeDestination.COMPARISON,
                 HomeDestination.DEBTS,
+                HomeDestination.TRANSFERS,
+            )
+            DrawerSectionDivider()
+            DrawerSection(stringResource(R.string.drawer_section_finance_management))
+            DrawerLinks(
+                HomeDestination.HOME,
+                {},
+                HomeDestination.BOOKS,
+                HomeDestination.ACCOUNTS,
+                HomeDestination.CATEGORIES,
+                HomeDestination.HISTORY,
+                HomeDestination.COUNTERPARTIES,
             )
             DrawerSectionDivider()
             DrawerSection(stringResource(R.string.drawer_section_preferences))

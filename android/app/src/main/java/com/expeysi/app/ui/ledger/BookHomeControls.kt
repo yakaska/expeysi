@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +68,7 @@ internal fun BookTopBar(
     currencyCode: String? = null,
     currencies: List<String> = emptyList(),
     onCurrency: (String) -> Unit = {},
+    onCounterparties: (() -> Unit)? = null,
 ) {
     TopAppBar(
         title = {
@@ -133,6 +135,12 @@ internal fun BookTopBar(
             if (!searchActive) {
                 if (home) IconButton(onClick = onHistory) {
                     Icon(Icons.Filled.History, stringResource(R.string.home_transaction_history))
+                }
+                if (onCounterparties != null) IconButton(onClick = onCounterparties) {
+                    Icon(
+                        Icons.Outlined.People,
+                        contentDescription = stringResource(R.string.debts_open_counterparties_cd),
+                    )
                 }
                 if (currencyCode != null) {
                     ReportCurrencyChip(

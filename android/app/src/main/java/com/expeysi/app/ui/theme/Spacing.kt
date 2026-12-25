@@ -32,6 +32,9 @@ object ExpeysiSpacing {
     /** Внутренний паддинг карточки. */
     val CardPadding = 16.dp
 
+    /** Зазор между связанными смысловыми группами внутри карточки. */
+    val CardGroupGap = 12.dp
+
     /** Нижний отступ прокручиваемого списка. */
     val ScreenBottom = 24.dp
 

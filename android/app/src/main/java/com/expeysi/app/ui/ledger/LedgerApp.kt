@@ -270,6 +270,79 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onOffsetForParty = { partyId, firstDebtId, secondDebtId ->
                         navController.navigate("book/$id/debt/offset/for/$partyId/$firstDebtId/$secondDebtId")
                     },
+                    onOpenDebtHistory = { navController.navigate("book/$id/debts/history") },
+                    onOpenDebtAnalytics = { navController.navigate("book/$id/debts/analytics") },
+                    onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
+                        viewModel.saveOffset(
+                            id,
+                            null,
+                            firstId,
+                            firstAmount,
+                            secondId,
+                            secondAmount,
+                            java.time.LocalDateTime.now(),
+                            "",
+                            { _ -> onSuccess() },
+                        )
+                    },
+                    onRepayDebt = { debtId ->
+                        navController.navigate("book/$id/debt/$debtId/repay")
+                    },
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debts/history?partyId={partyId}",
+            arguments = listOf(
+                navArgument("bookId") { type = NavType.StringType },
+                navArgument("partyId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val partyId = entry.arguments?.getString("partyId")?.toUuid()
+            val book = bookId?.let { wanted ->
+                family.catalog.active.firstOrNull { it.id == wanted }
+                    ?: family.catalog.archived.firstOrNull { it.id == wanted }
+            }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                DebtHistoryScreen(
+                    catalog = family.catalog,
+                    initialPartyId = partyId,
+                    onBack = ::back,
+                    onOpenDebt = { debtId ->
+                        navController.navigate("book/${book.id}/debt/$debtId")
+                    },
+                    readOnly = book.archived,
+                )
+            }
+        }
+        composable(
+            route = "book/{bookId}/debts/analytics",
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+        ) { entry ->
+            val family = currentFamily(viewModel) ?: return@composable
+            val bookId = entry.arguments?.getString("bookId")?.toUuid()
+            val book = bookId?.let { wanted ->
+                family.catalog.active.firstOrNull { it.id == wanted }
+                    ?: family.catalog.archived.firstOrNull { it.id == wanted }
+            }
+            if (book == null) {
+                EditUnavailable(family = family, id = bookId, onBack = ::back)
+            } else {
+                DebtAnalyticsScreen(
+                    catalog = family.catalog,
+                    initialCurrency = family.catalog.currency,
+                    onBack = ::back,
+                    onOpenCounterparty = { partyId ->
+                        navController.navigate("book/${book.id}/counterparty/$partyId/debts")
+                    },
                 )
             }
         }
@@ -955,6 +1028,8 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     ?: family.catalog.archived.firstOrNull { it.id == wanted }
             }
             val party = partyId?.let { wanted -> family.catalog.parties.firstOrNull { it.id == wanted } }
+            val busy by viewModel.busy.collectAsStateWithLifecycle()
+            val error by viewModel.error.collectAsStateWithLifecycle()
             when {
                 book == null -> EditUnavailable(family = family, id = bookId, onBack = ::back)
                 party == null -> LedgerUnavailableScreen(
@@ -982,6 +1057,29 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onOffsetForParty = { partyId, firstDebtId, secondDebtId ->
                         navController.navigate("book/${book.id}/debt/offset/for/$partyId/$firstDebtId/$secondDebtId")
                     },
+                    busy = busy,
+                    onRepayDebt = { debtId ->
+                        navController.navigate("book/${book.id}/debt/$debtId/repay")
+                    },
+                    onArchive = { viewModel.archiveParty(book.id, party.id) },
+                    onOpenDebtHistory = { selectedPartyId ->
+                        navController.navigate("book/${book.id}/debts/history?partyId=$selectedPartyId")
+                    },
+                    onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
+                        viewModel.saveOffset(
+                            book.id,
+                            null,
+                            firstId,
+                            firstAmount,
+                            secondId,
+                            secondAmount,
+                            java.time.LocalDateTime.now(),
+                            "",
+                            { _ -> onSuccess() },
+                        )
+                    },
+                    error = error,
+                    onClearError = viewModel::clearError,
                 )
             }
         }

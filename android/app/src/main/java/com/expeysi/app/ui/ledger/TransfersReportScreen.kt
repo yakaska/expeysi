@@ -943,50 +943,27 @@ private fun SummaryValue(
 private fun TransferFeeIndicator(feesMinor: Long, debitsMinor: Long, currency: String) {
     val financeColors = LocalFinanceColors.current
     val target = if (debitsMinor > 0L) (feesMinor.toFloat() / debitsMinor.toFloat()).coerceIn(0f, 1f) else 0f
-    val animatedFee by animateFloatAsState(targetValue = target, animationSpec = tween(260), label = "transferFeeShare")
     val creditsMinor = (debitsMinor - feesMinor).coerceAtLeast(0L)
     val barDescription = stringResource(
         R.string.transfers_bar_cd,
         homeMoney(creditsMinor, currency),
         homeMoney(feesMinor, currency),
     )
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .semantics { contentDescription = barDescription },
-    ) {
-        val radius = size.height / 2f
-        drawRoundRect(
-            color = financeColors.fee.copy(alpha = 0.16f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-        )
-        if (feesMinor <= 0L) {
-            drawRoundRect(
-                color = financeColors.income,
-                size = size,
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-            )
-        } else {
-            val minFeeWidth = 8.dp.toPx()
-            val gapWidth = 2.dp.toPx()
-            val feeWidth = (size.width * animatedFee).coerceAtLeast(minFeeWidth).coerceAtMost(size.width)
-            val creditWidth = (size.width - feeWidth - gapWidth).coerceAtLeast(0f)
-            if (creditWidth > 0f) {
-                drawRoundRect(
-                    color = financeColors.income,
-                    size = androidx.compose.ui.geometry.Size(creditWidth, size.height),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                )
-            }
-            drawRoundRect(
-                color = financeColors.fee,
-                topLeft = Offset(size.width - feeWidth, 0f),
-                size = androidx.compose.ui.geometry.Size(feeWidth, size.height),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-            )
-        }
-    }
+    // Прежний вид полосы комиссий: доходная часть слева, комиссия справа с
+    // минимальной видимой шириной 8dp, зазором 2dp и подложкой цвета комиссии.
+    SegmentedAmountIndicator(
+        leadingFraction = 1f - target,
+        trailingFraction = target,
+        leadingColor = financeColors.income,
+        trailingColor = financeColors.fee,
+        height = 6.dp,
+        minTrailingWidth = 8.dp,
+        gap = 2.dp,
+        trackColor = financeColors.fee.copy(alpha = 0.16f),
+        contentDescription = barDescription,
+        animationLabel = "transferFeeShare",
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
