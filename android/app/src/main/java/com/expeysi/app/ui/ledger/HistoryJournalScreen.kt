@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
@@ -26,11 +27,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -381,6 +386,7 @@ internal fun HistoryJournalScreen(
                                 label = accountsChipLabel,
                                 active = appliedAccounts.isNotEmpty(),
                                 onClick = { sheet = HistoryFilterSheet.ACCOUNTS },
+                                leadingIcon = Icons.Outlined.AccountBalanceWallet,
                             )
                         }
                         if (pager.currentPage == 0) {
@@ -388,6 +394,7 @@ internal fun HistoryJournalScreen(
                                 label = categoriesChipLabel,
                                 active = appliedCategories.isNotEmpty(),
                                 onClick = { sheet = HistoryFilterSheet.CATEGORIES },
+                                leadingIcon = Icons.Outlined.Category,
                             )
                         }
                     }
@@ -493,6 +500,7 @@ private fun HistoryFilterChip(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
+    leadingIcon: ImageVector? = null,
 ) {
     FilterChip(
         selected = active,
@@ -500,30 +508,40 @@ private fun HistoryFilterChip(
         label = {
             Text(
                 text = label,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 160.dp),
             )
         },
-        leadingIcon = if (active) {
+        leadingIcon = leadingIcon?.let { icon ->
             {
                 Icon(
-                    Icons.Filled.Check,
+                    imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
             }
-        } else {
-            null
         },
         trailingIcon = {
             Icon(
-                Icons.Filled.ArrowDropDown,
+                Icons.Outlined.ExpandMore,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
         },
-        modifier = Modifier.height(32.dp),
+        shape = CircleShape,
+        border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = Modifier.heightIn(min = 32.dp),
     )
 }
 

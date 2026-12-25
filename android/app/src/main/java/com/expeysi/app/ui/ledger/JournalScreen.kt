@@ -66,10 +66,19 @@ internal fun JournalScreen(
                         it.id.toString(),
                         it.name,
                         if (it.archived) stringResource(R.string.account_archived_badge) else it.currency,
+                        iconKey = it.iconKey,
+                        colorKey = it.colorKey,
                     )
                 }
             } else {
-                catalog.categories.map { LedgerChoice(it.id.toString(), it.name) }
+                catalog.categories.map {
+                    LedgerChoice(
+                        it.id.toString(),
+                        it.name,
+                        iconKey = it.iconKey,
+                        colorKey = it.colorKey,
+                    )
+                }
             }
             LedgerChoiceDialog(
                 title = stringResource(if (accounts) R.string.home_accounts else R.string.history_mode_categories),

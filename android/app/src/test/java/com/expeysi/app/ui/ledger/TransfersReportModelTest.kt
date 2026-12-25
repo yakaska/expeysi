@@ -299,7 +299,7 @@ class TransfersReportModelTest {
     }
 
     @Test
-    fun `opposite routes are ordered without crossing`() {
+    fun `opposite routes share one order and cross naturally`() {
         val a = UUID.randomUUID()
         val b = UUID.randomUUID()
         val layout = computeTransferSankeyLayout(
@@ -313,42 +313,168 @@ class TransfersReportModelTest {
             nodeBarWidth = 5f,
             gap = 24f,
         )
-        val sourceIndex = layout.sourceNodes.withIndex().associate { (index, node) -> node.accountId to index }
-        val targetIndex = layout.targetNodes.withIndex().associate { (index, node) -> node.accountId to index }
+        val sourceOrder = layout.sourceNodes.map { it.accountId }
+        val targetOrder = layout.targetNodes.map { it.accountId }
+        assertEquals(sourceOrder, targetOrder)
+        assertEquals(sourceOrder, layout.accountOrder)
         val ab = layout.flows.first { it.id == "ab" }
         val ba = layout.flows.first { it.id == "ba" }
-        val sourceDelta = sourceIndex.getValue(ab.sourceAccountId) - sourceIndex.getValue(ba.sourceAccountId)
-        val targetDelta = targetIndex.getValue(ab.targetAccountId) - targetIndex.getValue(ba.targetAccountId)
-        assertTrue(sourceDelta * targetDelta >= 0)
+        fun centerY(flow: TransferSankeyFlowGeometry, t: Float): Float {
+            val sourceCenter = (flow.sourceTop + flow.sourceBottom) / 2f
+            val targetCenter = (flow.targetTop + flow.targetBottom) / 2f
+            return cubicBezier(t, sourceCenter, sourceCenter, targetCenter, targetCenter)
+        }
+        val leftDelta = centerY(ab, 0.25f) - centerY(ba, 0.25f)
+        val rightDelta = centerY(ab, 0.75f) - centerY(ba, 0.75f)
+        assertTrue(leftDelta * rightDelta < 0f)
     }
 
     @Test
-    fun `minimum flow thickness keeps tiny route tappable`() {
-        val a = UUID.randomUUID()
-        val b = UUID.randomUUID()
-        val c = UUID.randomUUID()
+    fun `sankey shares one stable order for two to ten accounts`() {
+        listOf(2, 3, 5, 10).forEach { count ->
+            val accounts = List(count) { UUID.randomUUID() }
+            val pairs = linkedSetOf<Pair<Int, Int>>()
+            for (i in 0 until count) {
+                pairs += i to (i + 1) % count
+                if (i % 2 == 0 || count == 2) pairs += (i + 1) % count to i
+                if (count >= 3) {
+                    pairs += i to (i + 2) % count
+                    if (i % 3 == 0) pairs += (i + 2) % count to i
+                }
+            }
+            val flows = pairs.mapIndexed { index, (from, to) ->
+                TransferSankeyFlowInput(
+                    id = "flow-$index",
+                    sourceAccountId = accounts[from],
+                    targetAccountId = accounts[to],
+                    amountMinor = (index + 1) * 70L + from * 11L + to * 5L,
+                )
+            }
+            fun compute() = computeTransferSankeyLayout(
+                flows = flows,
+                width = 320f,
+                height = 640f,
+                labelAreaWidth = 80f,
+                nodeBarWidth = 5f,
+                gap = 24f,
+            )
+            val layout = compute()
+            val sourceOrder = layout.sourceNodes.map { it.accountId }
+            val targetOrder = layout.targetNodes.map { it.accountId }
+            assertEquals(layout.accountOrder.filter { it in sourceOrder.toSet() }, sourceOrder)
+            assertEquals(layout.accountOrder.filter { it in targetOrder.toSet() }, targetOrder)
+            assertEquals(
+                sourceOrder.filter { it in targetOrder.toSet() },
+                targetOrder.filter { it in sourceOrder.toSet() },
+            )
+            assertEquals(count, layout.accountOrder.size)
+            val again = compute()
+            assertEquals(layout.sourceNodes, again.sourceNodes)
+            assertEquals(layout.targetNodes, again.targetNodes)
+            assertEquals(layout.flows, again.flows)
+            val ratios = layout.flows.map { it.thickness / it.amountMinor.toFloat() }
+            ratios.forEach { assertEquals(ratios.first(), it, ratios.first() * 0.001f + 0.0001f) }
+            layout.sourceNodes.forEach { node ->
+                val slices = layout.flows
+                    .filter { it.sourceAccountId == node.accountId }
+                    .sortedBy { it.sourceTop }
+                assertEquals(node.top, slices.first().sourceTop, 0.01f)
+                assertEquals(node.top + node.height, slices.last().sourceBottom, 0.05f)
+                slices.zipWithNext().forEach { (first, second) ->
+                    assertEquals(first.sourceBottom, second.sourceTop, 0.01f)
+                }
+            }
+            layout.targetNodes.forEach { node ->
+                val slices = layout.flows
+                    .filter { it.targetAccountId == node.accountId }
+                    .sortedBy { it.targetTop }
+                assertEquals(node.top, slices.first().targetTop, 0.01f)
+                assertEquals(node.top + node.height, slices.last().targetBottom, 0.05f)
+            }
+        }
+    }
+
+    @Test
+    fun `sankey labels avoid overlap and hidden ones appear when selected`() {
+        val accounts = List(4) { UUID.randomUUID() }
+        val flows = buildList {
+            accounts.indices.forEach { from ->
+                accounts.indices.forEach { to ->
+                    if (from != to) {
+                        add(TransferSankeyFlowInput("$from-$to", accounts[from], accounts[to], 100L))
+                    }
+                }
+            }
+        }
         val layout = computeTransferSankeyLayout(
-            flows = listOf(
-                TransferSankeyFlowInput("large", a, b, 10_000L),
-                TransferSankeyFlowInput("tiny", a, c, 1L),
-            ),
+            flows = flows,
             width = 320f,
-            height = 260f,
+            height = 120f,
             labelAreaWidth = 80f,
             nodeBarWidth = 5f,
             gap = 24f,
-            minFlowThickness = 8f,
         )
-        val large = layout.flows.first { it.id == "large" }
-        val tiny = layout.flows.first { it.id == "tiny" }
-        assertEquals(8f, tiny.thickness, 0.05f)
-        assertTrue(large.thickness > tiny.thickness)
-        val hit = hitTestTransferSankeyFlow(
+        fun overlaps(
+            first: TransferSankeyLabelPlacement,
+            second: TransferSankeyLabelPlacement,
+        ): Boolean =
+            first.left < second.left + second.width &&
+                second.left < first.left + first.width &&
+                first.top < second.top + second.height &&
+                second.top < first.top + first.height
+        fun place(selectedFlowId: String? = null) = placeTransferSankeyLabels(
             layout = layout,
-            x = tiny.sourceX + 2f,
-            y = (tiny.sourceTop + tiny.sourceBottom) / 2f,
-            slop = 2f,
+            labelWidth = 96f,
+            labelHeight = 22f,
+            horizontalPadding = 2f,
+            margin = 2f,
+            selectedFlowId = selectedFlowId,
         )
-        assertEquals("tiny", hit?.id)
+        val labels = place()
+        assertEquals(labels, place())
+        assertTrue(labels.isNotEmpty())
+        assertTrue(labels.size < layout.flows.size)
+        labels.forEachIndexed { index, first ->
+            labels.drop(index + 1).forEach { second -> assertFalse(overlaps(first, second)) }
+        }
+        val hidden = layout.flows.first { flow -> labels.none { it.flowId == flow.id } }
+        val selected = place(selectedFlowId = hidden.id)
+        assertTrue(selected.any { it.flowId == hidden.id })
+        selected.forEachIndexed { index, first ->
+            selected.drop(index + 1).forEach { second -> assertFalse(overlaps(first, second)) }
+        }
+    }
+
+    @Test
+    fun `selected edge flow label is clamped into the chart`() {
+        val a = UUID.randomUUID()
+        val b = UUID.randomUUID()
+        val c = UUID.randomUUID()
+        val d = UUID.randomUUID()
+        val layout = computeTransferSankeyLayout(
+            flows = listOf(
+                TransferSankeyFlowInput("ab", a, b, 100L),
+                TransferSankeyFlowInput("ba", b, a, 100L),
+                TransferSankeyFlowInput("dc", d, c, 1L),
+            ),
+            width = 320f,
+            height = 132f,
+            labelAreaWidth = 80f,
+            nodeBarWidth = 5f,
+            gap = 24f,
+        )
+        fun place(selectedFlowId: String? = null) = placeTransferSankeyLabels(
+            layout = layout,
+            labelWidth = 96f,
+            labelHeight = 22f,
+            horizontalPadding = 2f,
+            margin = 2f,
+            selectedFlowId = selectedFlowId,
+        )
+        assertTrue(place().none { it.flowId == "dc" })
+        val selected = place(selectedFlowId = "dc")
+        val edge = selected.firstOrNull { it.flowId == "dc" }
+        assertTrue(edge != null)
+        assertTrue(edge!!.top >= 0f && edge.top + edge.height <= layout.height + 0.001f)
     }
 }

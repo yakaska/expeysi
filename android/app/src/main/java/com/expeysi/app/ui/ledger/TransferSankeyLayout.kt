@@ -39,16 +39,28 @@ internal data class TransferSankeyLayout(
     val sourceBarX: Float,
     val targetBarX: Float,
     val nodeBarWidth: Float,
+    /** Единый порядок счетов: обе колонки используют его без перестановки. */
+    val accountOrder: List<UUID>,
     val sourceNodes: List<TransferSankeyNode>,
     val targetNodes: List<TransferSankeyNode>,
     val flows: List<TransferSankeyFlowGeometry>,
 )
 
+/** Прямоугольник подписи суммы, размещённый на свободном участке кривой потока. */
+internal data class TransferSankeyLabelPlacement(
+    val flowId: String,
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+)
+
 /**
- * Чистая геометрия двухколоночной Sankey-диаграммы. Толщина каждого потока
- * использует единый линейный коэффициент по всей диаграмме; высота узла равна
- * сумме толщин его потоков. Подписи вынесены в Compose-слой, поэтому маленькие
- * потоки не получают искусственную минимальную толщину.
+ * Чистая геометрия двухколоночной Sankey-диаграммы. Обе колонки используют
+ * единый детерминированный порядок счетов, поэтому встречные переводы
+ * пересекаются естественно. Толщина каждого потока рассчитана по одному
+ * линейному коэффициенту; высота узла равна сумме толщин его потоков.
+ * Минимальной толщины у потоков нет, а подписи вынесены в Compose-слой.
  */
 internal fun computeTransferSankeyLayout(
     flows: List<TransferSankeyFlowInput>,
@@ -57,7 +69,6 @@ internal fun computeTransferSankeyLayout(
     labelAreaWidth: Float,
     nodeBarWidth: Float,
     gap: Float,
-    minFlowThickness: Float = 0f,
 ): TransferSankeyLayout {
     if (flows.isEmpty() || width <= 0f || height <= 0f) {
         return TransferSankeyLayout(
@@ -66,58 +77,52 @@ internal fun computeTransferSankeyLayout(
             sourceBarX = labelAreaWidth,
             targetBarX = width - labelAreaWidth - nodeBarWidth,
             nodeBarWidth = nodeBarWidth,
+            accountOrder = emptyList(),
             sourceNodes = emptyList(),
             targetNodes = emptyList(),
             flows = emptyList(),
         )
     }
-    val sourceTotals = flows.groupBy { it.sourceAccountId }
-        .mapValues { (_, rows) -> rows.sumOf { it.amountMinor } }
-    val targetTotals = flows.groupBy { it.targetAccountId }
-        .mapValues { (_, rows) -> rows.sumOf { it.amountMinor } }
-    var sourceOrder = sourceTotals.entries
-        .sortedWith(compareByDescending<Map.Entry<UUID, Long>> { it.value }.thenBy { it.key.toString() })
-        .map { it.key }
-    var targetOrder = targetTotals.entries
-        .sortedWith(compareByDescending<Map.Entry<UUID, Long>> { it.value }.thenBy { it.key.toString() })
-        .map { it.key }
+    val sourceIds = flows.mapTo(mutableSetOf()) { it.sourceAccountId }
+    val targetIds = flows.mapTo(mutableSetOf()) { it.targetAccountId }
 
-    // Barycentric ordering: несколько проходов снижают число пересечений,
-    // но зависят только от данных диаграммы, не от выбранного потока.
-    repeat(BARYCENTRIC_PASSES) {
-        val sourceIndex = sourceOrder.withIndex().associate { (index, id) -> id to index }
-        targetOrder = targetOrder.sortedWith(
-            compareBy<UUID> { id ->
-                targetBarycenter(id, flows, sourceIndex)
-            }.thenByDescending { targetTotals.getValue(it) }.thenBy { it.toString() },
-        )
-        val targetIndex = targetOrder.withIndex().associate { (index, id) -> id to index }
-        sourceOrder = sourceOrder.sortedWith(
-            compareBy<UUID> { id ->
-                sourceBarycenter(id, flows, targetIndex)
-            }.thenByDescending { sourceTotals.getValue(it) }.thenBy { it.toString() },
-        )
+    // Единый порядок для обеих колонок: суммарный оборот счёта, затем UUID.
+    // Минимизация пересечений намеренно не выполняется: направления переводов
+    // должны читаться по диаграмме, даже если ленты при этом пересекаются.
+    val accountTotals = mutableMapOf<UUID, Long>()
+    flows.forEach { flow ->
+        val amount = flow.amountMinor.coerceAtLeast(0L)
+        accountTotals.merge(flow.sourceAccountId, amount, Long::plus)
+        accountTotals.merge(flow.targetAccountId, amount, Long::plus)
     }
+    val accountOrder = accountTotals.entries
+        .sortedWith(
+            compareByDescending<Map.Entry<UUID, Long>> { it.value }
+                .thenBy { it.key.toString() },
+        )
+        .map { it.key }
+    val sourceOrder = accountOrder.filter { it in sourceIds }
+    val targetOrder = accountOrder.filter { it in targetIds }
 
     val maxNodes = max(sourceOrder.size, targetOrder.size)
     val usableFlowHeight = (height - gap * (maxNodes - 1).coerceAtLeast(0)).coerceAtLeast(1f)
-    val scale = solveFlowScale(
-        amounts = flows.map { it.amountMinor },
-        usableHeight = usableFlowHeight,
-        minThickness = minFlowThickness.coerceAtLeast(0f),
-    )
+    val totalAmount = flows.sumOf { it.amountMinor.coerceAtLeast(0L).toDouble() }
+    // Один коэффициент на все потоки: без минимальной толщины и отдельной
+    // нормализации по колонкам, иначе финансовые пропорции искажаются.
+    val scale = if (totalAmount > 0.0) (usableFlowHeight / totalAmount).toFloat() else 0f
     fun thickness(flow: TransferSankeyFlowInput): Float =
-        max(flow.amountMinor * scale, minFlowThickness.coerceAtLeast(0f))
+        flow.amountMinor.coerceAtLeast(0L).toFloat() * scale
     val sourceHeights = sourceOrder.map { sourceId ->
-        flows.filter { it.sourceAccountId == sourceId }.sumOf { thickness(it).toDouble() }.toFloat()
+        flows.filter { it.sourceAccountId == sourceId }
+            .sumOf { thickness(it).toDouble() }.toFloat()
     }
     val targetHeights = targetOrder.map { targetId ->
-        flows.filter { it.targetAccountId == targetId }.sumOf { thickness(it).toDouble() }.toFloat()
+        flows.filter { it.targetAccountId == targetId }
+            .sumOf { thickness(it).toDouble() }.toFloat()
     }
     val sourceNodes = placeNodes(sourceOrder, sourceHeights, height, gap)
     val targetNodes = placeNodes(targetOrder, targetHeights, height, gap)
-    val sourceIndex = sourceOrder.withIndex().associate { (index, id) -> id to index }
-    val targetIndex = targetOrder.withIndex().associate { (index, id) -> id to index }
+    val accountRank = accountOrder.withIndex().associate { (index, id) -> id to index }
     val sourceById = sourceNodes.associateBy { it.accountId }
     val targetById = targetNodes.associateBy { it.accountId }
 
@@ -125,7 +130,7 @@ internal fun computeTransferSankeyLayout(
     val targetSlices = mutableMapOf<String, Pair<Float, Float>>()
     sourceNodes.forEach { node ->
         val rows = flows.filter { it.sourceAccountId == node.accountId }
-            .sortedBy { targetIndex.getValue(it.targetAccountId) }
+            .sortedBy { accountRank.getValue(it.targetAccountId) }
         var used = node.top
         rows.forEach { flow ->
             val flowThickness = thickness(flow)
@@ -135,7 +140,7 @@ internal fun computeTransferSankeyLayout(
     }
     targetNodes.forEach { node ->
         val rows = flows.filter { it.targetAccountId == node.accountId }
-            .sortedBy { sourceIndex.getValue(it.sourceAccountId) }
+            .sortedBy { accountRank.getValue(it.sourceAccountId) }
         var used = node.top
         rows.forEach { flow ->
             val flowThickness = thickness(flow)
@@ -147,26 +152,24 @@ internal fun computeTransferSankeyLayout(
     val targetX = width - labelAreaWidth - nodeBarWidth
     val geometry = flows
         .sortedWith(
-            compareBy<TransferSankeyFlowInput> { sourceIndex.getValue(it.sourceAccountId) }
-                .thenBy { targetIndex.getValue(it.targetAccountId) }
+            compareBy<TransferSankeyFlowInput> { accountRank.getValue(it.sourceAccountId) }
+                .thenBy { accountRank.getValue(it.targetAccountId) }
                 .thenBy { it.id },
         )
         .map { flow ->
             val sourceSlice = sourceSlices.getValue(flow.id)
             val targetSlice = targetSlices.getValue(flow.id)
-            val sourceNode = sourceById.getValue(flow.sourceAccountId)
-            val targetNode = targetById.getValue(flow.targetAccountId)
             TransferSankeyFlowGeometry(
                 id = flow.id,
                 sourceAccountId = flow.sourceAccountId,
                 targetAccountId = flow.targetAccountId,
                 amountMinor = flow.amountMinor,
                 sourceX = sourceX,
-                sourceTop = sourceSlice.first.coerceIn(sourceNode.top, sourceNode.top + sourceNode.height),
-                sourceBottom = sourceSlice.second.coerceIn(sourceNode.top, sourceNode.top + sourceNode.height),
+                sourceTop = sourceSlice.first,
+                sourceBottom = sourceSlice.second,
                 targetX = targetX,
-                targetTop = targetSlice.first.coerceIn(targetNode.top, targetNode.top + targetNode.height),
-                targetBottom = targetSlice.second.coerceIn(targetNode.top, targetNode.top + targetNode.height),
+                targetTop = targetSlice.first,
+                targetBottom = targetSlice.second,
             )
         }
     return TransferSankeyLayout(
@@ -175,63 +178,11 @@ internal fun computeTransferSankeyLayout(
         sourceBarX = labelAreaWidth,
         targetBarX = width - labelAreaWidth - nodeBarWidth,
         nodeBarWidth = nodeBarWidth,
+        accountOrder = accountOrder,
         sourceNodes = sourceNodes,
         targetNodes = targetNodes,
         flows = geometry,
     )
-}
-
-private const val BARYCENTRIC_PASSES = 4
-
-private fun solveFlowScale(
-    amounts: List<Long>,
-    usableHeight: Float,
-    minThickness: Float,
-): Float {
-    val totalAmount = amounts.sumOf { it }.toDouble()
-    if (totalAmount <= 0.0) return 0f
-    var low = 0.0
-    var high = usableHeight / totalAmount
-    repeat(40) {
-        val mid = (low + high) / 2.0
-        val totalThickness = amounts.sumOf { amount ->
-            max(amount * mid, minThickness.toDouble())
-        }
-        if (totalThickness > usableHeight) high = mid else low = mid
-    }
-    return ((low + high) / 2.0).toFloat()
-}
-
-private fun targetBarycenter(
-    targetId: UUID,
-    flows: List<TransferSankeyFlowInput>,
-    sourceIndex: Map<UUID, Int>,
-): Float {
-    var weighted = 0f
-    var total = 0L
-    flows.forEach { flow ->
-        if (flow.targetAccountId != targetId) return@forEach
-        val index = sourceIndex[flow.sourceAccountId] ?: return@forEach
-        weighted += index * flow.amountMinor.toFloat()
-        total += flow.amountMinor
-    }
-    return if (total > 0L) weighted / total.toFloat() else Float.MAX_VALUE
-}
-
-private fun sourceBarycenter(
-    sourceId: UUID,
-    flows: List<TransferSankeyFlowInput>,
-    targetIndex: Map<UUID, Int>,
-): Float {
-    var weighted = 0f
-    var total = 0L
-    flows.forEach { flow ->
-        if (flow.sourceAccountId != sourceId) return@forEach
-        val index = targetIndex[flow.targetAccountId] ?: return@forEach
-        weighted += index * flow.amountMinor.toFloat()
-        total += flow.amountMinor
-    }
-    return if (total > 0L) weighted / total.toFloat() else Float.MAX_VALUE
 }
 
 private fun placeNodes(
@@ -248,6 +199,107 @@ private fun placeNodes(
         node
     }
 }
+
+/**
+ * Жадно размещает подписи сумм вдоль кривых потоков. Кандидат — место, где
+ * прямоугольник подписи не пересекает уже занятые подписи и не выходит за
+ * границы диаграммы. Если места нет, подпись скрывается; выбранный поток
+ * получает приоритет и показывается всегда.
+ */
+internal fun placeTransferSankeyLabels(
+    layout: TransferSankeyLayout,
+    labelWidth: Float,
+    labelHeight: Float,
+    horizontalPadding: Float = 0f,
+    margin: Float = 0f,
+    selectedFlowId: String? = null,
+): List<TransferSankeyLabelPlacement> {
+    if (layout.flows.isEmpty() || labelWidth <= 0f || labelHeight <= 0f) return emptyList()
+    val orderedFlows = if (selectedFlowId == null) {
+        layout.flows
+    } else {
+        layout.flows.sortedBy { it.id != selectedFlowId }
+    }
+    val step = (labelHeight / 2f).coerceAtLeast(1f)
+    val placed = mutableListOf<TransferSankeyLabelPlacement>()
+    orderedFlows.forEach { flow ->
+        val firstLeft = flow.sourceX + horizontalPadding
+        val lastLeft = flow.targetX - horizontalPadding - labelWidth
+        val clampVertically = flow.id == selectedFlowId
+        if (lastLeft < firstLeft) {
+            if (clampVertically) {
+                labelPlacement(layout, flow, firstLeft, labelWidth, labelHeight, clampVertically = true)
+                    ?.let(placed::add)
+            }
+            return@forEach
+        }
+        var left = firstLeft
+        var chosen: TransferSankeyLabelPlacement? = null
+        while (true) {
+            val candidate = labelPlacement(
+                layout,
+                flow,
+                left,
+                labelWidth,
+                labelHeight,
+                clampVertically = clampVertically,
+            )
+            if (candidate != null && placed.none { overlaps(it, candidate, margin) }) {
+                chosen = candidate
+                break
+            }
+            if (left >= lastLeft) break
+            left = min(left + step, lastLeft)
+        }
+        if (chosen != null) {
+            placed += chosen
+        } else if (clampVertically) {
+            // Подпись выбранного потока важнее остальных и показывается всегда.
+            labelPlacement(layout, flow, firstLeft, labelWidth, labelHeight, clampVertically = true)
+                ?.let(placed::add)
+        }
+    }
+    return placed
+}
+
+private fun labelPlacement(
+    layout: TransferSankeyLayout,
+    flow: TransferSankeyFlowGeometry,
+    left: Float,
+    width: Float,
+    height: Float,
+    clampVertically: Boolean = false,
+): TransferSankeyLabelPlacement? {
+    val centerX = left + width / 2f
+    val t = solveBezierT(centerX, flow.sourceX, flow.targetX)
+    val sourceCenter = (flow.sourceTop + flow.sourceBottom) / 2f
+    val targetCenter = (flow.targetTop + flow.targetBottom) / 2f
+    val centerY = cubicBezier(t, sourceCenter, sourceCenter, targetCenter, targetCenter)
+    val rawTop = centerY - height / 2f
+    val top = if (clampVertically) {
+        rawTop.coerceIn(0f, (layout.height - height).coerceAtLeast(0f))
+    } else {
+        if (rawTop < 0f || rawTop + height > layout.height) return null
+        rawTop
+    }
+    return TransferSankeyLabelPlacement(
+        flowId = flow.id,
+        left = left,
+        top = top,
+        width = width,
+        height = height,
+    )
+}
+
+private fun overlaps(
+    first: TransferSankeyLabelPlacement,
+    second: TransferSankeyLabelPlacement,
+    margin: Float,
+): Boolean =
+    first.left < second.left + second.width + margin &&
+        second.left < first.left + first.width + margin &&
+        first.top < second.top + second.height + margin &&
+        second.top < first.top + first.height + margin
 
 /** Попадание пальца в плавную ленту потока; увеличивает зону выбора, не толщину. */
 internal fun hitTestTransferSankeyFlow(

@@ -314,6 +314,8 @@ internal fun TransfersReportScreen(
                 it.id.toString(),
                 it.name,
                 if (it.archived) stringResource(R.string.account_archived_badge) else it.currency,
+                iconKey = it.iconKey,
+                colorKey = it.colorKey,
             )
         }
         LedgerChoiceDialog(
@@ -1272,7 +1274,6 @@ private fun TransferSankeyChart(
     val sourceCount = remember(flows) { flows.map { it.sourceAccountId }.distinct().size }
     val targetCount = remember(flows) { flows.map { it.targetAccountId }.distinct().size }
     val maxNodes = max(sourceCount, targetCount).coerceAtLeast(1)
-    val minFlowThicknessDp = 22.dp
     val nodeGapDp = 24.dp
     val chartHeight = maxOf(
         128.dp,
@@ -1280,12 +1281,12 @@ private fun TransferSankeyChart(
         (flows.size * 22).dp + nodeGapDp * (maxNodes - 1).coerceAtLeast(0),
     )
     val unselectedAlpha by animateFloatAsState(
-        targetValue = if (selection == null) 0.32f else 0.10f,
+        targetValue = if (selection == null) 0.42f else 0.10f,
         animationSpec = tween(220),
         label = "sankeyUnselectedAlpha",
     )
     val selectedAlpha by animateFloatAsState(
-        targetValue = if (selection == null) 0.32f else 0.86f,
+        targetValue = if (selection == null) 0.42f else 0.86f,
         animationSpec = tween(220),
         label = "sankeySelectedAlpha",
     )
@@ -1312,8 +1313,8 @@ private fun TransferSankeyChart(
         val labelHeightPx = with(density) { labelHeightDp.toPx() }
         val labelWidthPx = with(density) { 96.dp.toPx() }
         val flowLabelHeightPx = with(density) { 22.dp.toPx() }
-        val minFlowThicknessPx = with(density) { minFlowThicknessDp.toPx() }
         val labelHorizontalPaddingPx = with(density) { 2.dp.toPx() }
+        val flowLabelGapPx = with(density) { 2.dp.toPx() }
         val layout = remember(
             flowInputs,
             widthPx,
@@ -1321,7 +1322,6 @@ private fun TransferSankeyChart(
             labelAreaPx,
             nodeBarWidthPx,
             gapPx,
-            minFlowThicknessPx,
         ) {
             computeTransferSankeyLayout(
                 flows = flowInputs,
@@ -1330,7 +1330,42 @@ private fun TransferSankeyChart(
                 labelAreaWidth = labelAreaPx,
                 nodeBarWidth = nodeBarWidthPx,
                 gap = gapPx,
-                minFlowThickness = minFlowThicknessPx,
+            )
+        }
+        val selectedFlowId = (selection as? TransferChartSelection.Flow)?.let {
+            transferFlowId(it.sourceAccountId, it.targetAccountId)
+        }
+        // Базовый порядок отрисовки не зависит от выделения; выбранный поток
+        // каждый раз переносится в конец списка и рисуется поверх остальных.
+        val flowDrawOrder = remember(layout, selectedFlowId) {
+            if (selectedFlowId == null) {
+                layout.flows
+            } else {
+                layout.flows.filter { it.id != selectedFlowId } +
+                    layout.flows.filter { it.id == selectedFlowId }
+            }
+        }
+        val flowLeftPx = layout.sourceBarX + layout.nodeBarWidth
+        val flowRightPx = layout.targetBarX
+        val flowLabelWidthPx = min(
+            labelWidthPx,
+            (flowRightPx - flowLeftPx - labelHorizontalPaddingPx * 2f).coerceAtLeast(0f),
+        )
+        val flowLabelPlacements = remember(
+            layout,
+            flowLabelWidthPx,
+            flowLabelHeightPx,
+            labelHorizontalPaddingPx,
+            flowLabelGapPx,
+            selectedFlowId,
+        ) {
+            placeTransferSankeyLabels(
+                layout = layout,
+                labelWidth = flowLabelWidthPx,
+                labelHeight = flowLabelHeightPx,
+                horizontalPadding = labelHorizontalPaddingPx,
+                margin = flowLabelGapPx,
+                selectedFlowId = selectedFlowId,
             )
         }
         Canvas(
@@ -1349,7 +1384,7 @@ private fun TransferSankeyChart(
                 },
         ) {
             val progress = reveal.value
-            layout.flows.forEach { flow ->
+            flowDrawOrder.forEach { flow ->
                 val source = accounts[flow.sourceAccountId]
                 val color = CategoryPalette.color(source?.colorKey.orEmpty())
                 val selected = when (val current = selection) {
@@ -1401,47 +1436,47 @@ private fun TransferSankeyChart(
                 )
             }
         }
-        layout.flows.forEach { flow ->
-            val aggregate = flowsById[flow.id] ?: return@forEach
-            val availableWidth = flow.targetX - flow.sourceX - labelHorizontalPaddingPx * 2f
-            if (availableWidth > 0f) {
-                val actualLabelWidth = min(labelWidthPx, availableWidth)
-                val sourceCenter = (flow.sourceTop + flow.sourceBottom) / 2f
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (flow.sourceX + labelHorizontalPaddingPx).toInt(),
-                                (sourceCenter - flowLabelHeightPx / 2f).toInt(),
-                            )
-                        }
-                        .width(with(density) { actualLabelWidth.toDp() })
-                        .height(22.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start,
-                    ) {
-                        Text(
-                            text = homeMoney(flow.amountMinor, aggregate.currency),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(ExpeysiSpacing.TinyGap))
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(12.dp),
+        val orderedFlowLabels = if (selectedFlowId == null) {
+            flowLabelPlacements
+        } else {
+            flowLabelPlacements.sortedBy { it.flowId == selectedFlowId }
+        }
+        orderedFlowLabels.forEach { placement ->
+            val aggregate = flowsById[placement.flowId] ?: return@forEach
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            placement.left.toInt(),
+                            placement.top.toInt(),
                         )
                     }
+                    .width(with(density) { placement.width.toDp() })
+                    .height(with(density) { placement.height.toDp() }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    Text(
+                        text = homeMoney(aggregate.volumeMinor, aggregate.currency),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(ExpeysiSpacing.TinyGap))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(12.dp),
+                    )
                 }
             }
         }
