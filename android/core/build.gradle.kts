@@ -19,5 +19,7 @@ kotlin {
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.jagged.scrypt)
+    testImplementation(libs.conscrypt.jvm)
     testImplementation(libs.junit)
 }

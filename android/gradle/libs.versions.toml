@@ -25,6 +25,8 @@ coroutinesPlayServices = "1.10.2"
 ktlint = "14.2.0"
 
 [libraries]
+jagged-scrypt = { module = "com.exceptionfactory.jagged:jagged-scrypt", version = "1.0.0" }
+conscrypt-jvm = { module = "org.conscrypt:conscrypt-openjdk-uber", version = "2.5.2" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.8.1" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutinesPlayServices" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
