@@ -1,31 +1,43 @@
 package com.expeysi.app.ui.history
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -34,22 +46,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.ui.common.DateRangePickerDialog
+import com.expeysi.app.ui.motion.MotionChipLabel
+import com.expeysi.app.ui.motion.motionChevron
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 /** Метка периода истории: День / Неделя / … / Всё время. */
 internal fun HistoryPeriod.labelRes(): Int = when (this) {
@@ -64,90 +89,220 @@ internal fun HistoryPeriod.labelRes(): Int = when (this) {
 
 private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy")
 
-private data class PeriodSheetOption(
-    val label: String,
-    val selected: Boolean,
-    val onClick: () -> Unit,
+private const val SelectionMs = 150
+
+private val quickPeriods = listOf(
+    HistoryPeriod.DAY, HistoryPeriod.WEEK, HistoryPeriod.MONTH,
+    HistoryPeriod.QUARTER, HistoryPeriod.HALF_YEAR, HistoryPeriod.YEAR,
 )
 
-/**
- * Шторка выбора периода, одинаковая для отчётов и анализа:
- * скользящие периоды и произвольный диапазон дат.
- */
+/** Общая шторка периода. Дополнительные настройки отчёта размещаются после диапазона. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PeriodPickerSheet(
     period: HistoryPeriod,
     customRange: DateRangeFilter?,
     onPeriodSelected: (HistoryPeriod) -> Unit,
-    onRangeSelected: (LocalDate, LocalDate) -> Unit,
+    onRangeSelected: ((LocalDate, LocalDate) -> Unit)?,
     onDismiss: () -> Unit,
+    availablePeriods: Collection<HistoryPeriod> = HistoryPeriod.entries,
+    initialStart: LocalDate? = customRange?.startLocalDate(),
+    initialEnd: LocalDate? = customRange?.endLocalDate(),
+    extraContent: (@Composable () -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState()
-    var showRangePicker by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var showRangePicker by rememberSaveable { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            try {
+                sheetState.hide()
+            } finally {
+                closing = false
+                if (!sheetState.isVisible) onDismiss()
+            }
+        }
+    }
+    val choose: (HistoryPeriod) -> Unit = { value ->
+        if (!closing) {
+            onPeriodSelected(value)
+            close()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Text(
-            text = stringResource(R.string.period_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            HistoryPeriod.entries.forEach { value ->
-                val label = stringResource(value.labelRes())
-                val selected = customRange == null && period == value
-                PeriodOptionRow(
-                    label = label,
-                    selected = selected,
-                    onClick = {
-                        onPeriodSelected(value)
-                        onDismiss()
-                    },
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = ExpeysiSpacing.ScreenHorizontal).padding(bottom = 16.dp),
+        ) {
+            Text(
+                stringResource(R.string.period_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            val presets = quickPeriods.filter { it in availablePeriods }
+            val all = HistoryPeriod.ALL in availablePeriods
+            if (presets.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                PeriodGrid(presets, period.takeIf { customRange == null }, choose)
+                if (all || onRangeSelected != null) {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (all) {
+                PeriodAction(
+                    label = stringResource(R.string.period_all),
+                    selected = customRange == null && period == HistoryPeriod.ALL,
+                    onClick = { choose(HistoryPeriod.ALL) },
                 )
             }
-            PeriodOptionRow(
-                label = stringResource(R.string.period_custom_range),
-                selected = customRange != null,
-                onClick = { showRangePicker = true },
-            )
+            if (onRangeSelected != null) {
+                PeriodAction(
+                    label = stringResource(R.string.common_date_range),
+                    selected = customRange != null,
+                    rangeAction = true,
+                    subtitle = customRange?.let { rangeLabel(it) },
+                    onClick = { if (!closing) showRangePicker = true },
+                )
+            }
+            extraContent?.invoke()
         }
-        if (showRangePicker) {
+        if (showRangePicker && onRangeSelected != null) {
             DateRangePickerDialog(
-                initialStart = customRange?.startLocalDate(),
-                initialEnd = customRange?.endLocalDate(),
+                initialStart = initialStart,
+                initialEnd = initialEnd,
                 onConfirm = onRangeSelected,
-                onDismiss = onDismiss,
+                onDismiss = {
+                    showRangePicker = false
+                    close()
+                },
             )
         }
     }
 }
 
-/** Пункт выбора периода с галочкой у выбранного значения. */
 @Composable
-private fun PeriodOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = {
+private fun PeriodGrid(
+    periods: List<HistoryPeriod>,
+    selected: HistoryPeriod?,
+    onSelect: (HistoryPeriod) -> Unit,
+) {
+    val labels = periods.map { stringResource(it.labelRes()) }
+    val style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widest = remember(labels, style, measurer, density) {
+        labels.maxOf { measurer.measure(it, style, softWrap = false).size.width }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = ExpeysiSpacing.InnerGap
+        val minWidth = with(density) { widest.toDp() } + 12.dp
+        val columns = if (maxWidth >= minWidth * 3 + gap * 2) 3 else 2
+        val colors = MaterialTheme.colorScheme
+        Column(Modifier.selectableGroup()) {
+            periods.indices.chunked(columns).forEach { indices ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    indices.forEach { index ->
+                        val value = periods[index]
+                        val active = selected == value
+                        val press = remember { MutableInteractionSource() }
+                        val fill by animateColorAsState(
+                            if (active) colors.secondaryContainer else colors.surfaceContainerHighest,
+                            ExpeysiMotion.standard(SelectionMs),
+                            label = "PeriodFill",
+                        )
+                        val ink by animateColorAsState(
+                            if (active) colors.onSecondaryContainer else colors.onSurface,
+                            ExpeysiMotion.standard(SelectionMs),
+                            label = "PeriodLabel",
+                        )
+                        // Визуальная высота 40 dp, область нажатия 48 dp.
+                        Box(
+                            Modifier.weight(1f)
+                                .selectable(
+                                    selected = active,
+                                    interactionSource = press,
+                                    indication = null,
+                                    role = Role.RadioButton,
+                                ) { onSelect(value) }
+                                .padding(vertical = 4.dp)
+                                .clip(CircleShape)
+                                .background(fill)
+                                .indication(press, LocalIndication.current)
+                                .heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(labels[index], color = ink, style = style, textAlign = TextAlign.Center)
+                        }
+                    }
+                    repeat(columns - indices.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeriodAction(
+    label: String,
+    selected: Boolean,
+    rangeAction: Boolean = false,
+    subtitle: String? = null,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(
+        if (selected) colors.primary.copy(alpha = 0.15f) else Color.Transparent,
+        ExpeysiMotion.standard(SelectionMs),
+        label = "PeriodAction",
+    )
+    val iconColor = if (selected) colors.primary else colors.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+            .background(fill).selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            if (rangeAction) Icons.Outlined.CalendarToday else Icons.Filled.AllInclusive,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(24.dp),
+        )
+        Column(Modifier.weight(1f)) {
             Text(
                 label,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (selected) colors.primary else colors.onSurface,
             )
-        },
-        trailingContent = {
-            if (selected) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = stringResource(R.string.period_selected_cd),
-                )
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-        },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+        }
+        if (rangeAction) {
+            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = iconColor)
+        } else {
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn(ExpeysiMotion.enter(SelectionMs)) + scaleIn(ExpeysiMotion.enter(SelectionMs)),
+                exit = fadeOut(ExpeysiMotion.exit(SelectionMs)),
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary)
+            }
+        }
+    }
 }
 
 /** Триггер-карточка отчётов: текущий выбор периода и открытие шторки. */
@@ -176,6 +331,7 @@ fun PeriodSelector(
         onNext = onNext,
         previousEnabled = previousEnabled,
         nextEnabled = nextEnabled,
+        expanded = showSheet,
     )
     if (showSheet) {
         PeriodPickerSheet(
@@ -203,8 +359,10 @@ internal fun PeriodFilterChip(
     onNext: (() -> Unit)? = null,
     previousEnabled: Boolean = true,
     nextEnabled: Boolean = true,
+    expanded: Boolean = false,
 ) {
     val pickLabel = stringResource(R.string.period_pick_cd)
+    val periodPress = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -225,10 +383,9 @@ internal fun PeriodFilterChip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onPrevious != null) {
-                IconButton(
+                PeriodArrow(
                     onClick = onPrevious,
                     enabled = previousEnabled,
-                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         Icons.Outlined.ChevronLeft,
@@ -239,37 +396,53 @@ internal fun PeriodFilterChip(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .clickable(onClickLabel = pickLabel, onClick = onClick)
-                    .padding(horizontal = ExpeysiSpacing.CompactGap),
+                    .heightIn(min = 48.dp)
+                    .clickable(
+                        interactionSource = periodPress,
+                        indication = null,
+                        onClickLabel = pickLabel,
+                        onClick = onClick,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
+                Box(
+                    Modifier.matchParentSize()
+                        .padding(vertical = 8.dp)
+                        .clip(CircleShape)
+                        .indication(periodPress, LocalIndication.current),
+                )
                 Row(
+                    modifier = Modifier.padding(horizontal = ExpeysiSpacing.CompactGap),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Text(
+                    MotionChipLabel(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
-                    )
+                    ) { currentLabel ->
+                        Text(
+                            text = currentLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Spacer(Modifier.width(ExpeysiSpacing.TinyGap))
                     Icon(
                         Icons.Filled.ArrowDropDown,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .motionChevron(expanded),
                     )
                 }
             }
             if (onNext != null) {
-                IconButton(
+                PeriodArrow(
                     onClick = onNext,
                     enabled = nextEnabled,
-                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         Icons.Outlined.ChevronRight,
@@ -277,6 +450,34 @@ internal fun PeriodFilterChip(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Индикация ограничена высотой плашки, область нажатия остаётся 48 dp. */
+@Composable
+private fun PeriodArrow(enabled: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(
+                interactionSource = press,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(8.dp)
+            .clip(CircleShape)
+            .indication(press, LocalIndication.current),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides
+                if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        ) {
+            icon()
         }
     }
 }

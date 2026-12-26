@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
+import com.expeysi.app.ui.motion.motionAnimateItem
+import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.util.UUID
 
@@ -95,6 +97,10 @@ internal fun CounterpartiesScreen(
     val canReset = query.isNotBlank() || filter != CounterpartyListFilter.ALL
     val onlyArchived = parties.isNotEmpty() && parties.all { it.archived } &&
         query.isBlank() && filter == CounterpartyListFilter.ALL
+    val itemsReady = rememberMotionItemsReady(
+        contextKey = listOf(listState, filter, query.trim(), parties.isEmpty()),
+        ready = parties.isNotEmpty(),
+    )
 
     LazyColumn(
         state = listState,
@@ -158,6 +164,7 @@ internal fun CounterpartiesScreen(
                     isFirst = index == 0,
                     isLast = index == visibleItems.lastIndex,
                     onClick = { onOpenCounterparty(item.partyId) },
+                    modifier = motionAnimateItem(itemsReady),
                 )
             }
         } else {
@@ -189,6 +196,7 @@ private fun CounterpartyListRow(
     isFirst: Boolean,
     isLast: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(
         topStart = if (isFirst) 24.dp else 0.dp,
@@ -205,7 +213,7 @@ private fun CounterpartyListRow(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer),

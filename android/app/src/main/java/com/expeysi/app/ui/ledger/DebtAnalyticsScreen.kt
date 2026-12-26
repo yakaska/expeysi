@@ -1,6 +1,6 @@
 package com.expeysi.app.ui.ledger
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -86,6 +87,9 @@ import com.expeysi.app.ui.analysis.AnalysisDonut
 import com.expeysi.app.ui.common.RuDates
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.history.rangeLabel
+import com.expeysi.app.ui.motion.AnimatedFinancialAmount
+import com.expeysi.app.ui.motion.MotionExpandable
+import com.expeysi.app.ui.motion.fadeThrough
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
@@ -486,30 +490,21 @@ private fun DebtAnalyticsModeControl(
     onMode: (DebtAnalyticsMode) -> Unit,
 ) {
     val modes = DebtAnalyticsMode.entries
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        modes.forEach { value ->
-            AnalysisTypePill(
-                label = stringResource(
-                    when (value) {
-                        DebtAnalyticsMode.STRUCTURE -> R.string.debt_analytics_mode_structure
-                        DebtAnalyticsMode.DYNAMICS -> R.string.debt_analytics_mode_dynamics
-                    },
-                ),
-                selected = mode == value,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                onClick = { onMode(value) },
-                ensureTouchTarget = true,
+    AnalysisTypePillGroup(
+        labels = modes.map { value ->
+            stringResource(
+                when (value) {
+                    DebtAnalyticsMode.STRUCTURE -> R.string.debt_analytics_mode_structure
+                    DebtAnalyticsMode.DYNAMICS -> R.string.debt_analytics_mode_dynamics
+                },
             )
-        }
-    }
+        },
+        selectedIndex = modes.indexOf(mode),
+        onSelect = { index -> onMode(modes[index]) },
+        modifier = Modifier.fillMaxWidth(),
+        ensureTouchTarget = true,
+        fillHeight = true,
+    )
 }
 
 @Composable
@@ -611,14 +606,16 @@ private fun DebtAnalyticsBalanceCard(
             )
         } else {
             Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
-            FinanceAutoSizeMoneyText(
-                text = signedHomeMoney(snapshot.netMinor, currency),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 34.sp,
-                minFontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeightRatio = 40f / 34f,
-            )
+            AnimatedFinancialAmount(text = signedHomeMoney(snapshot.netMinor, currency)) { value ->
+                FinanceAutoSizeMoneyText(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxFontSize = 34.sp,
+                    minFontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeightRatio = 40f / 34f,
+                )
+            }
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
             Text(
                 text = explanation,
@@ -682,14 +679,16 @@ private fun DebtAnalyticsSideTotal(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-        FinanceAutoSizeMoneyText(
-            text = amountText,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 21.sp,
-            minFontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeightRatio = 28f / 21f,
-        )
+        AnimatedFinancialAmount(text = amountText) { value ->
+            FinanceAutoSizeMoneyText(
+                text = value,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 21.sp,
+                minFontSize = 9.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeightRatio = 28f / 21f,
+            )
+        }
     }
 }
 
@@ -736,6 +735,7 @@ private fun DebtAnalyticsDonutCard(
             onCenterClick = {},
             modifier = Modifier.fillMaxWidth(),
             showNavigation = false,
+            ids = listOf("receivable", "payable"),
         )
         Text(
             text = stringResource(R.string.debt_analytics_net_balance),
@@ -944,11 +944,7 @@ internal fun DebtDynamicsSection(
             selectedIndex = selectedPoint?.let { selectedIndex },
             onSelectIndex = onSelectIndex,
         )
-        AnimatedVisibility(
-            visible = selectedPoint != null,
-            enter = fadeIn(tween(200)) + expandVertically(tween(200)),
-            exit = fadeOut(tween(200)) + shrinkVertically(tween(200)),
-        ) {
+        MotionExpandable(visible = selectedPoint != null) {
             selectedPoint?.let { point ->
                 DebtChartSelectionDetails(point = point, currency = currency)
             }
@@ -992,6 +988,7 @@ private fun DebtDynamicsChartCard(
     // Жест живёт дольше одной композиции: всегда вызываем актуальный обработчик
     // выбора, даже если состояние периода пересоздано при том же числе точек.
     val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val locale = Locale.getDefault()
     val labelIndices = remember(points) {
         when {
@@ -1034,115 +1031,136 @@ private fun DebtDynamicsChartCard(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(4.dp))
-        Canvas(
+        AnimatedContent(
+            targetState = points,
+            contentKey = { snapshot -> snapshot.map { it.date } to currency },
+            transitionSpec = { fadeThrough() },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp)
-                .semantics { contentDescription = chartDescription }
-                .pointerInput(points.size) {
-                    detectTapGestures { offset ->
-                        currentOnSelectIndex(nearestDynamicsIndex(offset.x, size.width.toFloat(), points.size))
+                .semantics { contentDescription = chartDescription },
+            label = "debtDynamicsChart",
+        ) { chartPoints ->
+            val snapshotMax = remember(chartPoints) {
+                maxOf(
+                    chartPoints.maxOfOrNull { maxOf(it.receivableMinor, it.payableMinor) } ?: 0L,
+                    1L,
+                )
+            }
+            // Во время Fade Through старый набор ещё виден, но уже не принимает жесты.
+            val interactive = chartPoints == points
+            val gestureModifier = if (interactive) {
+                Modifier
+                    .pointerInput(chartPoints.size) {
+                        detectTapGestures { offset ->
+                            currentOnSelectIndex(
+                                nearestDynamicsIndex(offset.x, size.width.toFloat(), chartPoints.size),
+                            )
+                        }
                     }
-                }
-                .pointerInput(points.size) {
-                    detectDragGestures { change, _ ->
-                        currentOnSelectIndex(nearestDynamicsIndex(change.position.x, size.width.toFloat(), points.size))
-                        change.consume()
+                    .pointerInput(chartPoints.size) {
+                        detectDragGestures { change, _ ->
+                            currentOnSelectIndex(
+                                nearestDynamicsIndex(change.position.x, size.width.toFloat(), chartPoints.size),
+                            )
+                            change.consume()
+                        }
                     }
-                },
-        ) {
-            val count = points.size
-            val width = size.width
-            val height = size.height
-            val gridColor = outline.copy(alpha = 0.45f)
-            for (line in 0..3) {
-                val y = height * line / 3f
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, y),
-                    end = Offset(width, y),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            }
-            val xFor: (Int) -> Float = { index ->
-                if (count == 1) width / 2f else width * index.toFloat() / (count - 1).toFloat()
-            }
-            val yFor: (Long) -> Float = { value ->
-                val share = (value.toDouble() / chartMax.toDouble()).toFloat().coerceIn(0f, 1f)
-                height * (1f - share)
-            }
-            val incomePath = Path()
-            val expensePath = Path()
-            val incomeFill = Path()
-            points.forEachIndexed { index, point ->
-                val x = xFor(index)
-                val incomeY = yFor(point.receivableMinor)
-                val expenseY = yFor(point.payableMinor)
-                if (index == 0) {
-                    incomePath.moveTo(x, incomeY)
-                    expensePath.moveTo(x, expenseY)
-                    incomeFill.moveTo(x, height)
-                    incomeFill.lineTo(x, incomeY)
-                } else {
-                    incomePath.lineTo(x, incomeY)
-                    expensePath.lineTo(x, expenseY)
-                    incomeFill.lineTo(x, incomeY)
-                }
-            }
-            incomeFill.lineTo(xFor(count - 1), height)
-            incomeFill.close()
-            drawPath(path = incomeFill, color = financeColors.income.copy(alpha = 0.10f))
-            if (count > 1) {
-                drawPath(
-                    path = incomePath,
-                    color = financeColors.income,
-                    style = Stroke(
-                        width = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
-                drawPath(
-                    path = expensePath,
-                    color = financeColors.expense,
-                    style = Stroke(
-                        width = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
             } else {
-                val point = points[0]
-                drawCircle(
-                    color = financeColors.income,
-                    radius = 4.dp.toPx(),
-                    center = Offset(xFor(0), yFor(point.receivableMinor)),
-                )
-                drawCircle(
-                    color = financeColors.expense,
-                    radius = 4.dp.toPx(),
-                    center = Offset(xFor(0), yFor(point.payableMinor)),
-                )
+                Modifier
             }
-            if (selectedIndex != null && selectedIndex in points.indices) {
-                val point = points[selectedIndex]
-                val x = xFor(selectedIndex)
-                drawLine(
-                    color = onSurfaceVariant.copy(alpha = 0.6f),
-                    start = Offset(x, 0f),
-                    end = Offset(x, height),
-                    strokeWidth = 1.dp.toPx(),
-                )
-                val markers = listOf(
-                    point.receivableMinor to financeColors.income,
-                    point.payableMinor to financeColors.expense,
-                )
-                markers.forEach { (value, color) ->
-                    val center = Offset(x, yFor(value))
-                    drawCircle(color = cardColor, radius = 6.dp.toPx(), center = center)
-                    drawCircle(color = color, radius = 4.dp.toPx(), center = center)
-                }
-            }
+            Spacer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(gestureModifier)
+                    .drawWithCache {
+                        val count = chartPoints.size
+                        val width = size.width
+                        val height = size.height
+                        val gridColor = outline.copy(alpha = 0.45f)
+                        val gridYs = List(4) { line -> height * line / 3f }
+                        val xFor: (Int) -> Float = { index ->
+                            if (count == 1) width / 2f else width * index.toFloat() / (count - 1).toFloat()
+                        }
+                        val yFor: (Long) -> Float = { value ->
+                            val share = (value.toDouble() / snapshotMax.toDouble()).toFloat().coerceIn(0f, 1f)
+                            height * (1f - share)
+                        }
+                        val incomePath = Path()
+                        val expensePath = Path()
+                        val incomeFill = Path()
+                        chartPoints.forEachIndexed { index, point ->
+                            val x = xFor(index)
+                            val incomeY = yFor(point.receivableMinor)
+                            val expenseY = yFor(point.payableMinor)
+                            if (index == 0) {
+                                incomePath.moveTo(x, incomeY)
+                                expensePath.moveTo(x, expenseY)
+                                incomeFill.moveTo(x, height)
+                                incomeFill.lineTo(x, incomeY)
+                            } else {
+                                incomePath.lineTo(x, incomeY)
+                                expensePath.lineTo(x, expenseY)
+                                incomeFill.lineTo(x, incomeY)
+                            }
+                        }
+                        incomeFill.lineTo(xFor(count - 1), height)
+                        incomeFill.close()
+                        val centers = chartPoints.mapIndexed { index, point ->
+                            val x = xFor(index)
+                            Offset(x, yFor(point.receivableMinor)) to Offset(x, yFor(point.payableMinor))
+                        }
+                        val chartStroke = Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        )
+                        onDrawBehind {
+                            gridYs.forEach { y ->
+                                drawLine(
+                                    color = gridColor,
+                                    start = Offset(0f, y),
+                                    end = Offset(width, y),
+                                    strokeWidth = 1.dp.toPx(),
+                                )
+                            }
+                            drawPath(path = incomeFill, color = financeColors.income.copy(alpha = 0.10f))
+                            if (count > 1) {
+                                drawPath(path = incomePath, color = financeColors.income, style = chartStroke)
+                                drawPath(path = expensePath, color = financeColors.expense, style = chartStroke)
+                            } else {
+                                val center = centers[0]
+                                drawCircle(
+                                    color = financeColors.income,
+                                    radius = 4.dp.toPx(),
+                                    center = center.first,
+                                )
+                                drawCircle(
+                                    color = financeColors.expense,
+                                    radius = 4.dp.toPx(),
+                                    center = center.second,
+                                )
+                            }
+                            val selected = currentSelectedIndex
+                            if (interactive && selected != null && selected in centers.indices) {
+                                val center = centers[selected]
+                                drawLine(
+                                    color = onSurfaceVariant.copy(alpha = 0.6f),
+                                    start = Offset(center.first.x, 0f),
+                                    end = Offset(center.first.x, height),
+                                    strokeWidth = 1.dp.toPx(),
+                                )
+                                listOf(
+                                    center.first to financeColors.income,
+                                    center.second to financeColors.expense,
+                                ).forEach { (pointCenter, color) ->
+                                    drawCircle(color = cardColor, radius = 6.dp.toPx(), center = pointCenter)
+                                    drawCircle(color = color, radius = 4.dp.toPx(), center = pointCenter)
+                                }
+                            }
+                        }
+                    },
+            )
         }
         Row(
             modifier = Modifier

@@ -334,6 +334,183 @@ internal fun cubicBezier(t: Float, p0: Float, p1: Float, p2: Float, p3: Float): 
     return u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3
 }
 
+internal data class TransferSankeyFlowBlend(
+    val id: String,
+    val sourceAccountId: UUID,
+    val targetAccountId: UUID,
+    val amountMinor: Long,
+    val fromIndex: Int?,
+    val toIndex: Int?,
+    val sourceNodeIndex: Int,
+    val targetNodeIndex: Int,
+)
+
+internal data class TransferSankeyBlendPlan(
+    val from: TransferSankeyLayout,
+    val to: TransferSankeyLayout,
+    val flows: List<TransferSankeyFlowBlend>,
+)
+
+/**
+ * План совместимого перехода: порядок и состав узлов с обеих сторон должны
+ * совпадать. Потоки сопоставляются по id один раз, без пересчёта на кадр.
+ */
+internal fun planTransferSankeyBlend(
+    from: TransferSankeyLayout,
+    to: TransferSankeyLayout,
+): TransferSankeyBlendPlan? {
+    if (from.sourceNodes.map { it.accountId } != to.sourceNodes.map { it.accountId }) return null
+    if (from.targetNodes.map { it.accountId } != to.targetNodes.map { it.accountId }) return null
+    val sourceIndices = from.sourceNodes.withIndex().associate { (index, node) -> node.accountId to index }
+    val targetIndices = from.targetNodes.withIndex().associate { (index, node) -> node.accountId to index }
+    val fromIndices = from.flows.withIndex().associate { (index, flow) -> flow.id to index }
+    val toIndices = to.flows.withIndex().associate { (index, flow) -> flow.id to index }
+    val entries = buildList {
+        from.flows.forEachIndexed { fromIndex, flow ->
+            add(
+                TransferSankeyFlowBlend(
+                    id = flow.id,
+                    sourceAccountId = flow.sourceAccountId,
+                    targetAccountId = flow.targetAccountId,
+                    amountMinor = to.flows.getOrNull(toIndices[flow.id] ?: -1)?.amountMinor ?: flow.amountMinor,
+                    fromIndex = fromIndex,
+                    toIndex = toIndices[flow.id],
+                    sourceNodeIndex = sourceIndices.getValue(flow.sourceAccountId),
+                    targetNodeIndex = targetIndices.getValue(flow.targetAccountId),
+                ),
+            )
+        }
+        to.flows.forEachIndexed { toIndex, flow ->
+            if (flow.id !in fromIndices) {
+                add(
+                    TransferSankeyFlowBlend(
+                        id = flow.id,
+                        sourceAccountId = flow.sourceAccountId,
+                        targetAccountId = flow.targetAccountId,
+                        amountMinor = flow.amountMinor,
+                        fromIndex = null,
+                        toIndex = toIndex,
+                        sourceNodeIndex = sourceIndices.getValue(flow.sourceAccountId),
+                        targetNodeIndex = targetIndices.getValue(flow.targetAccountId),
+                    ),
+                )
+            }
+        }
+    }
+    return TransferSankeyBlendPlan(from = from, to = to, flows = entries)
+}
+
+internal fun blendTransferSankeyLayout(
+    plan: TransferSankeyBlendPlan,
+    fraction: Float,
+): TransferSankeyLayout {
+    val f = fraction.coerceIn(0f, 1f)
+    fun mix(start: Float, end: Float): Float = start + (end - start) * f
+    val from = plan.from
+    val to = plan.to
+    val sourceNodes = from.sourceNodes.mapIndexed { index, startNode ->
+        val endNode = to.sourceNodes[index]
+        TransferSankeyNode(
+            accountId = endNode.accountId,
+            top = mix(startNode.top, endNode.top),
+            height = mix(startNode.height, endNode.height),
+        )
+    }
+    val targetNodes = from.targetNodes.mapIndexed { index, startNode ->
+        val endNode = to.targetNodes[index]
+        TransferSankeyNode(
+            accountId = endNode.accountId,
+            top = mix(startNode.top, endNode.top),
+            height = mix(startNode.height, endNode.height),
+        )
+    }
+    val sourceX = mix(from.sourceBarX + from.nodeBarWidth, to.sourceBarX + to.nodeBarWidth)
+    val targetX = mix(from.targetBarX, to.targetBarX)
+    val flows = plan.flows.map { entry ->
+        val startFlow = entry.fromIndex?.let { from.flows[it] }
+        val endFlow = entry.toIndex?.let { to.flows[it] }
+        val geometry = if (startFlow != null && endFlow != null) {
+            TransferSankeyFlowGeometry(
+                id = entry.id,
+                sourceAccountId = entry.sourceAccountId,
+                targetAccountId = entry.targetAccountId,
+                amountMinor = entry.amountMinor,
+                sourceX = mix(startFlow.sourceX, endFlow.sourceX),
+                sourceTop = mix(startFlow.sourceTop, endFlow.sourceTop),
+                sourceBottom = mix(startFlow.sourceBottom, endFlow.sourceBottom),
+                targetX = mix(startFlow.targetX, endFlow.targetX),
+                targetTop = mix(startFlow.targetTop, endFlow.targetTop),
+                targetBottom = mix(startFlow.targetBottom, endFlow.targetBottom),
+            )
+        } else if (startFlow != null) {
+            val fromSource = from.sourceNodes[entry.sourceNodeIndex]
+            val toSource = to.sourceNodes[entry.sourceNodeIndex]
+            val fromTarget = from.targetNodes[entry.targetNodeIndex]
+            val toTarget = to.targetNodes[entry.targetNodeIndex]
+            val currentSourceTop = mix(fromSource.top, toSource.top)
+            val currentTargetTop = mix(fromTarget.top, toTarget.top)
+            TransferSankeyFlowGeometry(
+                id = entry.id,
+                sourceAccountId = entry.sourceAccountId,
+                targetAccountId = entry.targetAccountId,
+                amountMinor = entry.amountMinor,
+                sourceX = sourceX,
+                sourceTop = currentSourceTop + (startFlow.sourceTop - fromSource.top),
+                sourceBottom = currentSourceTop + (startFlow.sourceBottom - fromSource.top),
+                targetX = targetX,
+                targetTop = currentTargetTop + (startFlow.targetTop - fromTarget.top),
+                targetBottom = currentTargetTop + (startFlow.targetBottom - fromTarget.top),
+            )
+        } else {
+            val fromSource = from.sourceNodes[entry.sourceNodeIndex]
+            val toSource = to.sourceNodes[entry.sourceNodeIndex]
+            val fromTarget = from.targetNodes[entry.targetNodeIndex]
+            val toTarget = to.targetNodes[entry.targetNodeIndex]
+            val currentSourceTop = mix(fromSource.top, toSource.top)
+            val currentTargetTop = mix(fromTarget.top, toTarget.top)
+            val newFlow = requireNotNull(endFlow)
+            TransferSankeyFlowGeometry(
+                id = entry.id,
+                sourceAccountId = entry.sourceAccountId,
+                targetAccountId = entry.targetAccountId,
+                amountMinor = entry.amountMinor,
+                sourceX = sourceX,
+                sourceTop = currentSourceTop + (newFlow.sourceTop - toSource.top),
+                sourceBottom = currentSourceTop + (newFlow.sourceBottom - toSource.top),
+                targetX = targetX,
+                targetTop = currentTargetTop + (newFlow.targetTop - toTarget.top),
+                targetBottom = currentTargetTop + (newFlow.targetBottom - toTarget.top),
+            )
+        }
+        geometry
+    }
+    return TransferSankeyLayout(
+        width = mix(from.width, to.width),
+        height = mix(from.height, to.height),
+        sourceBarX = mix(from.sourceBarX, to.sourceBarX),
+        targetBarX = mix(from.targetBarX, to.targetBarX),
+        nodeBarWidth = mix(from.nodeBarWidth, to.nodeBarWidth),
+        accountOrder = to.accountOrder,
+        sourceNodes = sourceNodes,
+        targetNodes = targetNodes,
+        flows = flows,
+    )
+}
+
+internal fun interpolateTransferSankeyAlphas(
+    from: Map<String, Float>,
+    to: Map<String, Float>,
+    fraction: Float,
+    ids: Collection<String>,
+): Map<String, Float> {
+    val f = fraction.coerceIn(0f, 1f)
+    return ids.associateWith { id ->
+        val start = from[id] ?: 0f
+        val end = to[id] ?: 0f
+        start + (end - start) * f
+    }
+}
+
 private fun solveBezierT(x: Float, start: Float, end: Float): Float {
     if (end <= start) return 0f
     val mid = (start + end) / 2f

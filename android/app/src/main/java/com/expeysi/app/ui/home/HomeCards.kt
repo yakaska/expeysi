@@ -1,16 +1,12 @@
 package com.expeysi.app.ui.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -90,10 +86,16 @@ import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.ledger.AnalysisTypePill
+import com.expeysi.app.ui.ledger.AnalysisTypePillGroup
 import com.expeysi.app.ui.ledger.FinanceAutoSizeMoneyText
 import com.expeysi.app.ui.ledger.ReportCurrencyChip
 import com.expeysi.app.ui.ledger.homeMoney
 import com.expeysi.app.ui.ledger.signedHomeMoney
+import com.expeysi.app.ui.motion.AnimatedFinancialAmount
+import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
+import com.expeysi.app.ui.motion.MotionExpandable
+import com.expeysi.app.ui.motion.motionChevron
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
@@ -102,6 +104,7 @@ import kotlin.math.abs
 internal data class HomeAccount(val id: String, val name: String, val iconKey: String, val colorKey: String, val amount: String, val negative: Boolean)
 internal data class HomeExpense(val id: String, val name: String, val iconKey: String, val colorKey: String, val amountMinor: Long, val count: Int?)
 internal data class HomeTotal(val text: String, val negative: Boolean)
+private data class HomeAnimatedAmount(val text: String, val style: TextStyle, val color: Color)
 
 private const val MINUS_SIGN = "\u2212"
 
@@ -157,7 +160,12 @@ internal fun BalanceHero(
     HomeCard(
         modifier = modifier,
         shape = DashboardCardShape,
-        contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
+        contentPadding = PaddingValues(
+            start = ExpeysiSpacing.CardPadding,
+            top = ExpeysiSpacing.CardPadding,
+            end = ExpeysiSpacing.CardPadding,
+            bottom = if (accounts.size > BalanceCard.COLLAPSED_LIMIT) 0.dp else ExpeysiSpacing.CardPadding,
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -190,15 +198,17 @@ internal fun BalanceHero(
         }
         if (!hasHeaderControl) Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
         totals.forEach { total ->
-            FinanceAutoSizeMoneyText(
-                text = total.text,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 36.sp,
-                minFontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeightRatio = 44f / 36f,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            AnimatedFinancialAmount(text = total.text) { value ->
+                FinanceAutoSizeMoneyText(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxFontSize = 36.sp,
+                    minFontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeightRatio = 44f / 36f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         Spacer(Modifier.height(ExpeysiSpacing.BlockGap))
         if (accounts.isNotEmpty() || onAddAccountClick != null) {
@@ -262,32 +272,45 @@ private fun AccountsList(
     onAddAccountClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val alwaysVisibleCount = BalanceCard.visibleCount(accounts.size, expanded = false)
     Column(modifier = modifier.fillMaxWidth()) {
-        accounts.take(BalanceCard.visibleCount(accounts.size, expanded)).forEach { account ->
+        accounts.take(alwaysVisibleCount).forEach { account ->
             HomeCardDivider()
             AccountRow(account = account, onClick = { onAccountClick(account.id) })
         }
-        BalanceCard.moreCount(accounts.size, expanded)?.let { count ->
+        val moreCount = BalanceCard.moreCount(accounts.size, expanded = false)
+        if (moreCount != null) {
+            MotionExpandable(visible = expanded) {
+                Column(Modifier.fillMaxWidth()) {
+                    accounts.drop(alwaysVisibleCount).forEach { account ->
+                        HomeCardDivider()
+                        AccountRow(account = account, onClick = { onAccountClick(account.id) })
+                    }
+                    if (onAddAccountClick != null) {
+                        HomeCardDivider()
+                        HomeAddRow(
+                            label = stringResource(R.string.home_add_account),
+                            onClick = onAddAccountClick,
+                        )
+                    }
+                }
+            }
             HomeCardDivider()
             ListControlRow(
-                label = pluralStringResource(R.plurals.home_accounts_more, count, count),
+                label = if (expanded) {
+                    stringResource(R.string.home_accounts_show_less)
+                } else {
+                    pluralStringResource(R.plurals.home_accounts_more, moreCount, moreCount)
+                },
                 icon = Icons.Filled.ExpandMore,
-                onClick = { onExpandedChange(true) },
+                onClick = { onExpandedChange(!expanded) },
+                expanded = expanded,
             )
-        }
-        if (BalanceCard.showAdd(accounts.size, expanded, onAddAccountClick != null)) {
+        } else if (onAddAccountClick != null) {
             HomeCardDivider()
             HomeAddRow(
                 label = stringResource(R.string.home_add_account),
-                onClick = onAddAccountClick!!,
-            )
-        }
-        if (BalanceCard.showLess(accounts.size, expanded)) {
-            HomeCardDivider()
-            ListControlRow(
-                label = stringResource(R.string.home_accounts_show_less),
-                icon = Icons.Filled.ExpandLess,
-                onClick = { onExpandedChange(false) },
+                onClick = onAddAccountClick,
             )
         }
     }
@@ -454,6 +477,7 @@ private fun ListControlRow(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    expanded: Boolean = false,
 ) {
     HomeListRow(onClick = onClick, height = 48.dp) {
         Spacer(Modifier.weight(1f))
@@ -469,7 +493,9 @@ private fun ListControlRow(
             icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier
+                .size(16.dp)
+                .motionChevron(expanded),
         )
         Spacer(Modifier.weight(1f))
     }
@@ -516,6 +542,7 @@ internal fun PeriodSummary(
     format: (Long) -> String,
     modifier: Modifier = Modifier,
     showSelector: Boolean = true,
+    updating: Boolean = false,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -546,6 +573,7 @@ private fun PeriodSummaryContent(
     onClick: (Boolean) -> Unit,
     format: (Long) -> String,
     showSelector: Boolean = true,
+    updating: Boolean = false,
     showTotalDivider: Boolean = true,
 ) {
     val financeColors = LocalFinanceColors.current
@@ -598,12 +626,19 @@ private fun PeriodSummaryContent(
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(modifier = Modifier.weight(1f))
-            AnimatedAmountText(
-                amountMinor = totalMinor,
-                style = MaterialTheme.typography.titleMedium,
-                color = totalColor,
-            ) { amount ->
-                amountSignOf(amount) + format(abs(amount))
+            val amountText = amountSignOf(totalMinor) + format(abs(totalMinor))
+            AnimatedFinancialAmountState(
+                state = HomeAnimatedAmount(
+                    text = amountText,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = totalColor,
+                ),
+            ) { snapshot ->
+                Text(
+                    text = snapshot.text,
+                    style = snapshot.style,
+                    color = snapshot.color,
+                )
             }
         }
     }
@@ -630,36 +665,19 @@ private fun SummaryColumn(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        AnimatedAmountText(
-            amountMinor = amountMinor,
-            style = MaterialTheme.typography.titleLarge,
-            color = amountColor,
-        ) { amount -> text(amount) }
-    }
-}
-
-@Composable
-private fun AnimatedAmountText(
-    amountMinor: Long,
-    style: TextStyle,
-    color: Color,
-    modifier: Modifier = Modifier,
-    text: (Long) -> String,
-) {
-    AnimatedContent(
-        targetState = amountMinor,
-        modifier = modifier,
-        transitionSpec = {
-            (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 4 }) togetherWith
-                (fadeOut(tween(200)) + slideOutVertically(tween(200)) { it / 4 })
-        },
-        label = "amount-text",
-    ) { amount ->
-        Text(
-            text = text(amount),
-            style = style,
-            color = color,
-        )
+        AnimatedFinancialAmountState(
+            state = HomeAnimatedAmount(
+                text = text(amountMinor),
+                style = MaterialTheme.typography.titleLarge,
+                color = amountColor,
+            ),
+        ) { snapshot ->
+            Text(
+                text = snapshot.text,
+                style = snapshot.style,
+                color = snapshot.color,
+            )
+        }
     }
 }
 
@@ -771,6 +789,7 @@ internal fun HomeSummaryCard(
     onAnalysisClick: () -> Unit,
     modifier: Modifier = Modifier,
     showSelector: Boolean = true,
+    updating: Boolean = false,
 ) {
     val financeColors = LocalFinanceColors.current
     val incomeAccent = financeColors.income.copy(alpha = 0.82f)
@@ -780,20 +799,16 @@ internal fun HomeSummaryCard(
     val incomeRatio = if (maxFlow > 0L) abs(incomeMinor).toFloat() / maxFlow.toFloat() else 0f
     val expenseRatio = if (maxFlow > 0L) abs(expenseMinor).toFloat() / maxFlow.toFloat() else 0f
     val periodIndex = homePeriodDays.indexOf(periodDays)
-    val shares = remember(categories, expenseMinor) {
-        if (expenseMinor > 0L) {
-            categories.map { (it.amountMinor.toFloat() / expenseMinor.toFloat()).coerceIn(0f, 1f) }
-        } else {
-            categories.map { 0f }
-        }
-    }
-    var showAllCategories by rememberSaveable(periodDays, currency) { mutableStateOf(false) }
-    val hasMoreCategories = categories.size > TOP_CATEGORIES_VISIBLE
+    var showAllCategories by rememberSaveable(currency) { mutableStateOf(false) }
     val isEmptyPeriod = incomeMinor == 0L && expenseMinor == 0L
     HomeCard(
         modifier = modifier,
         shape = DashboardCardShape,
-        contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
+        contentPadding = PaddingValues(
+            start = ExpeysiSpacing.CardPadding,
+            top = ExpeysiSpacing.CardPadding,
+            end = ExpeysiSpacing.CardPadding,
+        ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -814,24 +829,15 @@ internal fun HomeSummaryCard(
             )
         }
         if (showSelector) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap),
-            ) {
-                homePeriodLabels.forEachIndexed { index, labelRes ->
-                    AnalysisTypePill(
-                        label = stringResource(labelRes),
-                        selected = periodIndex == index,
-                        onClick = { onSelectPeriod(homePeriodDays[index]) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        ensureTouchTarget = true,
-                        dense = true,
-                    )
-                }
-            }
+            AnalysisTypePillGroup(
+                labels = homePeriodLabels.map { stringResource(it) },
+                selectedIndex = periodIndex,
+                onSelect = { index -> onSelectPeriod(homePeriodDays[index]) },
+                modifier = Modifier.fillMaxWidth(),
+                ensureTouchTarget = true,
+                dense = true,
+                fillHeight = true,
+            )
         }
         Spacer(Modifier.height(if (showSelector) ExpeysiSpacing.CardGroupGap else ExpeysiSpacing.CompactGap))
         Column {
@@ -843,14 +849,16 @@ internal fun HomeSummaryCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-            FinanceAutoSizeMoneyText(
-                text = signedHomeMoney(netMinor, currency),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 26.sp,
-                minFontSize = 18.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeightRatio = 32f / 26f,
-            )
+            AnimatedFinancialAmount(text = signedHomeMoney(netMinor, currency), modifier = Modifier.heightIn(min = with(LocalDensity.current) { 32.sp.toDp() })) { value ->
+                FinanceAutoSizeMoneyText(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxFontSize = 26.sp,
+                    minFontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeightRatio = 32f / 26f,
+                )
+            }
         }
         Spacer(Modifier.height(ExpeysiSpacing.BlockGap))
         HomeCashFlowGroup(
@@ -859,7 +867,7 @@ internal fun HomeSummaryCard(
             icon = Icons.Filled.SouthWest,
             accent = incomeAccent,
             ratio = incomeRatio,
-            onClick = { onSummary(true) },
+            onClick = if (updating) null else ({ onSummary(true) }),
         )
         Spacer(Modifier.height(2.dp))
         HomeCashFlowGroup(
@@ -868,72 +876,110 @@ internal fun HomeSummaryCard(
             icon = Icons.Filled.NorthEast,
             accent = expenseAccent,
             ratio = expenseRatio,
-            onClick = { onSummary(false) },
+            onClick = if (updating) null else ({ onSummary(false) }),
         )
-        if (isEmptyPeriod) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.report_empty),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (categories.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            HomeCardDivider()
-            Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
-            Text(
-                text = stringResource(R.string.home_top_expenses),
-                fontSize = 16.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(6.dp))
-            Column(modifier = Modifier.fillMaxWidth()) {
-                categories.take(TOP_CATEGORIES_VISIBLE).forEachIndexed { index, category ->
-                    HomeExpenseRow(
-                        category = category,
-                        currency = currency,
-                        share = shares.getOrElse(index) { 0f },
-                        onCategory = onCategory,
+        // При выходе сохраняем прежние строки до завершения анимации высоты.
+        AnimatedContent(
+            targetState = if (isEmptyPeriod) null else CashFlowExpenses(categories, expenseMinor),
+            contentKey = { it != null },
+            contentAlignment = Alignment.TopStart,
+            transitionSpec = {
+                val duration = if (targetState == null) ExpeysiMotion.CollapseMs else ExpeysiMotion.ExpandMs
+                (fadeIn(ExpeysiMotion.enter(duration)) togetherWith
+                    fadeOut(ExpeysiMotion.exit(ExpeysiMotion.ColorMs)))
+                    .using(SizeTransform { _, _ -> ExpeysiMotion.standard(duration) })
+            },
+            label = "CashFlowTopExpenses",
+        ) { snapshot ->
+            if (snapshot == null) {
+                Spacer(Modifier.fillMaxWidth().height(ExpeysiSpacing.InnerGap))
+            } else {
+                val hasMoreCategories = snapshot.rows.size > TOP_CATEGORIES_VISIBLE
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(6.dp))
+                    HomeCardDivider()
+                    Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+                    Text(
+                        text = stringResource(R.string.home_top_expenses),
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                }
-                AnimatedVisibility(
-                    visible = showAllCategories && hasMoreCategories,
-                    enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-                    exit = shrinkVertically(tween(180)) + fadeOut(tween(150)),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        categories.drop(TOP_CATEGORIES_VISIBLE).forEachIndexed { index, category ->
-                            HomeExpenseRow(
-                                category = category,
-                                currency = currency,
-                                share = shares.getOrElse(index + TOP_CATEGORIES_VISIBLE) { 0f },
-                                onCategory = onCategory,
+                    Spacer(Modifier.height(6.dp))
+                    // Высота трёх строк не зависит от количества операций в выбранном периоде.
+                    val rowHeight = maxOf(48.dp, with(LocalDensity.current) { 20.sp.toDp() } + 10.dp)
+                    Crossfade(
+                        targetState = snapshot,
+                        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.TabMs),
+                        label = "CashFlowExpenses",
+                    ) { shown ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = rowHeight * TOP_CATEGORIES_VISIBLE),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (shown.rows.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.analysis_empty_expense),
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    letterSpacing = 0.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Column(Modifier.fillMaxWidth()) {
+                                    shown.rows.take(TOP_CATEGORIES_VISIBLE).forEach { category ->
+                                        HomeExpenseRow(
+                                            category = category,
+                                            currency = currency,
+                                            share = shown.share(category),
+                                            onCategory = if (updating || isEmptyPeriod || shown != snapshot) null else onCategory,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    MotionExpandable(visible = showAllCategories && hasMoreCategories) {
+                        Column(Modifier.fillMaxWidth()) {
+                            snapshot.rows.drop(TOP_CATEGORIES_VISIBLE).forEach { category ->
+                                HomeExpenseRow(
+                                    category = category,
+                                    currency = currency,
+                                    share = snapshot.share(category),
+                                    onCategory = if (updating || isEmptyPeriod) null else onCategory,
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = maxOf(48.dp, with(LocalDensity.current) { 20.sp.toDp() })),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (hasMoreCategories) {
+                            HomeCardAction(
+                                text = stringResource(
+                                    if (showAllCategories) R.string.home_accounts_show_less else R.string.home_view_all_categories,
+                                ),
+                                onClick = { showAllCategories = !showAllCategories },
+                                showChevron = false,
                             )
                         }
                     }
                 }
             }
-            if (hasMoreCategories) {
-                HomeCardAction(
-                    text = stringResource(
-                        if (showAllCategories) R.string.home_accounts_show_less else R.string.home_view_all_categories,
-                    ),
-                    onClick = { showAllCategories = !showAllCategories },
-                    showChevron = false,
-                    alignTop = true,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 4.dp),
-                )
-            }
         }
     }
+}
+
+private data class CashFlowExpenses(
+    val rows: List<HomeExpense>,
+    val total: Long,
+) {
+    fun share(row: HomeExpense): Float =
+        if (total > 0L) (row.amountMinor.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
 @Composable
@@ -943,7 +989,7 @@ private fun HomeCashFlowGroup(
     icon: ImageVector,
     accent: Color,
     ratio: Float,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val stacked = LocalDensity.current.fontScale > 1.35f
     Column(
@@ -951,7 +997,7 @@ private fun HomeCashFlowGroup(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
     ) {
         if (stacked) {
             Row(
@@ -974,16 +1020,18 @@ private fun HomeCashFlowGroup(
                 )
             }
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-            FinanceAutoSizeMoneyText(
-                text = amountText,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 20.sp,
-                minFontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.End,
-                fillWidth = true,
-                lineHeightRatio = 26f / 20f,
-            )
+            AnimatedFinancialAmount(text = amountText) { value ->
+                FinanceAutoSizeMoneyText(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxFontSize = 20.sp,
+                    minFontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.End,
+                    fillWidth = true,
+                    lineHeightRatio = 26f / 20f,
+                )
+            }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1005,16 +1053,18 @@ private fun HomeCashFlowGroup(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                FinanceAutoSizeMoneyText(
-                    text = amountText,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxFontSize = 20.sp,
-                    minFontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.End,
-                    fillWidth = false,
-                    lineHeightRatio = 26f / 20f,
-                )
+                AnimatedFinancialAmount(text = amountText) { value ->
+                    FinanceAutoSizeMoneyText(
+                        text = value,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxFontSize = 20.sp,
+                        minFontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.End,
+                        fillWidth = false,
+                        lineHeightRatio = 26f / 20f,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -1108,7 +1158,7 @@ private fun HomeRatioBar(
 ) {
     val animated by animateFloatAsState(
         targetValue = ratio.coerceIn(0f, 1f),
-        animationSpec = tween(200),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
         label = "home-ratio-bar",
     )
     Box(

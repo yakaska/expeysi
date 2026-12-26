@@ -1,10 +1,13 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -45,6 +51,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,6 +69,7 @@ import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryKey
 import com.expeysi.app.data.ledger.JournalFilter
+import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.ui.analysis.AnalysisDonut
@@ -71,6 +83,9 @@ import com.expeysi.app.ui.analysis.slidingDaysPeriod
 import com.expeysi.app.ui.history.PeriodPickerSheet
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
+import com.expeysi.app.ui.motion.LocalMotionContentActive
+import com.expeysi.app.ui.motion.MotionSelectionIndicator
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.TopCardShape
 import com.expeysi.core.ledger.Direction
 import java.time.Instant
@@ -79,6 +94,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
+import kotlinx.coroutines.flow.emptyFlow
 
 private const val ANALYSIS_VISIBLE_CATEGORIES = 4
 
@@ -89,6 +105,11 @@ private data class AnalysisCategory(
     val colorKey: String,
     val amount: Long,
     val operations: Int?,
+)
+
+private data class AnalysisSnapshot(
+    val page: JournalPage,
+    val period: AnalysisPeriod,
 )
 
 internal val AnalysisPeriodSaver = Saver<AnalysisPeriod, String>(
@@ -196,12 +217,37 @@ internal fun LedgerAnalysisScreen(
             summaryOnly = true,
         )
     }
-    val page by remember(filter) { load(filter, null) }.collectAsStateWithLifecycle(initialValue = null)
-    val loaded = page != null
-    val stats = remember(page, type, currency, catalog.categories, selectedAccountId) {
-        page?.let { p ->
+    val contentActive = LocalMotionContentActive.current
+    val page by remember(filter, contentActive) {
+        if (contentActive) load(filter, null) else emptyFlow<JournalPage?>()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val freshPage = page?.takeIf { it.filter == filter }
+    var analysisSnapshot by remember(bookId, currency) { mutableStateOf<AnalysisSnapshot?>(null) }
+    SideEffect {
+        if (freshPage != null) analysisSnapshot = AnalysisSnapshot(freshPage, period)
+    }
+    val retained = analysisSnapshot?.takeIf {
+        it.page.filter.book == bookId && it.page.filter.currency == currency
+    }
+    val loadFailed = freshPage == null && catalog.bookIssue != null
+    val refreshing = freshPage == null && retained != null && !loadFailed
+    val displayedPage = freshPage ?: retained?.page?.takeIf { !loadFailed }
+    val displayedPeriod = if (freshPage == null && !loadFailed) retained?.period ?: period else period
+    val displayedType = if (freshPage == null && displayedPage != null) {
+        displayedPage.filter.direction ?: type
+    } else {
+        type
+    }
+    val displayedAccountId = if (freshPage == null && displayedPage != null) {
+        displayedPage.filter.account
+    } else {
+        selectedAccountId
+    }
+    val loaded = displayedPage != null
+    val stats = remember(displayedPage, displayedType, currency, catalog.categories, displayedAccountId) {
+        displayedPage?.let { p ->
             p.totals
-                .filter { it.direction == type && it.currency == currency }
+                .filter { it.direction == displayedType && it.currency == currency }
                 .sortedByDescending { it.total }
                 .map { row ->
                     val category = catalog.categories.firstOrNull { it.id == row.categoryId }
@@ -211,7 +257,7 @@ internal fun LedgerAnalysisScreen(
                         iconKey = category?.iconKey.orEmpty(),
                         colorKey = category?.colorKey.orEmpty(),
                         amount = row.total,
-                        operations = if (type == Direction.EXPENSE && selectedAccountId == null) {
+                        operations = if (displayedType == Direction.EXPENSE && displayedAccountId == null) {
                             p.counts[CategoryKey(row.categoryId, row.direction, row.currency)]
                         } else {
                             null
@@ -223,7 +269,7 @@ internal fun LedgerAnalysisScreen(
     val total = stats?.sumOf { it.amount } ?: 0L
     val shares = if (total <= 0L) emptyList() else stats.orEmpty().map { it.amount.toFloat() / total }
     val colors = stats.orEmpty().map { CategoryPalette.color(it.colorKey) }
-    val typeLabel = stringResource(if (type == Direction.EXPENSE) R.string.home_expenses else R.string.home_income)
+    val typeLabel = stringResource(if (displayedType == Direction.EXPENSE) R.string.home_expenses else R.string.home_income)
 
     fun openCategory(categoryId: UUID) {
         if (catalog.categories.none { it.id == categoryId }) return
@@ -256,11 +302,9 @@ internal fun LedgerAnalysisScreen(
             customRange = if (period.kind == AnalysisPeriodKind.RANGE) period.range else null,
             onPeriodSelected = { value ->
                 period = periodForPicker(value, zone)
-                periodPickerOpen = false
             },
             onRangeSelected = { start, end ->
                 period = AnalysisPeriod(kind = AnalysisPeriodKind.RANGE, range = DateRangeFilter.ofDays(start, end, zone))
-                periodPickerOpen = false
             },
             onDismiss = { periodPickerOpen = false },
         )
@@ -305,25 +349,18 @@ internal fun LedgerAnalysisScreen(
                 Spacer(Modifier.width(10.dp))
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AnalysisTypePill(
-                        label = stringResource(R.string.home_expenses),
-                        selected = type == Direction.EXPENSE,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            typeName = Direction.EXPENSE.name
+                    AnalysisTypePillGroup(
+                        labels = listOf(
+                            stringResource(R.string.home_expenses),
+                            stringResource(R.string.home_income),
+                        ),
+                        selectedIndex = if (type == Direction.INCOME) 1 else 0,
+                        onSelect = { index ->
+                            typeName = if (index == 1) Direction.INCOME.name else Direction.EXPENSE.name
                             expanded = false
                         },
-                    )
-                    AnalysisTypePill(
-                        label = stringResource(R.string.home_income),
-                        selected = type == Direction.INCOME,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            typeName = Direction.INCOME.name
-                            expanded = false
-                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -357,35 +394,36 @@ internal fun LedgerAnalysisScreen(
                 }
             }
             when {
-                page == null && catalog.bookIssue != null -> ErrorState(onRetry = onRetry)
-                page == null -> AnalysisSkeleton()
+                freshPage == null && catalog.bookIssue != null -> ErrorState(onRetry = onRetry)
+                displayedPage == null -> AnalysisSkeleton()
                 stats == null -> AnalysisSkeleton()
                 else -> {
-                    val description = if (period.kind == AnalysisPeriodKind.MONTHS) {
-                        stringResource(R.string.analysis_chart_cd, typeLabel, period.sinceLabel(), homeMoney(total, currency))
+                    val description = if (displayedPeriod.kind == AnalysisPeriodKind.MONTHS) {
+                        stringResource(R.string.analysis_chart_cd, typeLabel, displayedPeriod.sinceLabel(), homeMoney(total, currency))
                     } else {
-                        stringResource(R.string.analysis_chart_cd_any, typeLabel, period.sinceLabel(), homeMoney(total, currency))
+                        stringResource(R.string.analysis_chart_cd_any, typeLabel, displayedPeriod.sinceLabel(), homeMoney(total, currency))
                     }
                     AnalysisDonut(
                         shares = shares,
                         colors = colors,
-                        centerLabel = period.centerLabel(zone),
+                        centerLabel = displayedPeriod.centerLabel(zone),
                         description = description,
                         previousVisible = period.navigable,
                         nextVisible = period.hasNext(now, zone),
                         swipeEnabled = period.navigable,
                         onSegmentClick = { index ->
-                            stats.getOrNull(index)?.let { openCategory(it.categoryId) }
+                            if (!refreshing) stats.getOrNull(index)?.let { openCategory(it.categoryId) }
                         },
                         onPrevious = { shiftPeriod(-1) },
                         onNext = { shiftPeriod(1) },
                         onCenterClick = { periodPickerOpen = true },
                         modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 24.dp),
+                        ids = stats.map { it.categoryId.toString() },
                     )
                     if (stats.isEmpty()) {
                         Text(
                             text = stringResource(
-                                if (type == Direction.EXPENSE) R.string.analysis_empty_expense else R.string.analysis_empty_income,
+                                if (displayedType == Direction.EXPENSE) R.string.analysis_empty_expense else R.string.analysis_empty_income,
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -399,8 +437,8 @@ internal fun LedgerAnalysisScreen(
                             currency = currency,
                             total = total,
                             expanded = expanded,
-                            onExpandToggle = { expanded = !expanded },
-                            onClick = { openCategory(it.categoryId) },
+                            onExpandToggle = { if (!refreshing) expanded = !expanded },
+                            onClick = { if (!refreshing) openCategory(it.categoryId) },
                         )
                     }
                 }
@@ -414,7 +452,8 @@ private fun AnalysisFilterButton(active: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -444,19 +483,32 @@ internal fun AnalysisTypePill(
     ensureTouchTarget: Boolean = false,
     dense: Boolean = false,
     singleLine: Boolean = false,
+    drawBackground: Boolean = true,
+    compactLabel: Boolean = false,
 ) {
-    val background = if (selected) {
+    val targetBackground = if (selected) {
         MaterialTheme.colorScheme.inverseSurface
     } else if (dense) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    val contentColor = if (selected) {
+    val animatedBackground by animateColorAsState(
+        targetValue = targetBackground,
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ColorMs),
+        label = "analysisPillBackground",
+    )
+    val background = if (drawBackground) animatedBackground else Color.Transparent
+    val targetContentColor = if (selected) {
         MaterialTheme.colorScheme.inverseOnSurface
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val contentColor by animateColorAsState(
+        targetValue = targetContentColor,
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ColorMs),
+        label = "analysisPillContent",
+    )
     val labelStyle = if (dense) {
         MaterialTheme.typography.labelLarge.copy(
             fontSize = 13.sp,
@@ -466,11 +518,12 @@ internal fun AnalysisTypePill(
     } else {
         MaterialTheme.typography.labelLarge
     }
-    val horizontalPadding = if (dense) 6.dp else 12.dp
+    val horizontalPadding = if (compactLabel) 2.dp else if (dense) 6.dp else 12.dp
     if (ensureTouchTarget) {
         Box(
             modifier = modifier
                 .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(20.dp))
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -497,7 +550,8 @@ internal fun AnalysisTypePill(
         Box(
             modifier = modifier
                 .heightIn(min = 40.dp)
-                .background(background, RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(background)
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick)
                 .padding(horizontal = horizontalPadding, vertical = 6.dp),
             contentAlignment = Alignment.Center,
@@ -510,6 +564,79 @@ internal fun AnalysisTypePill(
                 maxLines = if (singleLine) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/** Группа pill-вкладок с одним скользящим фоном по фактическим границам. */
+@Composable
+internal fun AnalysisTypePillGroup(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    ensureTouchTarget: Boolean = false,
+    dense: Boolean = false,
+    singleLine: Boolean = false,
+    fillHeight: Boolean = false,
+    compactLabel: Boolean = false,
+) {
+    val bounds = remember(labels.size) {
+        mutableStateListOf<Rect>().apply { repeat(labels.size) { add(Rect.Zero) } }
+    }
+    val position by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.TabMs),
+        label = "analysisPillPosition",
+    )
+    val shape = RoundedCornerShape(20.dp)
+    Box(modifier = modifier.selectableGroup()) {
+        val baseColor = if (dense) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        }
+        bounds.forEach { rect ->
+            if (rect.width > 0f && rect.height > 0f) {
+                MotionSelectionIndicator(
+                    bounds = listOf(rect),
+                    position = 0f,
+                    color = baseColor,
+                    shape = shape,
+                )
+            }
+        }
+        MotionSelectionIndicator(
+            bounds = bounds,
+            position = position,
+            color = MaterialTheme.colorScheme.inverseSurface,
+            shape = shape,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.height(IntrinsicSize.Min) else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            labels.forEachIndexed { index, label ->
+                AnalysisTypePill(
+                    label = label,
+                    selected = index == selectedIndex,
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                        .onGloballyPositioned { coordinates ->
+                            val rect = coordinates.boundsInParent()
+                            if (bounds.getOrNull(index) != rect) bounds[index] = rect
+                        },
+                    onClick = { onSelect(index) },
+                    ensureTouchTarget = ensureTouchTarget,
+                    dense = dense,
+                    singleLine = singleLine,
+                    drawBackground = false,
+                    compactLabel = compactLabel,
+                )
+            }
         }
     }
 }
@@ -647,7 +774,8 @@ private fun AnalysisNoAccounts() {
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

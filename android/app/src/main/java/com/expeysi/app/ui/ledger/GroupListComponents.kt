@@ -22,6 +22,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,7 +102,8 @@ internal fun GroupCardRowItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(GroupCardContentColor, groupCardRowShape(isFirst, isLast)),
+            .clip(groupCardRowShape(isFirst, isLast))
+            .background(GroupCardContentColor),
     ) {
         content()
         if (!isLast) {

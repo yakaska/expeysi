@@ -354,7 +354,7 @@ private fun DateRangeRow(
     val selected = from != null && to != null
 
     ListItem(
-        headlineContent = { Text(stringResource(R.string.export_date_range)) },
+        headlineContent = { Text(stringResource(R.string.common_date_range)) },
         supportingContent = {
             Text(
                 text = if (selected) {

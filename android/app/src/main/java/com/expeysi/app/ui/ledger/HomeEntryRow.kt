@@ -112,6 +112,7 @@ internal fun HomeEntryRow(
     onClick: (() -> Unit)?,
     categoryOnly: Boolean = false,
     secondaryAmountText: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val transfer = entry.type == EventType.TRANSFER
     val debtIncoming = debtCashIncoming(entry)
@@ -137,7 +138,7 @@ internal fun HomeEntryRow(
     val targetAccountName = entry.accountMovements.firstOrNull { it.amountMinor > 0 }
         ?.let { move -> catalog.accounts.firstOrNull { it.id == move.accountId }?.name }
     Row(
-        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (debtIncoming != null) {

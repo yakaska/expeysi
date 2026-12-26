@@ -76,6 +76,7 @@ import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.icons.CategoryIcon
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.Direction
@@ -1336,7 +1337,10 @@ fun TransactionEditorScreen(
                                     if (animationsOn) {
                                         swapRunning = true
                                         scope.launch {
-                                            swapProgress.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+                                            swapProgress.animateTo(
+                                                1f,
+                                                ExpeysiMotion.standard(ExpeysiMotion.NavigationMs),
+                                            )
                                             swapTransferAccounts()
                                             swapProgress.snapTo(0f)
                                             swapRunning = false

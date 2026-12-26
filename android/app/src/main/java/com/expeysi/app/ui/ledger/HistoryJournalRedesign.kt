@@ -1,18 +1,17 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,10 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,14 +31,16 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,13 +48,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -68,11 +67,16 @@ import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.CategoryShares
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.home.DashboardCardShape
 import com.expeysi.app.ui.home.HomeCard
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
+import com.expeysi.app.ui.motion.AnimatedFinancialAmount
+import com.expeysi.app.ui.motion.motionAnimateItem
+import com.expeysi.app.ui.motion.rememberMotionItemsReady
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.AllocationRole
@@ -85,6 +89,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.max
 
 /** Готовое представление строки операции; собирается один раз из DebtEventSummary. */
 internal data class HistoryOperationUi(
@@ -101,178 +106,6 @@ internal data class HistoryOperationUi(
     val secondaryNote: String?,
 )
 
-/** Основной переключатель режимов истории — тот же pill, что и в отчёте по переводам. */
-@Composable
-internal fun HistoryModeSelector(
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val labels = listOf(
-        R.string.history_mode_transactions,
-        R.string.history_mode_categories,
-        R.string.history_mode_accounts,
-    )
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val labelStyle = MaterialTheme.typography.labelLarge.copy(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp,
-    )
-    val texts = labels.map { stringResource(it) }
-    val scrollState = rememberScrollState()
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gapPx = with(density) { ExpeysiSpacing.InnerGap.toPx() }
-        val perPillPx = ((constraints.maxWidth - gapPx * 2) / 3f).coerceAtLeast(1f)
-        val requiredPx = texts.maxOf { text ->
-            measurer.measure(text, labelStyle, maxLines = 1, softWrap = false).size.width +
-                with(density) { 13.dp.toPx() }
-        }
-        val needsScroll = requiredPx > perPillPx
-        LaunchedEffect(needsScroll, selectedIndex, constraints.maxWidth) {
-            if (needsScroll) {
-                val stride = requiredPx + gapPx
-                val maxScroll = (stride * texts.size - gapPx - constraints.maxWidth).coerceAtLeast(0f)
-                scrollState.animateScrollTo((stride * selectedIndex).coerceAtMost(maxScroll).toInt())
-            }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (needsScroll) Modifier.horizontalScroll(scrollState) else Modifier)
-                .height(IntrinsicSize.Min)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap),
-        ) {
-            texts.forEachIndexed { index, label ->
-                AnalysisTypePill(
-                    label = label,
-                    selected = index == selectedIndex,
-                    ensureTouchTarget = true,
-                    dense = true,
-                    singleLine = true,
-                    onClick = { onSelect(index) },
-                    modifier = if (needsScroll) {
-                        Modifier
-                            .width(with(density) { requiredPx.toDp() })
-                            .height(48.dp)
-                    } else {
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Лёгкий текстовый переключатель направления с тонким primary-индикатором. */
-@Composable
-internal fun HistoryDirectionTabs(
-    direction: Direction?,
-    onDirection: (Direction?) -> Unit,
-    showAll: Boolean,
-    totalText: String?,
-    modifier: Modifier = Modifier,
-) {
-    val stacked = LocalDensity.current.fontScale > 1.2f
-    val options = buildList {
-        if (showAll) add(null to R.string.history_filter_all)
-        add(Direction.EXPENSE to R.string.home_expenses)
-        add(Direction.INCOME to R.string.home_income)
-    }
-    if (stacked) {
-        Column(modifier = modifier.fillMaxWidth()) {
-            HistoryDirectionTabRow(options, direction, onDirection)
-            if (totalText != null) {
-                Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-                FinanceAutoSizeMoneyText(
-                    text = totalText,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxFontSize = 16.sp,
-                    minFontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.End,
-                    fillWidth = true,
-                    lineHeightRatio = 20f / 16f,
-                )
-            }
-        }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                HistoryDirectionTabRow(options, direction, onDirection)
-            }
-            if (totalText != null) {
-                Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-                FinanceAutoSizeMoneyText(
-                    text = totalText,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxFontSize = 16.sp,
-                    minFontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.End,
-                    fillWidth = false,
-                    lineHeightRatio = 20f / 16f,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistoryDirectionTabRow(
-    options: List<Pair<Direction?, Int>>,
-    direction: Direction?,
-    onDirection: (Direction?) -> Unit,
-) {
-    Row(
-        modifier = Modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEach { (value, labelRes) ->
-            val selected = direction == value
-            Column(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = selected,
-                        role = androidx.compose.ui.semantics.Role.Tab,
-                        onClick = { onDirection(value) },
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    Modifier
-                        .width(20.dp)
-                        .height(2.dp)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            RoundedCornerShape(1.dp),
-                        ),
-                )
-            }
-        }
-    }
-}
-
 /** Компактная строка режима «Операции». */
 @Composable
 internal fun HistoryOperationRow(
@@ -280,161 +113,143 @@ internal fun HistoryOperationRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+            .padding(vertical = ExpeysiSpacing.TextGap),
     ) {
-        if (ui.debtIncoming != null) {
-            DebtCashIcon(ui.debtIncoming)
-        } else {
-            CategoryIcon(ui.iconKey, ui.colorKey, size = 40.dp)
-        }
-        Spacer(Modifier.width(ExpeysiSpacing.TextGap))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = ui.title,
-                fontSize = 16.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            ui.subtitle?.let { subtitle ->
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            ui.note?.let { note ->
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = note,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            ui.fees?.let { fees ->
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .size(5.dp)
-                            .background(LocalFinanceColors.current.fee, CircleShape),
-                    )
+        val scale = LocalDensity.current.fontScale
+        val length = maxOf(ui.primaryAmount.orEmpty().length, ui.secondaryAmount.orEmpty().length)
+        val stacked = scale > 1.2f || maxWidth < 272.dp || length * scale > 14
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                if (ui.debtIncoming != null) {
+                    DebtCashIcon(ui.debtIncoming)
+                } else {
+                    CategoryIcon(ui.iconKey, ui.colorKey, size = 40.dp)
+                }
+                Spacer(Modifier.width(ExpeysiSpacing.TextGap))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = fees,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        text = ui.title,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Medium,
                         letterSpacing = 0.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    ui.subtitle?.let { subtitle ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = subtitle,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            letterSpacing = 0.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    ui.note?.let { note ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = note,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            letterSpacing = 0.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    ui.fees?.let { fees ->
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(5.dp)
+                                    .background(LocalFinanceColors.current.fee, CircleShape),
+                            )
+                            Text(
+                                text = fees,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                letterSpacing = 0.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (!stacked) {
+                    Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
+                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp))
                 }
             }
-        }
-        Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-        Column(
-            modifier = Modifier.widthIn(max = 132.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            ui.primaryAmount?.let { amount ->
-                FinanceAutoSizeMoneyText(
-                    text = amount,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxFontSize = 16.sp,
-                    minFontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.End,
-                    fillWidth = false,
-                    lineHeightRatio = 22f / 16f,
-                )
-            }
-            ui.secondaryAmount?.let { amount ->
-                Spacer(Modifier.height(2.dp))
-                FinanceAutoSizeMoneyText(
-                    text = amount,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxFontSize = 13.sp,
-                    minFontSize = 10.sp,
-                    fontWeight = FontWeight.Normal,
-                    textAlign = TextAlign.End,
-                    fillWidth = false,
-                    lineHeightRatio = 18f / 13f,
-                )
-            }
-            ui.secondaryNote?.let { note ->
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = note,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
-                )
-            }
+            if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp))
         }
     }
 }
 
-/** Заголовок дня: дата, количество операций и итог за день. */
 @Composable
-internal fun HistoryDayHeader(
-    date: LocalDate,
-    operationCount: Int,
-    totalText: String?,
-    modifier: Modifier = Modifier,
-) {
-    val today = LocalDate.now()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = ledgerDayLabel(date, today),
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+private fun HistoryAmounts(ui: HistoryOperationUi, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        ui.primaryAmount?.let { amount ->
+            FinanceAutoSizeMoneyText(
+                text = amount,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 16.sp,
+                minFontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                fillWidth = false,
+                lineHeightRatio = 22f / 16f,
             )
+        }
+        ui.secondaryAmount?.let { amount ->
+            Spacer(Modifier.height(2.dp))
+            FinanceAutoSizeMoneyText(
+                text = amount,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxFontSize = 13.sp,
+                minFontSize = 10.sp,
+                fontWeight = FontWeight.Normal,
+                textAlign = TextAlign.End,
+                fillWidth = false,
+                lineHeightRatio = 18f / 13f,
+            )
+        }
+        ui.secondaryNote?.let { note ->
             Spacer(Modifier.height(2.dp))
             Text(
-                text = pluralStringResource(R.plurals.common_operations, operationCount, operationCount),
+                text = note,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                letterSpacing = 0.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
             )
         }
+    }
+}
+
+/** Дата и итог дня. При крупном шрифте для суммы выделяем отдельную строку. */
+@Composable
+internal fun HistoryDayHeader(
+    date: LocalDate,
+    totalText: String?,
+    modifier: Modifier = Modifier,
+) {
+    val label = ledgerDayLabel(date, LocalDate.now())
+    val scale = LocalDensity.current.fontScale
+    val amount: @Composable () -> Unit = {
         if (totalText != null) {
-            Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
             FinanceAutoSizeMoneyText(
                 text = totalText,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -445,6 +260,19 @@ internal fun HistoryDayHeader(
                 fillWidth = false,
                 lineHeightRatio = 20f / 16f,
             )
+        }
+    }
+    val style = MaterialTheme.typography.titleMedium
+    if (scale > 1.3f || totalText.orEmpty().length * scale > 15) {
+        Column(modifier.fillMaxWidth()) {
+            Text(label, style = style)
+            Box(Modifier.align(Alignment.End)) { amount() }
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
+            amount()
         }
     }
 }
@@ -458,10 +286,12 @@ internal fun HistoryDayCard(
     categoryOnly: Boolean,
     categoryDrilldown: Boolean,
     onOpen: (UUID) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     HomeCard(
+        modifier = modifier,
         shape = DashboardCardShape,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = ExpeysiSpacing.CardPadding),
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
@@ -657,16 +487,18 @@ internal fun HistorySummaryBlock(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
-        FinanceAutoSizeMoneyText(
-            text = amountText,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 30.sp,
-            minFontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Start,
-            fillWidth = true,
-            lineHeightRatio = 36f / 30f,
-        )
+        AnimatedFinancialAmount(text = amountText) { value ->
+            FinanceAutoSizeMoneyText(
+                text = value,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 30.sp,
+                minFontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Start,
+                fillWidth = true,
+                lineHeightRatio = 36f / 30f,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = meta,
@@ -689,32 +521,69 @@ internal fun HistoryCategoryDistributionBar(
     fractions: List<Float>,
     colors: List<Color>,
     modifier: Modifier = Modifier,
+    ids: List<UUID> = emptyList(),
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val keys = remember(ids, fractions.size) {
+        if (ids.size == fractions.size) ids.map { it.toString() } else fractions.indices.map { "index:$it" }
+    }
+    val targetShares = remember(keys, fractions) {
+        keys.indices.associate { keys[it] to fractions[it] }
+    }
+    val targetColors = remember(keys, colors) {
+        keys.indices.associate { keys[it] to colors[it] }
+    }
+    val progress = remember { Animatable(1f) }
+    var fromShares by remember { mutableStateOf(targetShares) }
+    var toShares by remember { mutableStateOf(targetShares) }
+    var displayColors by remember { mutableStateOf(targetColors) }
+    LaunchedEffect(targetShares, targetColors) {
+        displayColors = displayColors + targetColors
+        if (toShares == targetShares && progress.value == 1f) return@LaunchedEffect
+        fromShares = interpolateCategoryShares(fromShares, toShares, progress.value)
+        toShares = targetShares
+        progress.snapTo(0f)
+        progress.animateTo(1f, ExpeysiMotion.standard(ExpeysiMotion.ChartMs))
+    }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(10.dp)
             .clip(RoundedCornerShape(5.dp)),
     ) {
-        val positive = fractions.indices.filter { fractions[it] > 0f }
+        val value = progress.value
+        val shares = interpolateCategoryShares(fromShares, toShares, value)
+        val order = toShares.keys.toList() + fromShares.keys.filter { it !in toShares }
+        val positive = order.filter { (shares[it] ?: 0f) > 0f }
         if (positive.isEmpty() || size.width <= 0f) return@Canvas
+        val total = positive.sumOf { (shares[it] ?: 0f).toDouble() }.toFloat().coerceAtLeast(0f)
+        if (total <= 0f) return@Canvas
         val gapPx = 2.dp.toPx()
         val gaps = gapPx * (positive.size - 1)
         val gap = if (positive.size > 1 && gaps <= size.width * 0.3f) gapPx else 0f
         val available = (size.width - gap * (positive.size - 1)).coerceAtLeast(0f)
         var cursor = 0f
-        positive.forEach { index ->
-            val width = available * fractions[index].coerceIn(0f, 1f)
+        positive.forEach { key ->
+            val width = available * ((shares[key] ?: 0f) / total).coerceIn(0f, 1f)
             val left = if (rtl) size.width - cursor - width else cursor
             drawRect(
-                color = colors.getOrElse(index) { Color.Transparent },
+                color = displayColors[key] ?: Color.Transparent,
                 topLeft = Offset(left, 0f),
                 size = Size(width, size.height),
             )
             cursor += width + gap
         }
     }
+}
+
+private fun interpolateCategoryShares(
+    from: Map<String, Float>,
+    to: Map<String, Float>,
+    fraction: Float,
+): Map<String, Float> = (from.keys + to.keys).associateWith { key ->
+    val start = (from[key] ?: 0f).coerceAtLeast(0f)
+    val end = (to[key] ?: 0f).coerceAtLeast(0f)
+    start + (end - start) * fraction.coerceIn(0f, 1f)
 }
 
 internal data class HistoryCategoryItem(
@@ -742,7 +611,7 @@ internal fun HistoryCategoryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = ExpeysiSpacing.InnerGap),
         verticalAlignment = Alignment.Top,
     ) {
         CategoryIcon(
@@ -837,12 +706,16 @@ internal fun HistoryCategoriesContent(
     totalMinor: Long,
     currency: String,
     direction: Direction,
-    filterBar: @Composable () -> Unit,
-    typeSelector: @Composable () -> Unit,
     onSelect: (UUID) -> Unit,
     resetAction: (() -> Unit)?,
+    refreshing: Boolean = false,
+    contextKey: Any? = rows,
 ) {
     val list = rememberLazyListState()
+    val itemsReady = rememberMotionItemsReady(
+        contextKey = contextKey,
+        ready = !refreshing && rows.isNotEmpty(),
+    )
     val positiveAmounts = remember(rows) { rows.map { it.amountMinor.coerceAtLeast(0L) } }
     val fractions = remember(positiveAmounts) { CategoryShares.of(positiveAmounts) }
     val colors = remember(rows) { rows.map { CategoryPalette.color(it.colorKey) } }
@@ -855,10 +728,8 @@ internal fun HistoryCategoriesContent(
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ExpeysiSpacing.CompactGap, bottom = 24.dp),
     ) {
-        item(key = "filters") { filterBar() }
-        item(key = "type") { Box(Modifier.padding(top = 12.dp)) { typeSelector() } }
         if (rows.isEmpty()) {
             item(key = "empty") {
                 HistoryEmptyState(
@@ -878,7 +749,7 @@ internal fun HistoryCategoriesContent(
                     ),
                     amountText = homeMoney(totalMinor, currency),
                     meta = meta,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
+                    modifier = Modifier.padding(top = ExpeysiSpacing.CompactGap, bottom = ExpeysiSpacing.InnerGap),
                 )
             }
             if (totalMinor > 0L) {
@@ -886,28 +757,37 @@ internal fun HistoryCategoriesContent(
                     HistoryCategoryDistributionBar(
                         fractions = fractions,
                         colors = colors,
+                        ids = rows.map { it.id },
                     )
                 }
             }
-            item(key = "categories") {
-                HomeCard(
-                    shape = DashboardCardShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    modifier = Modifier.padding(top = if (totalMinor > 0L) 20.dp else 4.dp),
+            itemsIndexed(
+                items = rows,
+                key = { _, item -> item.id },
+                contentType = { _, _ -> "history_category_row" },
+            ) { index, item ->
+                val shape = when {
+                    rows.size == 1 -> DashboardCardShape
+                    index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    index == rows.lastIndex -> RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                    else -> RectangleShape
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(motionAnimateItem(itemsReady))
+                        .padding(top = if (index == 0) (if (totalMinor > 0L) ExpeysiSpacing.InnerGap else 0.dp) else 0.dp)
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+                        .padding(horizontal = ExpeysiSpacing.TextGap),
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        rows.forEachIndexed { index, item ->
-                            key(item.id) {
-                                HistoryCategoryRow(
-                                    item = item,
-                                    fraction = fractions[index],
-                                    totalMinor = totalMinor,
-                                    currency = currency,
-                                    onClick = { onSelect(item.id) },
-                                )
-                            }
-                        }
-                    }
+                    HistoryCategoryRow(
+                        item = item,
+                        fraction = fractions[index],
+                        totalMinor = totalMinor,
+                        currency = currency,
+                        onClick = { onSelect(item.id) },
+                    )
                 }
             }
         }
@@ -928,20 +808,24 @@ internal data class HistoryAccountItem(
 internal fun HistoryAccountsContent(
     rows: List<HistoryAccountItem>,
     currency: String,
-    filterBar: @Composable () -> Unit,
     onSelect: (UUID) -> Unit,
     resetAction: (() -> Unit)?,
+    refreshing: Boolean = false,
+    contextKey: Any? = rows,
 ) {
     val list = rememberLazyListState()
+    val itemsReady = rememberMotionItemsReady(
+        contextKey = contextKey,
+        ready = !refreshing && rows.isNotEmpty(),
+    )
     val totalMinor = remember(rows) { rows.sumOf { it.netMinor } }
     val fractions = remember(rows) { historyDivergingFractions(rows.map { it.netMinor }) }
     val meta = pluralStringResource(R.plurals.common_accounts, rows.size, rows.size)
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ExpeysiSpacing.CompactGap, bottom = 24.dp),
     ) {
-        item(key = "filters") { filterBar() }
         if (rows.isEmpty()) {
             item(key = "empty") {
                 HistoryEmptyState(
@@ -957,25 +841,33 @@ internal fun HistoryAccountsContent(
                     label = stringResource(R.string.history_net),
                     amountText = homeMoney(totalMinor, currency),
                     meta = meta,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+                    modifier = Modifier.padding(top = ExpeysiSpacing.InnerGap, bottom = ExpeysiSpacing.InnerGap),
                 )
             }
-            item(key = "accounts") {
-                HomeCard(
-                    shape = DashboardCardShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+            itemsIndexed(
+                items = rows,
+                key = { _, item -> item.id },
+                contentType = { _, _ -> "history_account_row" },
+            ) { index, item ->
+                val shape = when {
+                    rows.size == 1 -> DashboardCardShape
+                    index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    index == rows.lastIndex -> RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                    else -> RectangleShape
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(motionAnimateItem(itemsReady))
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+                        .padding(horizontal = ExpeysiSpacing.TextGap),
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        rows.forEachIndexed { index, item ->
-                            key(item.id) {
-                                HistoryAccountRow(
-                                    item = item,
-                                    fraction = fractions[index],
-                                    onClick = { onSelect(item.id) },
-                                )
-                            }
-                        }
-                    }
+                    HistoryAccountRow(
+                        item = item,
+                        fraction = fractions[index],
+                        onClick = { onSelect(item.id) },
+                    )
                 }
             }
             if (fractions.any { it.negative > 0f || it.positive > 0f }) {
@@ -1013,7 +905,7 @@ internal fun HistoryAccountRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = ExpeysiSpacing.InnerGap),
         verticalAlignment = Alignment.Top,
     ) {
         CategoryIcon(
@@ -1079,6 +971,11 @@ internal fun HistoryDivergingIndicator(
     val marker = MaterialTheme.colorScheme.outline
     val positive = LocalFinanceColors.current.income.copy(alpha = 0.82f)
     val negative = LocalFinanceColors.current.expense.copy(alpha = 0.82f)
+    val signedFraction = animateFloatAsState(
+        targetValue = fraction.positive - fraction.negative,
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        label = "historyDivergingShare",
+    )
     Canvas(modifier.height(10.dp)) {
         val center = size.width / 2f
         val trackHeight = 6.dp.toPx()
@@ -1090,8 +987,9 @@ internal fun HistoryDivergingIndicator(
             cornerRadius = CornerRadius(trackHeight / 2f),
         )
         val half = center
-        val activeWidth = half * fraction.positive.coerceIn(0f, 1f)
-        val negativeWidth = half * fraction.negative.coerceIn(0f, 1f)
+        val signed = signedFraction.value
+        val activeWidth = half * max(signed, 0f).coerceIn(0f, 1f)
+        val negativeWidth = half * max(-signed, 0f).coerceIn(0f, 1f)
         if (activeWidth > 0f) {
             val left = if (rtl) center - activeWidth else center
             drawRoundRect(
@@ -1151,7 +1049,7 @@ internal fun HistoryEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 32.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
+            .padding(ExpeysiSpacing.BlockGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -1195,28 +1093,9 @@ internal fun HistoryEmptyState(
     }
 }
 
-/** Загрузка текущей вкладки: общие фильтры остаются видимыми. */
 @Composable
-internal fun HistoryTabLoading(
-    filterBar: @Composable () -> Unit,
-    secondary: (@Composable () -> Unit)? = null,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-    ) {
-        item(key = "filters") { filterBar() }
-        if (secondary != null) {
-            item(key = "secondary") { Box(Modifier.padding(top = 12.dp)) { secondary() } }
-        }
-        item(key = "loading") {
-            LinearProgressIndicator(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-            )
-        }
-    }
+internal fun HistoryTabLoading() {
+    ContentLoadingIndicator(Modifier.fillMaxWidth().padding(16.dp))
 }
 
 @Composable
@@ -1226,15 +1105,15 @@ internal fun HistoryCategoriesTab(
     catalog: BookCatalog,
     direction: Direction,
     currency: String,
-    filterBar: @Composable () -> Unit,
-    typeSelector: @Composable () -> Unit,
     onSelect: (UUID) -> Unit,
     resetAction: (() -> Unit)?,
+    stale: Boolean = false,
 ) {
-    if (page == null || page.filter != filter) {
-        HistoryTabLoading(filterBar = filterBar, secondary = typeSelector)
+    if (page == null || !page.filter.sameBookAndCurrency(filter)) {
+        HistoryTabLoading()
         return
     }
+    val refreshing = stale || page.filter != filter
     val unavailable = stringResource(R.string.category_unavailable_title)
     val locale = Locale.getDefault()
     val rows = remember(page, catalog.categories, direction, currency, unavailable) {
@@ -1262,10 +1141,10 @@ internal fun HistoryCategoriesTab(
         totalMinor = totalMinor,
         currency = currency,
         direction = direction,
-        filterBar = filterBar,
-        typeSelector = typeSelector,
-        onSelect = onSelect,
+        onSelect = { if (!refreshing) onSelect(it) },
         resetAction = resetAction,
+        refreshing = refreshing,
+        contextKey = Triple(page.filter, direction, currency),
     )
 }
 
@@ -1275,14 +1154,15 @@ internal fun HistoryAccountsTab(
     filter: JournalFilter,
     catalog: BookCatalog,
     currency: String,
-    filterBar: @Composable () -> Unit,
     onSelect: (UUID) -> Unit,
     resetAction: (() -> Unit)?,
+    stale: Boolean = false,
 ) {
-    if (page == null || page.filter != filter) {
-        HistoryTabLoading(filterBar = filterBar)
+    if (page == null || !page.filter.sameBookAndCurrency(filter)) {
+        HistoryTabLoading()
         return
     }
+    val refreshing = stale || page.filter != filter
     val unavailable = stringResource(R.string.account_unavailable_title)
     val rows = remember(page, catalog.accounts, currency, unavailable) {
         page.activity
@@ -1302,8 +1182,9 @@ internal fun HistoryAccountsTab(
     HistoryAccountsContent(
         rows = rows,
         currency = currency,
-        filterBar = filterBar,
-        onSelect = onSelect,
+        onSelect = { if (!refreshing) onSelect(it) },
         resetAction = resetAction,
+        refreshing = refreshing,
+        contextKey = page.filter to currency,
     )
 }

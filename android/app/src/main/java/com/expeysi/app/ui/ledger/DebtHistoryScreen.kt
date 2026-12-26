@@ -316,6 +316,7 @@ internal fun DebtHistoryScreenContent(
                         onClick = { partySheetOpen = true },
                         trailingIcon = Icons.Filled.ArrowDropDown,
                         labelMaxWidth = 140.dp,
+                        expanded = partySheetOpen,
                     )
                     if (mode == DebtHistoryMode.EVENTS) {
                         DebtHistoryCategory.entries.forEach { value ->
@@ -432,30 +433,21 @@ private fun DebtHistoryModeControl(
     onMode: (DebtHistoryMode) -> Unit,
 ) {
     val modes = DebtHistoryMode.entries
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        modes.forEach { value ->
-            AnalysisTypePill(
-                label = stringResource(
-                    when (value) {
-                        DebtHistoryMode.EVENTS -> R.string.debt_history_mode_events
-                        DebtHistoryMode.CLOSED -> R.string.debt_history_mode_closed
-                    },
-                ),
-                selected = mode == value,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                onClick = { onMode(value) },
-                ensureTouchTarget = true,
+    AnalysisTypePillGroup(
+        labels = modes.map { value ->
+            stringResource(
+                when (value) {
+                    DebtHistoryMode.EVENTS -> R.string.debt_history_mode_events
+                    DebtHistoryMode.CLOSED -> R.string.debt_history_mode_closed
+                },
             )
-        }
-    }
+        },
+        selectedIndex = modes.indexOf(mode),
+        onSelect = { index -> onMode(modes[index]) },
+        modifier = Modifier.fillMaxWidth(),
+        ensureTouchTarget = true,
+        fillHeight = true,
+    )
 }
 
 /** Шторка выбора контрагента: «Все контрагенты» и справочник книги. */

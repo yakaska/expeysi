@@ -53,7 +53,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +84,9 @@ import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.common.RuDates
+import com.expeysi.app.ui.motion.AnimatedFinancialAmount
+import com.expeysi.app.ui.motion.motionAnimateItem
+import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
@@ -154,13 +160,27 @@ internal fun DebtsScreen(
         queryText = next.query
     }
 
+    // Меняем набор строк в момент, когда предыдущие результаты уже погасли.
+    var shownDirection by remember { mutableStateOf(filter.direction) }
+    val resultsAlpha = remember { Animatable(1f) }
+    LaunchedEffect(filter.direction) {
+        if (shownDirection != filter.direction) {
+            resultsAlpha.animateTo(0f, ExpeysiMotion.exit(90))
+            shownDirection = filter.direction
+        }
+        if (resultsAlpha.value < 1f) {
+            resultsAlpha.animateTo(1f, ExpeysiMotion.enter(ExpeysiMotion.FadeThroughMs - 90))
+        }
+    }
+    val shownFilter = filter.copy(direction = shownDirection)
+    val resultsMotion = Modifier.graphicsLayer { alpha = resultsAlpha.value }
     // Сводка всегда глобальная и не зависит от фильтра списка.
-    val dashboard = remember(debts, parties, preferredCurrency, filter) {
+    val dashboard = remember(debts, parties, preferredCurrency, shownFilter) {
         buildDebtDashboard(
             debts = debts,
             parties = parties,
             preferredCurrency = preferredCurrency,
-            filter = filter,
+            filter = shownFilter,
             zone = ZoneId.systemDefault(),
         )
     }
@@ -260,6 +280,10 @@ internal fun DebtsScreen(
             add(overdueFilterLabel to { applyFilter(filter.copy(overdueOnly = false)) })
         }
     }
+    val itemsReady = rememberMotionItemsReady(
+        contextKey = Triple(listState, shownFilter, debts.isEmpty()),
+        ready = debts.isNotEmpty(),
+    )
 
     LazyColumn(
         state = listState,
@@ -333,16 +357,19 @@ internal fun DebtsScreen(
                     ) {
                         FinancialFilterChip(
                             label = allLabel,
+                            animateSelection = true,
                             selected = filter.direction == DebtDirectionFilter.ALL,
                             onClick = { selectDirection(DebtDirectionFilter.ALL) },
                         )
                         FinancialFilterChip(
                             label = receivableLabel,
+                            animateSelection = true,
                             selected = filter.direction == DebtDirectionFilter.RECEIVABLE,
                             onClick = { selectDirection(DebtDirectionFilter.RECEIVABLE) },
                         )
                         FinancialFilterChip(
                             label = payableLabel,
+                            animateSelection = true,
                             selected = filter.direction == DebtDirectionFilter.PAYABLE,
                             onClick = { selectDirection(DebtDirectionFilter.PAYABLE) },
                         )
@@ -363,7 +390,9 @@ internal fun DebtsScreen(
             }
             if (dashboard.groups.isEmpty()) {
                 item(key = "debt_list_filtered_empty") {
-                    FilteredDebtsEmptyState(onReset = { resetFilters() })
+                    androidx.compose.foundation.layout.Box(resultsMotion) {
+                        FilteredDebtsEmptyState(onReset = { resetFilters() })
+                    }
                 }
             } else {
                 itemsIndexed(
@@ -378,11 +407,13 @@ internal fun DebtsScreen(
                         busy = busy,
                         onOpenCounterparty = onOpenCounterparty,
                         onOffset = { option -> activeOffsetOption = option },
-                        modifier = if (index == 0) {
-                            Modifier
-                        } else {
-                            Modifier.padding(top = ExpeysiSpacing.CardGroupGap)
-                        },
+                        modifier = (
+                            if (index == 0) {
+                                Modifier
+                            } else {
+                                Modifier.padding(top = ExpeysiSpacing.CardGroupGap)
+                            }
+                        ).then(motionAnimateItem(itemsReady)).then(resultsMotion),
                     )
                 }
             }
@@ -392,7 +423,7 @@ internal fun DebtsScreen(
         item(key = "debt_history_navigation") {
             DebtHistoryNavigation(
                 onClick = onOpenDebtHistory,
-                modifier = Modifier.padding(top = ExpeysiSpacing.BlockGap),
+                modifier = resultsMotion.padding(top = ExpeysiSpacing.BlockGap),
             )
         }
     }
@@ -523,15 +554,17 @@ internal fun DebtSummaryCard(
             }
         }
         Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
-        FinanceAutoSizeMoneyText(
-            text = netText,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 34.sp,
-            minFontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeightRatio = 40f / 34f,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        AnimatedFinancialAmount(text = netText) { value ->
+            FinanceAutoSizeMoneyText(
+                text = value,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 34.sp,
+                minFontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeightRatio = 40f / 34f,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
         Text(
             text = explanation,
@@ -590,15 +623,17 @@ internal fun DebtSummaryCard(
                         )
                     }
                     Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-                    FinanceAutoSizeMoneyText(
-                        text = homeMoney(receivableMinor, selected.currency),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxFontSize = 21.sp,
-                        minFontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeightRatio = 28f / 21f,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    AnimatedFinancialAmount(text = homeMoney(receivableMinor, selected.currency)) { value ->
+                        FinanceAutoSizeMoneyText(
+                            text = value,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxFontSize = 21.sp,
+                            minFontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeightRatio = 28f / 21f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 Column(
                     modifier = Modifier
@@ -627,15 +662,17 @@ internal fun DebtSummaryCard(
                         )
                     }
                     Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-                    FinanceAutoSizeMoneyText(
-                        text = homeMoney(payableMinor, selected.currency),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxFontSize = 21.sp,
-                        minFontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeightRatio = 28f / 21f,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    AnimatedFinancialAmount(text = homeMoney(payableMinor, selected.currency)) { value ->
+                        FinanceAutoSizeMoneyText(
+                            text = value,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxFontSize = 21.sp,
+                            minFontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeightRatio = 28f / 21f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             if (availableCurrencies.size > 1) {

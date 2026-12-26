@@ -53,15 +53,17 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -82,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,8 +95,10 @@ import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.JournalFilter
+import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.analysis.AnalysisPeriod
 import com.expeysi.app.ui.analysis.AnalysisPeriodKind
 import com.expeysi.app.ui.analysis.ErrorState
@@ -101,6 +107,14 @@ import com.expeysi.app.ui.analysis.slidingDaysPeriod
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
+import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
+import com.expeysi.app.ui.motion.LocalMotionContentActive
+import com.expeysi.app.ui.motion.MotionExpandable
+import com.expeysi.app.ui.motion.MotionTabContent
+import com.expeysi.app.ui.motion.motionAnimateItem
+import com.expeysi.app.ui.motion.fadeThrough
+import com.expeysi.app.ui.motion.rememberMotionItemsReady
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.TopCardShape
@@ -119,6 +133,22 @@ import kotlin.math.max
 import kotlin.math.min
 
 internal enum class TransferAnalyticsMode { FLOW, DYNAMICS }
+
+private data class TransferReportSnapshot(
+    val pages: List<JournalPage>,
+    val period: AnalysisPeriod,
+    val filter: JournalFilter,
+)
+
+private data class SankeyTopologyKey(
+    val sources: List<UUID>,
+    val targets: List<UUID>,
+)
+
+private data class SankeyRenderData(
+    val layout: TransferSankeyLayout,
+    val flowsById: Map<String, TransferDirectionAggregate>,
+)
 
 internal sealed interface TransferChartSelection {
     data class Flow(val sourceAccountId: UUID, val targetAccountId: UUID) : TransferChartSelection
@@ -205,6 +235,7 @@ internal fun TransfersReportScreen(
 ) {
     val zone = ZoneId.systemDefault()
     val now = ZonedDateTime.now(zone)
+    val contentActive = LocalMotionContentActive.current
     val selectedCurrency = currency?.takeIf { it.isNotBlank() } ?: catalog.currencies.firstOrNull().orEmpty()
     val accountsForCurrency = remember(catalog.accounts, selectedCurrency) {
         catalog.accounts.filter { it.currency == selectedCurrency }
@@ -234,9 +265,23 @@ internal fun TransfersReportScreen(
             currency = selectedCurrency.takeIf { it.isNotBlank() },
         )
     }
-    val pages = rememberJournalPages(filter, listState, load, loadAll = true)
-    val complete = pages.isNotEmpty() && pages.last().next == null
-    val entries = remember(pages) { pages.flatMap { it.entries }.distinctBy { it.id } }
+    val pages = rememberJournalPages(filter, listState, load, loadAll = true, active = contentActive)
+    val complete = pages.isNotEmpty() && pages.first().filter == filter && pages.last().next == null
+    var reportSnapshot by remember(bookId, selectedCurrency) {
+        mutableStateOf<TransferReportSnapshot?>(null)
+    }
+    SideEffect {
+        if (complete) reportSnapshot = TransferReportSnapshot(pages, period, filter)
+    }
+    val loadFailed = !complete && pages.isEmpty() && catalog.bookIssue != null
+    val retained = reportSnapshot?.takeIf {
+        it.filter.book == bookId && it.filter.currency == filter.currency
+    }
+    val stale = !complete && retained != null && !loadFailed
+    val displayPages = if (complete) pages else if (stale) requireNotNull(retained).pages else emptyList()
+    val displayPeriod = if (stale) requireNotNull(retained).period else period
+    val displayFilter = if (stale) requireNotNull(retained).filter else filter
+    val entries = remember(displayPages) { displayPages.flatMap { it.entries }.distinctBy { it.id } }
     val records = remember(entries) { entries.toTransferRecords() }
     val recordsByEntryId = remember(records) { records.associateBy { it.entryId } }
     val filteredRecords = remember(records, account) { records.filterByAccount(account) }
@@ -282,6 +327,10 @@ internal fun TransfersReportScreen(
         }
     }
     val historyGroups = remember(historyEntries) { historyEntries.groupBy { millisToLocalDate(it.date) } }
+    val historyItemsReady = rememberMotionItemsReady(
+        contextKey = Triple(displayFilter, account, historyGroups.isEmpty()),
+        ready = complete,
+    )
     val visibleSourceAccounts = remember(analytics, expandedAccounts) {
         if (expandedAccounts) analytics.sourceTotals.map { it.accountId }.toSet()
         else analytics.sourceTotals.take(TRANSFER_VISIBLE_ACCOUNTS).map { it.accountId }.toSet()
@@ -299,9 +348,11 @@ internal fun TransfersReportScreen(
         (analytics.sourceTotals.size - visibleSourceAccounts.size) +
             (analytics.targetTotals.size - visibleTargetAccounts.size)
     }
-    val bucketSize = remember(first, last, filteredRecords) {
+    val displayFirst = displayFilter.first
+    val displayLast = displayFilter.last
+    val bucketSize = remember(displayFirst, displayLast, filteredRecords) {
         val recordDates = filteredRecords.map { Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() }
-        chooseTransferBucketSize(first ?: recordDates.minOrNull(), last ?: recordDates.maxOrNull())
+        chooseTransferBucketSize(displayFirst ?: recordDates.minOrNull(), displayLast ?: recordDates.maxOrNull())
     }
     val dynamics = remember(filteredRecords, selectedCurrency, bucketSize, zone) {
         buildTransferDynamics(filteredRecords, selectedCurrency, bucketSize, zone)
@@ -346,10 +397,10 @@ internal fun TransfersReportScreen(
         ),
     ) {
         item(key = "filters") {
-            val pickerPeriod = when (period.kind) {
+            val pickerPeriod = when (displayPeriod.kind) {
                 AnalysisPeriodKind.MONTHS -> HistoryPeriod.MONTH
-                AnalysisPeriodKind.CALENDAR -> period.unit
-                AnalysisPeriodKind.SLIDING -> period.sliding
+                AnalysisPeriodKind.CALENDAR -> displayPeriod.unit
+                AnalysisPeriodKind.SLIDING -> displayPeriod.sliding
                 AnalysisPeriodKind.RANGE -> HistoryPeriod.ALL
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -368,8 +419,8 @@ internal fun TransfersReportScreen(
                 ) {
                 PeriodSelector(
                     period = pickerPeriod,
-                    customRange = if (period.kind == AnalysisPeriodKind.RANGE) period.range else null,
-                    label = transferPeriodLabel(period, now, zone),
+                    customRange = if (displayPeriod.kind == AnalysisPeriodKind.RANGE) displayPeriod.range else null,
+                    label = transferPeriodLabel(displayPeriod, now, zone),
                     onPeriodSelected = { value ->
                         period = transferPeriodForPicker(value, zone)
                     },
@@ -381,8 +432,8 @@ internal fun TransfersReportScreen(
                     },
                     onPrevious = { shiftPeriod(-1) },
                     onNext = { shiftPeriod(1) },
-                    previousEnabled = period.navigable,
-                    nextEnabled = period.navigable && period.hasNext(now, zone),
+                    previousEnabled = displayPeriod.navigable,
+                    nextEnabled = displayPeriod.navigable && displayPeriod.hasNext(now, zone),
                     modifier = Modifier.weight(1f),
                 )
                 if (accountsForCurrency.isNotEmpty()) {
@@ -430,24 +481,26 @@ internal fun TransfersReportScreen(
             }
             }
         }
-        if (!complete) {
+        if (loadFailed) {
             item(key = "loading") {
-                if (pages.isEmpty() && catalog.bookIssue != null) {
-                    ErrorState(onRetry = onRetry)
-                } else {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = ExpeysiSpacing.ScreenHorizontal,
-                                end = ExpeysiSpacing.ScreenHorizontal,
-                                top = ExpeysiSpacing.InnerGap,
-                                bottom = ExpeysiSpacing.None,
-                            ),
-                    )
-                }
+                ErrorState(onRetry = onRetry)
             }
-        } else if (analytics.summary.transferCount == 0 && filteredEntries.isEmpty()) {
+        } else if (!complete && !stale) {
+            item(key = "loading") {
+                ContentLoadingIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = ExpeysiSpacing.ScreenHorizontal,
+                            end = ExpeysiSpacing.ScreenHorizontal,
+                            top = ExpeysiSpacing.InnerGap,
+                            bottom = ExpeysiSpacing.None,
+                        ),
+                )
+            }
+        }
+        if (complete || stale) {
+            if (analytics.summary.transferCount == 0 && filteredEntries.isEmpty()) {
             item(key = "empty") {
                 Text(
                     text = stringResource(R.string.report_empty),
@@ -463,7 +516,7 @@ internal fun TransfersReportScreen(
                             ),
                 )
             }
-        } else {
+            } else {
             if (analytics.summary.transferCount > 0) {
                 item(key = "overview-card") {
                     TransfersOverviewCard(
@@ -493,7 +546,20 @@ internal fun TransfersReportScreen(
             }
             if (analytics.summary.transferCount > 0) {
                 item(key = "analytics-mode") {
-                    Row(
+                    AnalysisTypePillGroup(
+                        labels = listOf(
+                            stringResource(R.string.transfers_flow),
+                            stringResource(R.string.transfers_dynamics),
+                        ),
+                        selectedIndex = if (analyticsMode == TransferAnalyticsMode.FLOW) 0 else 1,
+                        onSelect = { index ->
+                            analyticsMode = if (index == 0) {
+                                TransferAnalyticsMode.FLOW
+                            } else {
+                                selectedBucketKey = null
+                                TransferAnalyticsMode.DYNAMICS
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -501,24 +567,7 @@ internal fun TransfersReportScreen(
                                 end = ExpeysiSpacing.ScreenHorizontal,
                                 top = ExpeysiSpacing.BlockGap,
                             ),
-                        horizontalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap),
-                    ) {
-                        AnalysisTypePill(
-                            label = stringResource(R.string.transfers_flow),
-                            selected = analyticsMode == TransferAnalyticsMode.FLOW,
-                            modifier = Modifier.weight(1f),
-                            onClick = { analyticsMode = TransferAnalyticsMode.FLOW },
-                        )
-                        AnalysisTypePill(
-                            label = stringResource(R.string.transfers_dynamics),
-                            selected = analyticsMode == TransferAnalyticsMode.DYNAMICS,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                analyticsMode = TransferAnalyticsMode.DYNAMICS
-                                selectedBucketKey = null
-                            },
-                        )
-                    }
+                    )
                 }
                 item(key = "analytics") {
                     TransferAnalyticsCard(
@@ -528,8 +577,9 @@ internal fun TransfersReportScreen(
                         catalog = catalog,
                         selection = chartSelection,
                         selectionLabel = selectionLabel,
-                        onClearSelection = { chartSelection = null },
+                        onClearSelection = { if (!stale) chartSelection = null },
                         onFlow = { flow ->
+                            if (!stale) {
                             chartSelection = if (
                                 chartSelection == TransferChartSelection.Flow(
                                     flow.sourceAccountId,
@@ -540,31 +590,38 @@ internal fun TransfersReportScreen(
                             } else {
                                 TransferChartSelection.Flow(flow.sourceAccountId, flow.targetAccountId)
                             }
+                            }
                         },
                         onSourceNode = { accountId ->
+                            if (!stale) {
                             chartSelection = if (chartSelection == TransferChartSelection.SourceNode(accountId)) {
                                 null
                             } else {
                                 TransferChartSelection.SourceNode(accountId)
                             }
+                            }
                         },
                         onTargetNode = { accountId ->
+                            if (!stale) {
                             chartSelection = if (chartSelection == TransferChartSelection.TargetNode(accountId)) {
                                 null
                             } else {
                                 TransferChartSelection.TargetNode(accountId)
                             }
+                            }
                         },
                         expandedAccounts = expandedAccounts,
                         hiddenNodeCount = hiddenNodeCount,
                         onToggleExpanded = {
-                            expandedAccounts = !expandedAccounts
-                            if (!expandedAccounts) chartSelection = null
+                            if (!stale) {
+                                expandedAccounts = !expandedAccounts
+                                if (!expandedAccounts) chartSelection = null
+                            }
                         },
                         dynamics = dynamics,
                         bucketSize = bucketSize,
                         selectedBucket = selectedBucket,
-                        onBucket = { selectedBucketKey = it.start.toEpochDay() },
+                        onBucket = { if (!stale) selectedBucketKey = it.start.toEpochDay() },
                     )
                 }
             }
@@ -603,15 +660,17 @@ internal fun TransfersReportScreen(
                         entries = dayEntries,
                         recordsByEntryId = recordsByEntryId,
                         catalog = catalog,
-                        onOpen = onOpen,
+                        onOpen = { if (!stale) onOpen(it) },
                         bottomPadding = if (index == groups.lastIndex) {
                             ExpeysiSpacing.None
                         } else {
                             ExpeysiSpacing.BlockGap
                         },
+                        modifier = motionAnimateItem(historyItemsReady),
                     )
                 }
             }
+        }
         }
     }
 }
@@ -910,6 +969,12 @@ private fun TransfersSummaryCard(
     }
 }
 
+private data class SummaryValueSnapshot(
+    val value: String,
+    val style: androidx.compose.ui.text.TextStyle,
+    val color: Color,
+)
+
 @Composable
 private fun SummaryValue(
     label: String,
@@ -931,11 +996,15 @@ private fun SummaryValue(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            text = value,
-            style = amountStyle,
-            color = amountColor,
-        )
+        AnimatedFinancialAmountState(
+            state = SummaryValueSnapshot(value = value, style = amountStyle, color = amountColor),
+        ) { snapshot ->
+            Text(
+                text = snapshot.value,
+                style = snapshot.style,
+                color = snapshot.color,
+            )
+        }
     }
 }
 
@@ -1021,10 +1090,9 @@ internal fun TransferAnalyticsCard(
                     modifier = Modifier.padding(bottom = ExpeysiSpacing.InnerGap),
                 )
             }
-            AnimatedContent(
+            MotionTabContent(
                 targetState = mode,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
-                label = "transferAnalyticsMode",
+                indexOf = { if (it == TransferAnalyticsMode.FLOW) 0 else 1 },
             ) { current ->
                 when (current) {
                     TransferAnalyticsMode.FLOW -> {
@@ -1069,11 +1137,7 @@ internal fun TransferAnalyticsCard(
                                 }
                                 else -> null
                             }
-                            AnimatedVisibility(
-                                visible = selectedFlow != null,
-                                enter = expandVertically(tween(220)) + fadeIn(tween(160)),
-                                exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
-                            ) {
+                            MotionExpandable(visible = selectedFlow != null) {
                                 selectedFlow?.let {
                                     TransferFlowDetails(
                                         flow = it,
@@ -1109,11 +1173,7 @@ internal fun TransferAnalyticsCard(
                                 selectedBucket = selectedBucket,
                                 onBucket = onBucket,
                             )
-                            AnimatedVisibility(
-                                visible = selectedBucket != null,
-                                enter = expandVertically(tween(220)) + fadeIn(tween(160)),
-                                exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
-                            ) {
+                            MotionExpandable(visible = selectedBucket != null) {
                                 selectedBucket?.let {
                                     TransferDynamicsDetails(
                                         bucket = it,
@@ -1257,22 +1317,7 @@ private fun TransferSankeyChart(
         (maxNodes * 44).dp,
         (flows.size * 22).dp + nodeGapDp * (maxNodes - 1).coerceAtLeast(0),
     )
-    val unselectedAlpha by animateFloatAsState(
-        targetValue = if (selection == null) 0.42f else 0.10f,
-        animationSpec = tween(220),
-        label = "sankeyUnselectedAlpha",
-    )
-    val selectedAlpha by animateFloatAsState(
-        targetValue = if (selection == null) 0.42f else 0.86f,
-        animationSpec = tween(220),
-        label = "sankeySelectedAlpha",
-    )
-    val reveal = remember { Animatable(1f) }
     val chartDescription = stringResource(R.string.transfers_chart_cd)
-    LaunchedEffect(flowInputs) {
-        reveal.snapTo(0.02f)
-        reveal.animateTo(1f, tween(300))
-    }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1282,17 +1327,16 @@ private fun TransferSankeyChart(
         val heightPx = constraints.maxHeight.toFloat()
         val labelAreaDp = (maxWidth * 0.30f).coerceIn(64.dp, 104.dp)
         val nodeBarWidthDp = 5.dp
-        val gapDp = nodeGapDp
         val labelHeightDp = 24.dp
         val labelAreaPx = with(density) { labelAreaDp.toPx() }
         val nodeBarWidthPx = with(density) { nodeBarWidthDp.toPx() }
-        val gapPx = with(density) { gapDp.toPx() }
         val labelHeightPx = with(density) { labelHeightDp.toPx() }
         val labelWidthPx = with(density) { 96.dp.toPx() }
         val flowLabelHeightPx = with(density) { 22.dp.toPx() }
         val labelHorizontalPaddingPx = with(density) { 2.dp.toPx() }
         val flowLabelGapPx = with(density) { 2.dp.toPx() }
-        val layout = remember(
+        val gapPx = with(density) { nodeGapDp.toPx() }
+        val targetLayout = remember(
             flowInputs,
             widthPx,
             heightPx,
@@ -1309,59 +1353,215 @@ private fun TransferSankeyChart(
                 gap = gapPx,
             )
         }
-        val selectedFlowId = (selection as? TransferChartSelection.Flow)?.let {
-            transferFlowId(it.sourceAccountId, it.targetAccountId)
+        val renderData = remember(targetLayout, flowsById) {
+            SankeyRenderData(layout = targetLayout, flowsById = flowsById)
         }
-        // Базовый порядок отрисовки не зависит от выделения; выбранный поток
-        // каждый раз переносится в конец списка и рисуется поверх остальных.
-        val flowDrawOrder = remember(layout, selectedFlowId) {
-            if (selectedFlowId == null) {
-                layout.flows
-            } else {
-                layout.flows.filter { it.id != selectedFlowId } +
-                    layout.flows.filter { it.id == selectedFlowId }
-            }
-        }
-        val flowLeftPx = layout.sourceBarX + layout.nodeBarWidth
-        val flowRightPx = layout.targetBarX
-        val flowLabelWidthPx = min(
-            labelWidthPx,
-            (flowRightPx - flowLeftPx - labelHorizontalPaddingPx * 2f).coerceAtLeast(0f),
-        )
-        val flowLabelPlacements = remember(
-            layout,
-            flowLabelWidthPx,
-            flowLabelHeightPx,
-            labelHorizontalPaddingPx,
-            flowLabelGapPx,
-            selectedFlowId,
-        ) {
-            placeTransferSankeyLabels(
-                layout = layout,
-                labelWidth = flowLabelWidthPx,
-                labelHeight = flowLabelHeightPx,
-                horizontalPadding = labelHorizontalPaddingPx,
-                margin = flowLabelGapPx,
-                selectedFlowId = selectedFlowId,
+        AnimatedContent(
+            targetState = renderData,
+            contentKey = { data ->
+                SankeyTopologyKey(
+                    sources = data.layout.sourceNodes.map { it.accountId },
+                    targets = data.layout.targetNodes.map { it.accountId },
+                )
+            },
+            transitionSpec = { fadeThrough() },
+            modifier = Modifier.fillMaxSize(),
+            label = "transferSankeyTopology",
+        ) { planeData ->
+            TransferSankeyPlane(
+                data = planeData,
+                isCurrent = planeData == renderData,
+                accounts = accounts,
+                selection = selection,
+                density = density,
+                labelAreaDp = labelAreaDp,
+                labelHeightDp = labelHeightDp,
+                labelWidthPx = labelWidthPx,
+                labelHeightPx = labelHeightPx,
+                flowLabelHeightPx = flowLabelHeightPx,
+                labelHorizontalPaddingPx = labelHorizontalPaddingPx,
+                flowLabelGapPx = flowLabelGapPx,
+                chartDescription = chartDescription,
+                onFlow = onFlow,
+                onSourceNode = onSourceNode,
+                onTargetNode = onTargetNode,
             )
         }
+    }
+}
+
+@Composable
+private fun TransferSankeyPlane(
+    data: SankeyRenderData,
+    isCurrent: Boolean,
+    accounts: Map<UUID, AccountSummary>,
+    selection: TransferChartSelection?,
+    density: Density,
+    labelAreaDp: Dp,
+    labelHeightDp: Dp,
+    labelWidthPx: Float,
+    labelHeightPx: Float,
+    flowLabelHeightPx: Float,
+    labelHorizontalPaddingPx: Float,
+    flowLabelGapPx: Float,
+    chartDescription: String,
+    onFlow: (TransferDirectionAggregate) -> Unit,
+    onSourceNode: (UUID) -> Unit,
+    onTargetNode: (UUID) -> Unit,
+) {
+    val targetLayout = data.layout
+    val flowsById = data.flowsById
+    val initialAlphas = remember(targetLayout) {
+        targetLayout.flows.associate { it.id to 1f }
+    }
+    var fromLayout by remember { mutableStateOf(targetLayout) }
+    var toLayout by remember { mutableStateOf(targetLayout) }
+    var fromAlphas by remember { mutableStateOf(initialAlphas) }
+    var toAlphas by remember { mutableStateOf(initialAlphas) }
+    var blendPlan by remember {
+        mutableStateOf(planTransferSankeyBlend(targetLayout, targetLayout))
+    }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(targetLayout) {
+        if (targetLayout == toLayout && progress.value == 1f) return@LaunchedEffect
+        val currentGeometry = blendPlan?.let { currentPlan ->
+            blendTransferSankeyLayout(currentPlan, progress.value)
+        } ?: fromLayout
+        val currentAlphas = interpolateTransferSankeyAlphas(
+            fromAlphas,
+            toAlphas,
+            progress.value,
+            currentGeometry.flows.map { it.id },
+        )
+        val visibleCurrent = currentGeometry.copy(
+            flows = currentGeometry.flows.filter { (currentAlphas[it.id] ?: 0f) > 0.001f },
+        )
+        val nextPlan = planTransferSankeyBlend(visibleCurrent, targetLayout)
+        if (nextPlan == null) {
+            // Несовместимый порядок узлов обрабатывает внешний Fade Through.
+            fromLayout = targetLayout
+            toLayout = targetLayout
+            fromAlphas = initialAlphas
+            toAlphas = initialAlphas
+            blendPlan = planTransferSankeyBlend(targetLayout, targetLayout)
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        fromLayout = visibleCurrent
+        fromAlphas = currentAlphas
+        toLayout = targetLayout
+        toAlphas = targetLayout.flows.associate { it.id to 1f }
+        blendPlan = nextPlan
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        )
+    }
+    val selectedFlowId = (selection as? TransferChartSelection.Flow)?.let {
+        transferFlowId(it.sourceAccountId, it.targetAccountId)
+    }
+    val flowLabelWidthPx = min(
+        labelWidthPx,
+        (
+            targetLayout.targetBarX -
+                (targetLayout.sourceBarX + targetLayout.nodeBarWidth) -
+                labelHorizontalPaddingPx * 2f
+            ).coerceAtLeast(0f),
+    )
+    val flowLabelPlacements = remember(
+        targetLayout,
+        flowLabelWidthPx,
+        flowLabelHeightPx,
+        labelHorizontalPaddingPx,
+        flowLabelGapPx,
+        selectedFlowId,
+    ) {
+        placeTransferSankeyLabels(
+            layout = targetLayout,
+            labelWidth = flowLabelWidthPx,
+            labelHeight = flowLabelHeightPx,
+            horizontalPadding = labelHorizontalPaddingPx,
+            margin = flowLabelGapPx,
+            selectedFlowId = selectedFlowId,
+        )
+    }
+    val orderedFlowLabels = remember(flowLabelPlacements, selectedFlowId) {
+        if (selectedFlowId == null) {
+            flowLabelPlacements
+        } else {
+            flowLabelPlacements.sortedBy { it.flowId == selectedFlowId }
+        }
+    }
+    val flowOrderIndices = remember(blendPlan, selectedFlowId) {
+        val flowIds = blendPlan?.flows.orEmpty().map { it.id }
+        flowIds.indices.filter { flowIds[it] != selectedFlowId } +
+            flowIds.indices.filter { flowIds[it] == selectedFlowId }
+    }
+    val unselectedAlpha = animateFloatAsState(
+        targetValue = if (selection == null) 0.42f else 0.10f,
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.FadeThroughMs),
+        label = "sankeyUnselectedAlpha",
+    )
+    val selectedAlpha = animateFloatAsState(
+        targetValue = if (selection == null) 0.42f else 0.86f,
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.FadeThroughMs),
+        label = "sankeySelectedAlpha",
+    )
+    val currentOnFlow by rememberUpdatedState(onFlow)
+    val currentOnSourceNode by rememberUpdatedState(onSourceNode)
+    val currentOnTargetNode by rememberUpdatedState(onTargetNode)
+
+    Box(Modifier.fillMaxSize()) {
         Canvas(
             modifier = Modifier
-                .matchParentSize()
+                .fillMaxSize()
                 .semantics { contentDescription = chartDescription }
-                .pointerInput(layout, flows) {
-                    detectTapGestures { offset ->
-                        hitTestTransferSankeyFlow(
-                            layout = layout,
-                            x = offset.x,
-                            y = offset.y,
-                            slop = with(density) { 16.dp.toPx() },
-                        )?.let { hit -> flowsById[hit.id]?.let(onFlow) }
-                    }
-                },
+                .then(
+                    if (isCurrent) {
+                        Modifier.pointerInput(flowsById, isCurrent) {
+                            detectTapGestures { offset ->
+                                val planNow = blendPlan ?: return@detectTapGestures
+                                val layoutNow = blendTransferSankeyLayout(planNow, progress.value)
+                                val alphas = interpolateTransferSankeyAlphas(
+                                    fromAlphas,
+                                    toAlphas,
+                                    progress.value,
+                                    layoutNow.flows.map { it.id },
+                                )
+                                val targetIds = flowsById.keys
+                                val visibleLayout = layoutNow.copy(
+                                    flows = layoutNow.flows.filter { flow ->
+                                        (alphas[flow.id] ?: 0f) > 0.01f && flow.id in targetIds
+                                    },
+                                )
+                                hitTestTransferSankeyFlow(
+                                    layout = visibleLayout,
+                                    x = offset.x,
+                                    y = offset.y,
+                                    slop = with(density) { 16.dp.toPx() },
+                                )?.let { hit ->
+                                    flowsById[hit.id]?.let(currentOnFlow)
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
-            val progress = reveal.value
-            flowDrawOrder.forEach { flow ->
+            val planNow = blendPlan ?: return@Canvas
+            val frame = progress.value
+            val layout = blendTransferSankeyLayout(planNow, frame)
+            fun flowAlpha(id: String): Float {
+                val start = fromAlphas[id] ?: 0f
+                val end = toAlphas[id] ?: 0f
+                return start + (end - start) * frame
+            }
+            flowOrderIndices.forEach { index ->
+                val flow = layout.flows.getOrNull(index) ?: return@forEach
+                val fade = flowAlpha(flow.id)
+                if (fade <= 0.001f) return@forEach
                 val source = accounts[flow.sourceAccountId]
                 val color = CategoryPalette.color(source?.colorKey.orEmpty())
                 val selected = when (val current = selection) {
@@ -1372,23 +1572,38 @@ private fun TransferSankeyChart(
                     is TransferChartSelection.SourceNode -> current.accountId == flow.sourceAccountId
                     is TransferChartSelection.TargetNode -> current.accountId == flow.targetAccountId
                 }
-                val alpha = if (selection == null) {
-                    unselectedAlpha
+                val selectionAlpha = if (selection == null) {
+                    unselectedAlpha.value
                 } else if (selected) {
-                    selectedAlpha
+                    selectedAlpha.value
                 } else {
-                    unselectedAlpha
+                    unselectedAlpha.value
                 }
+                val alpha = selectionAlpha * fade
                 val sourceCenter = (flow.sourceTop + flow.sourceBottom) / 2f
                 val targetCenter = (flow.targetTop + flow.targetBottom) / 2f
-                val sourceHalf = (flow.sourceBottom - flow.sourceTop) / 2f * progress
-                val targetHalf = (flow.targetBottom - flow.targetTop) / 2f * progress
+                val sourceHalf = (flow.sourceBottom - flow.sourceTop) / 2f
+                val targetHalf = (flow.targetBottom - flow.targetTop) / 2f
                 val midX = (flow.sourceX + flow.targetX) / 2f
                 val path = Path().apply {
                     moveTo(flow.sourceX, sourceCenter - sourceHalf)
-                    cubicTo(midX, sourceCenter - sourceHalf, midX, targetCenter - targetHalf, flow.targetX, targetCenter - targetHalf)
+                    cubicTo(
+                        midX,
+                        sourceCenter - sourceHalf,
+                        midX,
+                        targetCenter - targetHalf,
+                        flow.targetX,
+                        targetCenter - targetHalf,
+                    )
                     lineTo(flow.targetX, targetCenter + targetHalf)
-                    cubicTo(midX, targetCenter + targetHalf, midX, sourceCenter + sourceHalf, flow.sourceX, sourceCenter + sourceHalf)
+                    cubicTo(
+                        midX,
+                        targetCenter + targetHalf,
+                        midX,
+                        sourceCenter + sourceHalf,
+                        flow.sourceX,
+                        sourceCenter + sourceHalf,
+                    )
                     close()
                 }
                 drawPath(path = path, color = color.copy(alpha = alpha))
@@ -1413,10 +1628,8 @@ private fun TransferSankeyChart(
                 )
             }
         }
-        val orderedFlowLabels = if (selectedFlowId == null) {
-            flowLabelPlacements
-        } else {
-            flowLabelPlacements.sortedBy { it.flowId == selectedFlowId }
+        val labelsHiddenModifier = Modifier.graphicsLayer {
+            alpha = if (progress.value >= 0.999f) 1f else 0f
         }
         orderedFlowLabels.forEach { placement ->
             val aggregate = flowsById[placement.flowId] ?: return@forEach
@@ -1429,7 +1642,8 @@ private fun TransferSankeyChart(
                         )
                     }
                     .width(with(density) { placement.width.toDp() })
-                    .height(with(density) { placement.height.toDp() }),
+                    .height(with(density) { placement.height.toDp() })
+                    .then(labelsHiddenModifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -1457,7 +1671,7 @@ private fun TransferSankeyChart(
                 }
             }
         }
-        layout.sourceNodes.forEach { node ->
+        targetLayout.sourceNodes.forEach { node ->
             val account = accounts[node.accountId]
             SankeyNodeLabelRow(
                 account = account,
@@ -1482,16 +1696,19 @@ private fun TransferSankeyChart(
                     is TransferChartSelection.Flow ->
                         selection.sourceAccountId != node.accountId && selection.targetAccountId != node.accountId
                 },
-                onClick = { onSourceNode(node.accountId) },
+                onClick = {
+                    if (isCurrent && progress.value >= 0.999f) currentOnSourceNode(node.accountId)
+                },
+                modifier = labelsHiddenModifier,
             )
         }
-        layout.targetNodes.forEach { node ->
+        targetLayout.targetNodes.forEach { node ->
             val account = accounts[node.accountId]
             SankeyNodeLabelRow(
                 account = account,
                 fallbackName = stringResource(R.string.account_unavailable_title),
                 color = CategoryPalette.color(account?.colorKey.orEmpty()),
-                xPx = widthPx - labelAreaPx,
+                xPx = targetLayout.width - with(density) { labelAreaDp.toPx() },
                 centerYPx = node.top + node.height / 2f,
                 widthDp = labelAreaDp,
                 labelHeightDp = labelHeightDp,
@@ -1510,7 +1727,10 @@ private fun TransferSankeyChart(
                     is TransferChartSelection.Flow ->
                         selection.sourceAccountId != node.accountId && selection.targetAccountId != node.accountId
                 },
-                onClick = { onTargetNode(node.accountId) },
+                onClick = {
+                    if (isCurrent && progress.value >= 0.999f) currentOnTargetNode(node.accountId)
+                },
+                modifier = labelsHiddenModifier,
             )
         }
     }
@@ -1530,10 +1750,11 @@ private fun SankeyNodeLabelRow(
     selected: Boolean,
     dimmed: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val name = account?.name ?: fallbackName
     Row(
-        modifier = Modifier
+        modifier = modifier
             .offset { IntOffset(xPx.toInt(), (centerYPx - labelHeightPx / 2f).toInt()) }
             .width(widthDp)
             .height(labelHeightDp)
@@ -1637,17 +1858,19 @@ private fun TransferDynamicsChart(
             },
         ) {
             buckets.forEach { bucket ->
-                TransferDynamicsBucketColumn(
-                    bucket = bucket,
-                    modifier = Modifier.width(64.dp),
-                    maxAmount = maxAmount,
-                    selected = selectedBucket?.start == bucket.start,
-                    bucketSize = bucketSize,
-                    incomeColor = financeColors.income,
-                    debitColor = debitColor,
-                    axisColor = axisColor,
-                    onClick = { onBucket(bucket) },
-                )
+                key(bucket.start, bucketSize, bucket.currency) {
+                    TransferDynamicsBucketColumn(
+                        bucket = bucket,
+                        modifier = Modifier.width(64.dp),
+                        maxAmount = maxAmount,
+                        selected = selectedBucket?.start == bucket.start,
+                        bucketSize = bucketSize,
+                        incomeColor = financeColors.income,
+                        debitColor = debitColor,
+                        axisColor = axisColor,
+                        onClick = { onBucket(bucket) },
+                    )
+                }
             }
         }
     } else {
@@ -1658,17 +1881,19 @@ private fun TransferDynamicsChart(
             horizontalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CompactGap),
         ) {
             buckets.forEach { bucket ->
-                TransferDynamicsBucketColumn(
-                    bucket = bucket,
-                    modifier = Modifier.width(56.dp),
-                    maxAmount = maxAmount,
-                    selected = selectedBucket?.start == bucket.start,
-                    bucketSize = bucketSize,
-                    incomeColor = financeColors.income,
-                    debitColor = debitColor,
-                    axisColor = axisColor,
-                    onClick = { onBucket(bucket) },
-                )
+                key(bucket.start, bucketSize, bucket.currency) {
+                    TransferDynamicsBucketColumn(
+                        bucket = bucket,
+                        modifier = Modifier.width(56.dp),
+                        maxAmount = maxAmount,
+                        selected = selectedBucket?.start == bucket.start,
+                        bucketSize = bucketSize,
+                        incomeColor = financeColors.income,
+                        debitColor = debitColor,
+                        axisColor = axisColor,
+                        onClick = { onBucket(bucket) },
+                    )
+                }
             }
         }
     }
@@ -1692,6 +1917,16 @@ private fun TransferDynamicsBucketColumn(
             Locale.getDefault(),
         )
     }
+    val creditShare = animateFloatAsState(
+        targetValue = (bucket.creditsMinor.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        label = "transferDynamicsCredits",
+    )
+    val debitShare = animateFloatAsState(
+        targetValue = (bucket.debitsMinor.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        label = "transferDynamicsDebits",
+    )
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -1710,8 +1945,8 @@ private fun TransferDynamicsBucketColumn(
         ) {
             val centerY = size.height / 2f
             val maxBarHeight = size.height / 2f - 8.dp.toPx()
-            val creditHeight = (bucket.creditsMinor.toFloat() / maxAmount.toFloat()) * maxBarHeight
-            val debitHeight = (bucket.debitsMinor.toFloat() / maxAmount.toFloat()) * maxBarHeight
+            val creditHeight = creditShare.value * maxBarHeight
+            val debitHeight = debitShare.value * maxBarHeight
             val barWidth = min(size.width * 0.58f, 24.dp.toPx())
             val barLeft = (size.width - barWidth) / 2f
             drawLine(
@@ -1766,6 +2001,7 @@ private fun TransferHistoryGroup(
     catalog: BookCatalog,
     onOpen: (UUID) -> Unit,
     bottomPadding: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val dotSeparator = stringResource(R.string.common_dot_separator)
     val dailyFees = remember(entries, recordsByEntryId) {
@@ -1780,7 +2016,7 @@ private fun TransferHistoryGroup(
     }
     val dayLabel = transferDayLabel(date)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(bottom = bottomPadding),
     ) {

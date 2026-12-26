@@ -54,6 +54,9 @@
 <string name="home_top_expenses">Основные расходы</string>
 <string name="home_view_all_categories">Все категории</string>
     <string name="home_add_account">Добавить счёт</string>
+    <string name="history_by_category">По категориям</string>
+    <string name="history_by_account">По счетам</string>
+    <string name="history_search_hint">Поиск операций</string>
     <string name="history_mode_transactions">Операции</string>
     <string name="history_mode_categories">Категории</string>
     <string name="history_mode_accounts">Счета</string>
@@ -138,10 +141,9 @@
     <string name="period_week">Неделя</string>
     <string name="period_month">Месяц</string>
     <string name="period_quarter">Квартал</string>
-    <string name="period_half_year">Полгода</string>
+    <string name="period_half_year">Полугодие</string>
     <string name="period_year">Год</string>
     <string name="period_all">Всё время</string>
-    <string name="period_custom_range">Диапазон дат…</string>
     <string name="period_pick_cd">Выбрать период</string>
     <string name="period_selected_cd">Выбрано</string>
     <string name="common_ok">ОК</string>
@@ -233,7 +235,7 @@
     <string name="export_type_expense">Расход (%1$d)</string>
     <string name="export_type_transfers">Переводы (%1$d)</string>
     <string name="export_advanced">Дополнительно</string>
-    <string name="export_date_range">Диапазон дат</string>
+    <string name="common_date_range">Диапазон дат</string>
     <string name="export_date_not_set">Не выбран</string>
     <string name="export_date_clear_cd">Очистить даты</string>
     <string name="export_accounts">Счета</string>

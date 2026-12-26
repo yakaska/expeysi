@@ -1,5 +1,6 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -28,13 +27,10 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,12 +58,17 @@ import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.amounts
 import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.domain.ComparisonPeriods
+import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.analysis.ErrorState
 import com.expeysi.app.ui.common.DateRangePickerDialog
 import com.expeysi.app.ui.common.MoneyText
+import com.expeysi.app.ui.history.PeriodPickerSheet
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
+import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.Direction
 import java.math.BigDecimal
@@ -84,16 +86,6 @@ private val shortMonthFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern
 private val shortMonthYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 
 private enum class PreviousMode { PREVIOUS, YEAR_AGO, CUSTOM }
-
-private val periodSheetPresets: List<HistoryPeriod> = listOf(
-    HistoryPeriod.DAY,
-    HistoryPeriod.WEEK,
-    HistoryPeriod.MONTH,
-    HistoryPeriod.YEAR,
-    HistoryPeriod.QUARTER,
-    HistoryPeriod.HALF_YEAR,
-    HistoryPeriod.ALL,
-)
 
 private data class CategoryComparisonRow(
     val categoryId: UUID,
@@ -136,7 +128,6 @@ internal fun LedgerCategoryReportScreen(
     var compareFirst by rememberSaveable(bookId) { mutableStateOf<LocalDate?>(initialPrevious.first) }
     var compareLast by rememberSaveable(bookId) { mutableStateOf<LocalDate?>(initialPrevious.last) }
     var periodSheetOpen by remember { mutableStateOf(false) }
-    var currentDatePickerOpen by remember { mutableStateOf(false) }
     var previousDatePickerOpen by remember { mutableStateOf(false) }
 
     val currentPreset = currentPresetName.takeIf { it.isNotBlank() }?.let {
@@ -234,17 +225,6 @@ internal fun LedgerCategoryReportScreen(
     val currentStart = currentFirst
     val canGoForward = showArrows && currentStart != null && currentPresetStart != null && currentStart.isBefore(currentPresetStart)
 
-    if (currentDatePickerOpen) {
-        DateRangePickerDialog(
-            initialStart = currentFirst,
-            initialEnd = currentLast,
-            onConfirm = { start, end ->
-                currentDatePickerOpen = false
-                selectCurrentCustom(start, end)
-            },
-            onDismiss = { currentDatePickerOpen = false },
-        )
-    }
     if (previousDatePickerOpen) {
         DateRangePickerDialog(
             initialStart = compareFirst,
@@ -259,27 +239,47 @@ internal fun LedgerCategoryReportScreen(
         )
     }
     if (periodSheetOpen) {
-        PeriodSettingsSheet(
-            selectedPreset = currentPreset,
-            previousMode = previousMode,
-            onPreset = { preset ->
-                periodSheetOpen = false
-                selectCurrentPreset(preset)
+        val start = currentFirst
+        val end = currentLast
+        PeriodPickerSheet(
+            period = currentPreset ?: HistoryPeriod.ALL,
+            customRange = if (currentPreset == null && start != null && end != null) {
+                DateRangeFilter.ofDays(start, end, zone)
+            } else {
+                null
             },
-            onCustom = {
-                periodSheetOpen = false
-                currentDatePickerOpen = true
-            },
-            onPreviousMode = { mode ->
-                periodSheetOpen = false
-                choosePreviousMode(mode)
-            },
-            onChooseDates = {
-                periodSheetOpen = false
-                previousDatePickerOpen = true
-            },
+            initialStart = start,
+            initialEnd = end,
+            onPeriodSelected = ::selectCurrentPreset,
+            onRangeSelected = ::selectCurrentCustom,
             onDismiss = { periodSheetOpen = false },
-        )
+        ) {
+            SelectionSectionTitle(stringResource(R.string.categoryreport_compare_with))
+            SelectionRow(
+                label = stringResource(R.string.categoryreport_previous_option),
+                selected = previousMode == PreviousMode.PREVIOUS,
+                onClick = {
+                    periodSheetOpen = false
+                    choosePreviousMode(PreviousMode.PREVIOUS)
+                },
+            )
+            SelectionRow(
+                label = stringResource(R.string.categoryreport_year_ago),
+                selected = previousMode == PreviousMode.YEAR_AGO,
+                onClick = {
+                    periodSheetOpen = false
+                    choosePreviousMode(PreviousMode.YEAR_AGO)
+                },
+            )
+            SelectionRow(
+                label = stringResource(R.string.categoryreport_choose_dates),
+                selected = previousMode == PreviousMode.CUSTOM,
+                onClick = {
+                    periodSheetOpen = false
+                    previousDatePickerOpen = true
+                },
+            )
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -297,7 +297,7 @@ internal fun LedgerCategoryReportScreen(
                 ErrorState(onRetry = onRetry)
             }
             !loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                ContentLoadingIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             }
             else -> {
                 val cur = requireNotNull(currentPage)
@@ -407,6 +407,7 @@ private fun PeriodSelectorBlock(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick)
                 .padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.Center,
@@ -461,67 +462,6 @@ private fun PeriodSelectorBlock(
     }
 }
 
-private fun periodLabelRes(preset: HistoryPeriod): Int = when (preset) {
-    HistoryPeriod.DAY -> R.string.period_day
-    HistoryPeriod.WEEK -> R.string.period_week
-    HistoryPeriod.MONTH -> R.string.period_month
-    HistoryPeriod.YEAR -> R.string.period_year
-    HistoryPeriod.QUARTER -> R.string.period_quarter
-    HistoryPeriod.HALF_YEAR -> R.string.period_half_year
-    HistoryPeriod.ALL -> R.string.period_all
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PeriodSettingsSheet(
-    selectedPreset: HistoryPeriod?,
-    previousMode: PreviousMode,
-    onPreset: (HistoryPeriod) -> Unit,
-    onCustom: () -> Unit,
-    onPreviousMode: (PreviousMode) -> Unit,
-    onChooseDates: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            SelectionSectionTitle(stringResource(R.string.period_title))
-            periodSheetPresets.forEach { preset ->
-                SelectionRow(
-                    label = stringResource(periodLabelRes(preset)),
-                    selected = selectedPreset == preset,
-                    onClick = { onPreset(preset) },
-                )
-            }
-            SelectionRow(
-                label = stringResource(R.string.categoryreport_period_custom),
-                selected = selectedPreset == null,
-                onClick = onCustom,
-            )
-            SelectionSectionTitle(stringResource(R.string.categoryreport_compare_with))
-            SelectionRow(
-                label = stringResource(R.string.categoryreport_previous_option),
-                selected = previousMode == PreviousMode.PREVIOUS,
-                onClick = { onPreviousMode(PreviousMode.PREVIOUS) },
-            )
-            SelectionRow(
-                label = stringResource(R.string.categoryreport_year_ago),
-                selected = previousMode == PreviousMode.YEAR_AGO,
-                onClick = { onPreviousMode(PreviousMode.YEAR_AGO) },
-            )
-            SelectionRow(
-                label = stringResource(R.string.categoryreport_choose_dates),
-                selected = previousMode == PreviousMode.CUSTOM,
-                onClick = onChooseDates,
-            )
-        }
-    }
-}
-
 @Composable
 private fun SelectionSectionTitle(text: String) {
     Text(
@@ -567,6 +507,9 @@ private fun SelectionRow(
 private data class BalanceTotals(val income: Long, val expense: Long) {
     val balance: Long get() = income - expense
 }
+
+private data class ComparisonBalanceUi(val text: String, val fontSize: TextUnit)
+private data class CurrentAmountUi(val text: String, val fontSize: TextUnit)
 
 private fun balanceTotals(totals: List<CategoryTotal>, currency: String): BalanceTotals {
     val amounts = totals.amounts()
@@ -633,17 +576,22 @@ private fun ComparisonSummary(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = balanceText,
-                fontSize = balanceFontSize,
-                lineHeight = balanceFontSize,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
+            AnimatedFinancialAmountState(
+                state = ComparisonBalanceUi(balanceText, balanceFontSize),
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) { snapshot ->
+                Text(
+                    text = snapshot.text,
+                    fontSize = snapshot.fontSize,
+                    lineHeight = snapshot.fontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (previousHasOperations) {
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -879,19 +827,23 @@ private fun CurrentTotalColumn(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = amountText,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = amountSize,
-                lineHeight = amountSize,
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum",
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+        AnimatedFinancialAmountState(
+            state = CurrentAmountUi(amountText, amountSize),
+        ) { snapshot ->
+            Text(
+                text = snapshot.text,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = snapshot.fontSize,
+                    lineHeight = snapshot.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -1061,16 +1013,21 @@ internal fun ShareBar(
     modifier: Modifier = Modifier,
 ) {
     val safe = fraction.coerceIn(0f, 1f)
+    val animated by animateFloatAsState(
+        targetValue = safe,
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        label = "shareBar",
+    )
     Box(
         modifier = modifier
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(color.copy(alpha = 0.18f)),
     ) {
-        if (safe > 0f) {
+        if (animated > 0f) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(safe)
+                    .fillMaxWidth(animated)
                     .fillMaxHeight()
                     .background(color),
             )

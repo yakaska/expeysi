@@ -1,26 +1,20 @@
 package com.expeysi.app.ui.ledger
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.mutableStateOf
-import com.expeysi.app.ui.home.HomeDestination
-import com.expeysi.app.ui.home.HomeNavigationDrawer
-import com.expeysi.app.ui.fab.ExpeysiFabAccent
-import com.expeysi.app.ui.fab.ExpeysiFabAction
-import com.expeysi.app.ui.fab.ExpeysiFabHost
-import com.expeysi.app.ui.fab.rememberExpeysiFabScrollState
-import com.expeysi.app.ui.fab.rememberExpeysiFabState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,19 +41,24 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,10 +68,19 @@ import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.fab.ExpeysiFabAccent
+import com.expeysi.app.ui.fab.ExpeysiFabAction
+import com.expeysi.app.ui.fab.ExpeysiFabHost
+import com.expeysi.app.ui.fab.rememberExpeysiFabScrollState
+import com.expeysi.app.ui.fab.rememberExpeysiFabState
+import com.expeysi.app.ui.home.HomeDestination
+import com.expeysi.app.ui.home.HomeNavigationDrawer
+import com.expeysi.app.ui.motion.LocalMotionContentActive
+import com.expeysi.app.ui.motion.fadeThrough
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.LedgerMoney
-import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 private const val TabHistorySeparator = "|"
 
@@ -147,7 +156,9 @@ internal fun BookReaderScreen(
     var debtCurrency by rememberSaveable(bookId) { mutableStateOf("") }
     var historySearchActive by rememberSaveable(bookId) { mutableStateOf(false) }
     var historySearchQuery by rememberSaveable(bookId) { mutableStateOf("") }
-    var historySearchAvailable by remember(bookId) { mutableStateOf(false) }
+    var historyMode by rememberSaveable(bookId) { mutableStateOf(HistoryView.OPERATIONS) }
+    var filtersOpen by rememberSaveable(bookId) { mutableStateOf(false) }
+    var filterCount by remember(bookId) { mutableIntStateOf(0) }
     var historyVisit by rememberSaveable(bookId) { mutableIntStateOf(0) }
     var historyGroupTitle by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
     var historyCurrency by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
@@ -190,7 +201,9 @@ internal fun BookReaderScreen(
         period = range
         historySearchActive = false
         historySearchQuery = ""
-        historySearchAvailable = false
+        historyMode = HistoryView.OPERATIONS
+        filtersOpen = false
+        filterCount = 0
         historyGroupTitle = null
         if (target == HomeDestination.HISTORY) {
             historyVisit++
@@ -220,13 +233,34 @@ internal fun BookReaderScreen(
         tab = HomeDestination.entries.firstOrNull { it.name == previousName } ?: HomeDestination.HOME
     }
     val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val historyCurrencyCode = historyCurrency ?: catalog.currency ?: catalog.currencies.firstOrNull().orEmpty()
+    val defaultHistoryCurrency = catalog.currency ?: catalog.currencies.firstOrNull().orEmpty()
+    val historyCurrencyCode = historyCurrency?.takeIf { it in catalog.currencies } ?: defaultHistoryCurrency
+    val historyRoot = tab == HomeDestination.HISTORY && historyGroupTitle == null
+    val focus = LocalFocusManager.current
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    fun closeSearch() {
+        if (ime.getBottom(density) > 0) {
+            focus.clearFocus()
+        } else {
+            focus.clearFocus()
+            historySearchActive = false
+            filtersOpen = false
+        }
+    }
     val transfersCurrencyCode = catalog.currency?.takeIf { it.isNotBlank() }
         ?: catalog.currencies.firstOrNull().orEmpty()
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !home && drawer.isClosed) { goBackTab() }
     val moreContent: (@Composable () -> Unit)?
-    if (!home && tab == HomeDestination.DEBTS && moreOpen) {
+    if (historyRoot && moreOpen) {
+        moreContent = {
+            HistoryViewMenu(historyMode, onDismiss = { moreOpen = false }) {
+                moreOpen = false
+                historyMode = it
+            }
+        }
+    } else if (!home && tab == HomeDestination.DEBTS && moreOpen) {
         moreContent = {
             DropdownMenu(expanded = true, onDismissRequest = { moreOpen = false }) {
                 DropdownMenuItem(
@@ -387,6 +421,7 @@ internal fun BookReaderScreen(
             val topTitle = when {
                 home -> book?.name ?: stringResource(R.string.books_title)
                 tab == HomeDestination.HISTORY && historyGroupTitle != null -> historyGroupTitle.orEmpty()
+                historyRoot -> stringResource(historyMode.title)
                 else -> stringResource(tab.title)
             }
             BookTopBar(
@@ -397,33 +432,36 @@ internal fun BookReaderScreen(
                 onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
                 onBooks = { books = true },
                 onHistory = { navigate(HomeDestination.HISTORY) },
-                onMore = if (!home && tab == HomeDestination.DEBTS) ({ moreOpen = true }) else null,
+                onMore = if (historyRoot || (!home && tab == HomeDestination.DEBTS)) ({ moreOpen = true }) else null,
                 moreContent = moreContent,
                 searchActive = tab == HomeDestination.HISTORY && historySearchActive,
                 searchQuery = historySearchQuery,
-                onSearchQueryChange = { historySearchQuery = it },
-                onSearchOpen = if (tab == HomeDestination.HISTORY && historySearchAvailable && !historySearchActive) {
-                    { historySearchActive = true }
-                } else {
-                    null
+                searchCount = filterCount,
+                onTune = {
+                    focus.clearFocus()
+                    filtersOpen = !filtersOpen
                 },
-                onSearchClose = if (tab == HomeDestination.HISTORY && historySearchActive) {
-                    {
-                        historySearchActive = false
-                        historySearchQuery = ""
+                onSearchQueryChange = if (historyMode == HistoryView.OPERATIONS) {
+                    { query ->
+                        historySearchQuery = query
+                        if (query.isNotEmpty()) filtersOpen = false
                     }
-                } else {
-                    null
-                },
+                } else null,
+                onSearchOpen = if (historyRoot && !historySearchActive) {
+                    {
+                        historySearchActive = true
+                        filtersOpen = true
+                    }
+                } else null,
+                onSearchClose = if (historyRoot && historySearchActive) ::closeSearch else null,
                 currencyCode = when {
                     catalog.currencies.size <= 1 -> null
-                    tab == HomeDestination.HISTORY -> historyCurrencyCode
                     tab == HomeDestination.TRANSFERS -> transfersCurrencyCode
                     else -> null
                 },
                 currencies = if (
                     catalog.currencies.size > 1 &&
-                    (tab == HomeDestination.HISTORY || tab == HomeDestination.TRANSFERS)
+                    tab == HomeDestination.TRANSFERS
                 ) {
                     catalog.currencies
                 } else {
@@ -431,9 +469,6 @@ internal fun BookReaderScreen(
                 },
                 onCurrency = { code ->
                     when (tab) {
-                        HomeDestination.HISTORY -> {
-                            if (code != historyCurrencyCode) historyCurrency = code
-                        }
                         HomeDestination.TRANSFERS -> {
                             if (code != transfersCurrencyCode) onCurrency(code)
                         }
@@ -482,7 +517,33 @@ internal fun BookReaderScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                when (tab) {
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = { fadeThrough() },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "BookReaderDestination",
+                ) { destination ->
+                    val active = destination == tab
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (active) {
+                                    Modifier
+                                } else {
+                                    Modifier.pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                event.changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    }
+                                },
+                            ),
+                    ) {
+                    CompositionLocalProvider(LocalMotionContentActive provides active) {
+                    when (destination) {
                     HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
                         BookHome(
                             book, catalog, journal, list, days,
@@ -618,14 +679,16 @@ internal fun BookReaderScreen(
                                 openDebt = onOpenDebt,
                                 searchActive = historySearchActive,
                                 searchQuery = historySearchQuery,
-                                onSearchQueryChange = { historySearchQuery = it },
-                                onSearchClose = {
-                                    historySearchActive = false
-                                    historySearchQuery = ""
-                                },
-                                onSearchAvailable = { historySearchAvailable = it },
+                                onSearchQueryChange = { if (active) historySearchQuery = it },
+                                onSearchClose = { if (active) closeSearch() },
+                                mode = historyMode,
+                                filtersOpen = filtersOpen,
+                                onCollapse = { if (active) filtersOpen = false },
+                                onCount = { if (active) filterCount = it },
                                 currency = historyCurrencyCode,
-                                onGroupTitleChange = { historyGroupTitle = it },
+                                defaultCurrency = defaultHistoryCurrency,
+                                onCurrency = { historyCurrency = it },
+                                onGroupTitleChange = { if (active) historyGroupTitle = it },
                             )
                         }
                     }
@@ -644,9 +707,12 @@ internal fun BookReaderScreen(
                         )
                     }
                     else -> if (dataReady) {
-                        androidx.compose.runtime.key(tab, catalog.currency) {
-                            JournalScreen(bookId, catalog, journal, tab, account, period, category, eventDetails, onEditOperation, onOpenDebt)
+                        androidx.compose.runtime.key(destination, catalog.currency) {
+                            JournalScreen(bookId, catalog, journal, destination, account, period, category, eventDetails, onEditOperation, onOpenDebt)
                         }
+                    }
+                }
+                    }
                     }
                 }
             }

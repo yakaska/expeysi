@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.*
 import com.expeysi.core.ledger.EventType
@@ -40,7 +41,7 @@ internal fun HistoryDetails(
         ) {
             val entry = rows?.singleOrNull()
             when {
-                rows == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                rows == null -> ContentLoadingIndicator(Modifier.fillMaxWidth())
                 entry == null -> Text(stringResource(R.string.operation_unavailable_body))
                 else -> {
                     JournalEntry(entry, catalog)

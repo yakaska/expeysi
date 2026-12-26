@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +58,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.expeysi.app.R
 import com.expeysi.app.ui.common.CurrencyLabels
+import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
+import com.expeysi.app.ui.motion.MotionChipLabel
+import com.expeysi.app.ui.motion.motionChevron
 
 /**
  * Сумма отчёта с переключателем валюты внутри неё: «420,00 ₽ ▾». При одной
@@ -89,17 +94,21 @@ internal fun ReportCurrencyAmount(
             .padding(horizontal = if (canSwitch) 4.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = homeMoney(amount, currency),
-            style = style,
-        )
+        AnimatedFinancialAmountState(state = amount to currency) { snapshot ->
+            Text(
+                text = homeMoney(snapshot.first, snapshot.second),
+                style = style,
+            )
+        }
         if (canSwitch) {
             Spacer(Modifier.width(2.dp))
             Icon(
                 Icons.Filled.ArrowDropDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier
+                    .size(iconSize)
+                    .motionChevron(open),
             )
         }
     }
@@ -126,11 +135,12 @@ internal fun ReportCurrencyChip(
 ) {
     if (currencies.size <= 1) return
     var open by remember { mutableStateOf(false) }
+    val chipPress = remember { MutableInteractionSource() }
     val description = stringResource(R.string.report_currency_cd, currency)
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clickable(onClick = { open = true })
+            .clickable(interactionSource = chipPress, indication = null, onClick = { open = true })
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -140,22 +150,29 @@ internal fun ReportCurrencyChip(
                 .widthIn(max = 140.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .indication(chipPress, LocalIndication.current)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            MotionChipLabel(
                 text = currency,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
-            )
+            ) { currentCurrency ->
+                Text(
+                    text = currentCurrency,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.width(2.dp))
             Icon(
                 Icons.Filled.ArrowDropDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier
+                    .size(18.dp)
+                    .motionChevron(open),
             )
         }
     }

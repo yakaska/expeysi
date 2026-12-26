@@ -15,6 +15,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.*
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.home.HomeDestination
@@ -172,7 +173,7 @@ private fun HistoryFeed(
     val pages = rememberJournalPages(filter, list, load)
     val page = pages.firstOrNull()
     if (page == null) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        ContentLoadingIndicator(Modifier.fillMaxWidth())
     } else {
         val entries = pages.flatMap { it.entries }.distinctBy { it.id }
         val days = entries.groupBy { millisToLocalDate(it.date) }
@@ -193,7 +194,7 @@ private fun HistoryFeed(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
-            if (pages.last().next != null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (pages.last().next != null) item { ContentLoadingIndicator(Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -209,7 +210,7 @@ internal fun HistoryGroups(
     val result by remember(filter) { load(filter, null) }.collectAsStateWithLifecycle(initialValue = null)
     val page = result
     if (page == null) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        ContentLoadingIndicator(Modifier.fillMaxWidth())
     } else {
         LazyColumn(
             Modifier.fillMaxSize(),

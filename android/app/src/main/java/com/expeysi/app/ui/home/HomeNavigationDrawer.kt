@@ -105,6 +105,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ThemeMode
 import com.expeysi.app.ui.ledger.ConfirmDialog
+import com.expeysi.app.ui.motion.MotionExpandable
+import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.ThemeViewModel
 import kotlinx.coroutines.launch
@@ -267,13 +269,7 @@ internal fun HomeNavigationDrawer(
                             expanded = familyActionsExpanded,
                             onToggle = { familyActionsExpanded = !familyActionsExpanded },
                         )
-                        AnimatedVisibility(
-                            visible = familyActionsExpanded,
-                            enter = expandVertically(animationSpec = tween(180)) +
-                                fadeIn(animationSpec = tween(120)),
-                            exit = shrinkVertically(animationSpec = tween(160)) +
-                                fadeOut(animationSpec = tween(100)),
-                        ) {
+                        MotionExpandable(visible = familyActionsExpanded) {
                             FamilyAccountActions(
                                 onInvite = { closeDrawerThen(onInvite) },
                                 onLeaveFamily = { closeDrawerThen { showLeaveFamilyConfirm = true } },
@@ -856,10 +852,12 @@ private fun FamilyHeader(
         }
         Spacer(Modifier.width(8.dp))
         Icon(
-            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            imageVector = Icons.Outlined.ExpandMore,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier
+                .size(24.dp)
+                .motionChevron(expanded),
         )
     }
 }

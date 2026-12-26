@@ -51,6 +51,7 @@ import com.expeysi.app.ui.ledger.ReportCurrencyChip
 import com.expeysi.app.ui.ledger.SegmentedAmountIndicator
 import com.expeysi.app.ui.ledger.homeMoney
 import com.expeysi.app.ui.ledger.signedHomeMoney
+import com.expeysi.app.ui.motion.AnimatedFinancialAmount
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
@@ -83,7 +84,12 @@ internal fun HomeDebtsCard(
     HomeCard(
         modifier = modifier,
         shape = DashboardCardShape,
-        contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
+        contentPadding = PaddingValues(
+            start = ExpeysiSpacing.CardPadding,
+            top = ExpeysiSpacing.CardPadding,
+            end = ExpeysiSpacing.CardPadding,
+            bottom = if (others.isEmpty()) ExpeysiSpacing.CardPadding else 0.dp,
+        ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -129,14 +135,16 @@ internal fun HomeDebtsCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-            FinanceAutoSizeMoneyText(
-                text = signedHomeMoney(selected.netMinor, selected.currency),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 26.sp,
-                minFontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeightRatio = 32f / 26f,
-            )
+            AnimatedFinancialAmount(text = signedHomeMoney(selected.netMinor, selected.currency)) { value ->
+                FinanceAutoSizeMoneyText(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxFontSize = 26.sp,
+                    minFontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeightRatio = 32f / 26f,
+                )
+            }
         }
         Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
         val financeColors = LocalFinanceColors.current

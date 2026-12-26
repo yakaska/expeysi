@@ -1,10 +1,13 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.FilterChip
@@ -62,10 +66,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -77,9 +81,11 @@ import com.expeysi.app.ui.common.RuDates
 import com.expeysi.app.ui.home.DebtInitialsCircle
 import com.expeysi.app.ui.home.HomeDebts
 import com.expeysi.app.ui.icons.CategoryPalette
+import com.expeysi.app.ui.motion.MotionChipLabel
+import com.expeysi.app.ui.motion.motionChevron
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
-import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
 
@@ -99,25 +105,43 @@ internal fun FinancialFilterChip(
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
     labelMaxWidth: Dp = 160.dp,
+    expanded: Boolean = false,
+    animateSelection: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val background = if (selected) scheme.inverseSurface else scheme.surfaceContainerHigh
+    val foreground = if (selected) scheme.inverseOnSurface else scheme.onSurfaceVariant
+    val container = if (animateSelection) {
+        animateColorAsState(background, ExpeysiMotion.standard(ExpeysiMotion.ChipMs), label = "ChipContainer").value
+    } else {
+        background
+    }
+    val labelColor = if (animateSelection) {
+        animateColorAsState(foreground, ExpeysiMotion.standard(ExpeysiMotion.ChipMs), label = "ChipLabel").value
+    } else {
+        foreground
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = labelMaxWidth),
-            )
+            MotionChipLabel(text = label, modifier = Modifier.widthIn(max = labelMaxWidth)) { currentLabel ->
+                Text(
+                    text = currentLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         },
         leadingIcon = leadingIcon?.let { icon ->
             {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .motionChevron(expanded),
                 )
             }
         },
@@ -133,11 +157,11 @@ internal fun FinancialFilterChip(
         shape = CircleShape,
         border = null,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = container,
+            labelColor = labelColor,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.inverseSurface,
-            selectedLabelColor = MaterialTheme.colorScheme.inverseOnSurface,
+            selectedContainerColor = container,
+            selectedLabelColor = labelColor,
             selectedLeadingIconColor = MaterialTheme.colorScheme.inverseOnSurface,
             selectedTrailingIconColor = MaterialTheme.colorScheme.inverseOnSurface,
         ),
@@ -161,13 +185,14 @@ internal fun RemovableFilterChip(
         selected = true,
         onClick = onRemove,
         label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 160.dp),
-            )
+            MotionChipLabel(text = label, modifier = Modifier.widthIn(max = 160.dp)) { currentLabel ->
+                Text(
+                    text = currentLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         },
         trailingIcon = {
             Icon(
@@ -224,7 +249,7 @@ internal fun SegmentedAmountIndicator(
     val targetShare = if (total > 0f) (safeTrailing / total).coerceIn(0f, 1f) else 0f
     val animatedTrailingShare by animateFloatAsState(
         targetValue = targetShare,
-        animationSpec = tween(durationMillis = 260),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
         label = animationLabel,
     )
     val description = contentDescription
@@ -472,11 +497,18 @@ internal fun DebtOffsetButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     }
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -484,6 +516,7 @@ internal fun DebtOffsetButton(
             modifier = Modifier
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .indication(interaction, LocalIndication.current)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -566,7 +599,9 @@ internal fun FinancialSearchField(
     modifier: Modifier = Modifier,
     requestFocus: Boolean = false,
     onFocusRequested: () -> Unit = {},
+    onTune: (() -> Unit)? = null,
 ) {
+    val inputStyle = if (onTune != null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(requestFocus) {
         if (requestFocus) {
@@ -578,7 +613,7 @@ internal fun FinancialSearchField(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        textStyle = inputStyle.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = modifier
@@ -606,7 +641,7 @@ internal fun FinancialSearchField(
                     if (query.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = inputStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -626,8 +661,13 @@ internal fun FinancialSearchField(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                } else {
+                } else if (onTune == null) {
                     Spacer(Modifier.width(8.dp))
+                }
+                if (onTune != null) {
+                    IconButton(onClick = onTune) {
+                        Icon(Icons.Filled.Tune, stringResource(R.string.analysis_filters), Modifier.size(22.dp))
+                    }
                 }
             }
         },

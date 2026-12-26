@@ -55,6 +55,9 @@
 <string name="home_top_expenses">Top expenses</string>
 <string name="home_view_all_categories">View all categories</string>
 <string name="home_add_account">Add account</string>
+    <string name="history_by_category">By category</string>
+    <string name="history_by_account">By account</string>
+    <string name="history_search_hint">Search transactions</string>
     <string name="history_mode_transactions">Transactions</string>
     <string name="history_mode_categories">Categories</string>
     <string name="history_mode_accounts">Accounts</string>
@@ -142,7 +145,6 @@
     <string name="period_half_year">Half-year</string>
     <string name="period_year">Year</string>
     <string name="period_all">All time</string>
-    <string name="period_custom_range">Date range…</string>
     <string name="period_pick_cd">Select period</string>
     <string name="period_selected_cd">Selected</string>
     <string name="common_ok">OK</string>
@@ -234,7 +236,7 @@
     <string name="export_type_expense">Expense (%1$d)</string>
     <string name="export_type_transfers">Transfers (%1$d)</string>
     <string name="export_advanced">Advanced</string>
-    <string name="export_date_range">Date range</string>
+    <string name="common_date_range">Date range</string>
     <string name="export_date_not_set">Not set</string>
     <string name="export_date_clear_cd">Clear dates</string>
     <string name="export_accounts">Accounts</string>

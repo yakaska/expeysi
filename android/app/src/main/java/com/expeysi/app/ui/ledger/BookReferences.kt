@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +42,8 @@ import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.MoneyText
+import com.expeysi.app.ui.motion.motionAnimateItem
+import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.core.ledger.Direction
 import java.util.UUID
 
@@ -142,6 +145,9 @@ internal fun AccountsTab(
     val totals = remember(accounts) {
         accounts.groupBy { it.currency }.mapValues { (_, items) -> items.sumOf { it.balanceMinor } }
     }
+    val itemsReady = rememberMotionItemsReady(
+        contextKey = listState to accounts.isEmpty(),
+    )
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -161,7 +167,7 @@ internal fun AccountsTab(
             activeGroups.entries.forEach { (currency, list) ->
                 item(key = "currency-$currency") {
                     val total = totals[currency] ?: 0L
-                    Column {
+                    Column(Modifier.then(motionAnimateItem(itemsReady))) {
                         GroupHeaderRow(
                             label = CurrencyLabels.title(currency),
                             total = homeMoney(total, currency),
@@ -224,7 +230,7 @@ internal fun AccountsTab(
                 }
                 archivedGroups.entries.forEach { (currency, list) ->
                     item(key = "archived-currency-$currency") {
-                        Column {
+                        Column(Modifier.then(motionAnimateItem(itemsReady))) {
                             GroupHeaderRow(label = CurrencyLabels.title(currency))
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -369,6 +375,9 @@ internal fun CategoriesTab(
     val archived = remember(categories) {
         categories.filter { it.archived }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
     }
+    val itemsReady = rememberMotionItemsReady(
+        contextKey = listState to categories.isEmpty(),
+    )
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -409,6 +418,7 @@ internal fun CategoriesTab(
                             readOnly = readOnly,
                             onEdit = { onEdit(category.id) },
                             onShowActions = { actionsTarget = category },
+                            modifier = motionAnimateItem(itemsReady),
                         )
                     }
                 }
@@ -440,6 +450,7 @@ internal fun CategoriesTab(
                             readOnly = readOnly,
                             onEdit = { onEdit(category.id) },
                             onShowActions = { actionsTarget = category },
+                            modifier = motionAnimateItem(itemsReady),
                         )
                     }
                 }
@@ -455,7 +466,7 @@ internal fun CategoriesTab(
                 }
                 archived.forEachIndexed { index, category ->
                     // Архивная категория не открывается: действия — только восстановление.
-                    item(key = "archived-" + category.id) {
+                    item(key = category.id) {
                         CategoryGroupRowItem(
                             category = category,
                             isFirst = index == 0,
@@ -463,6 +474,7 @@ internal fun CategoriesTab(
                             readOnly = readOnly,
                             onEdit = {},
                             onShowActions = { actionsTarget = category },
+                            modifier = motionAnimateItem(itemsReady),
                         )
                     }
                 }
@@ -483,13 +495,15 @@ private fun CategoryGroupRowItem(
     readOnly: Boolean,
     onEdit: () -> Unit,
     onShowActions: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Контейнер-колонка (не Box): строка и разделитель под ней складываются вертикально,
     // иначе разделитель накладывался бы на верх кромки строки.
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .background(GroupCardContentColor, groupCardRowShape(isFirst, isLast)),
+            .clip(groupCardRowShape(isFirst, isLast))
+            .background(GroupCardContentColor),
     ) {
         if (category.archived) {
             // Архивная категория не открывается: долгое нажатие показывает восстановление (если не readOnly).

@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
@@ -125,15 +126,15 @@ internal fun resolveExpeysiFabMode(
 
 /** Единые параметры движения FAB и Speed Dial. */
 internal object FabMotion {
-    const val RotationMs = 220
-    const val ScrimInMs = 160
-    const val ScrimOutMs = 130
-    const val ActionInMs = 200
-    const val ActionOutMs = 140
+    const val RotationMs = ExpeysiMotion.FadeThroughMs
+    const val ScrimInMs = ExpeysiMotion.ColorMs
+    const val ScrimOutMs = ExpeysiMotion.MicroMs
+    const val ActionInMs = ExpeysiMotion.AmountMs
+    const val ActionOutMs = ExpeysiMotion.ChipMs
     const val ActionInStaggerMs = 30
     const val ActionOutStaggerMs = 20
-    const val IconInMs = 160
-    const val IconOutMs = 120
+    const val IconInMs = ExpeysiMotion.ColorMs
+    const val IconOutMs = ExpeysiMotion.MicroMs
     const val ActionScaleFrom = 0.85f
     const val ActionTranslationDp = 16f
     const val ScrimAlpha = 0.36f
@@ -416,7 +417,7 @@ private fun ExpeysiFabOverlay(
     val transition = updateTransition(targetState = menuExpanded, label = "expeysiFabMenu")
     val rotation: State<Float> = transition.animateFloat(
         transitionSpec = {
-            tween(FabMotion.RotationMs, easing = FastOutSlowInEasing)
+            tween(FabMotion.RotationMs, easing = ExpeysiMotion.StandardEasing)
         },
         label = "expeysiFabRotation",
     ) { expanded -> if (expanded) 45f else 0f }
@@ -428,13 +429,13 @@ private fun ExpeysiFabOverlay(
                         tween(
                             durationMillis = FabMotion.ActionInMs,
                             delayMillis = speedDialEnterDelayMs(index, actions.size),
-                            easing = LinearOutSlowInEasing,
+                            easing = ExpeysiMotion.EnterEasing,
                         )
                     } else {
                         tween(
                             durationMillis = FabMotion.ActionOutMs,
                             delayMillis = speedDialExitDelayMs(index),
-                            easing = FastOutLinearInEasing,
+                            easing = ExpeysiMotion.ExitEasing,
                         )
                     }
                 },
@@ -448,7 +449,7 @@ private fun ExpeysiFabOverlay(
         targetValue = if (menuExpanded) FabMotion.ScrimAlpha else 0f,
         animationSpec = tween(
             durationMillis = if (menuExpanded) FabMotion.ScrimInMs else FabMotion.ScrimOutMs,
-            easing = FastOutSlowInEasing,
+            easing = ExpeysiMotion.StandardEasing,
         ),
         label = "expeysiFabScrim",
     )
@@ -681,14 +682,14 @@ private fun FabMainIcon(
     AnimatedContent(
         targetState = arrow,
         transitionSpec = {
-            (fadeIn(tween(FabMotion.IconInMs, easing = FastOutSlowInEasing)) +
+            (fadeIn(tween(FabMotion.IconInMs, easing = ExpeysiMotion.StandardEasing)) +
                 scaleIn(
-                    tween(FabMotion.IconInMs, easing = FastOutSlowInEasing),
+                    tween(FabMotion.IconInMs, easing = ExpeysiMotion.StandardEasing),
                     initialScale = 0.8f,
                 )) togetherWith
-                (fadeOut(tween(FabMotion.IconOutMs, easing = FastOutLinearInEasing)) +
+                (fadeOut(tween(FabMotion.IconOutMs, easing = ExpeysiMotion.ExitEasing)) +
                     scaleOut(
-                        tween(FabMotion.IconOutMs, easing = FastOutLinearInEasing),
+                        tween(FabMotion.IconOutMs, easing = ExpeysiMotion.ExitEasing),
                         targetScale = 0.8f,
                     ))
         },

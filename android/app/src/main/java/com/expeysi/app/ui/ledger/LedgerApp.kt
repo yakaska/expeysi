@@ -6,7 +6,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -19,6 +22,9 @@ import com.expeysi.app.R
 import com.expeysi.app.SessionViewModel
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.auth.AuthScreen
+import com.expeysi.app.ui.motion.sharedAxisEnter
+import com.expeysi.app.ui.motion.sharedAxisExit
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
 import java.util.UUID
@@ -74,6 +80,8 @@ private fun currentFamily(viewModel: SessionViewModel): SessionState.Family? = (
 private fun LedgerNavigation(viewModel: SessionViewModel) {
     val navController = rememberNavController()
     var restoreBook by rememberSaveable { mutableStateOf(true) }
+    val navigationOffsetPx = with(LocalDensity.current) { ExpeysiMotion.NavigationOffset.roundToPx() }
+    val layoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     fun back() {
         navController.popBackStack()
     }
@@ -106,7 +114,14 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
         }
     }
 
-    NavHost(navController = navController, startDestination = "books") {
+    NavHost(
+        navController = navController,
+        startDestination = "books",
+        enterTransition = { sharedAxisEnter(layoutDirection * navigationOffsetPx) },
+        exitTransition = { sharedAxisExit(-layoutDirection * navigationOffsetPx) },
+        popEnterTransition = { sharedAxisEnter(-layoutDirection * navigationOffsetPx) },
+        popExitTransition = { sharedAxisExit(layoutDirection * navigationOffsetPx) },
+    ) {
         listOf("books", "manage").forEach { path ->
         composable(path) {
             val family = currentFamily(viewModel) ?: return@composable

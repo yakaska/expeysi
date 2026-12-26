@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,7 +19,6 @@ import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.OperationAllocation
 import com.expeysi.app.data.ledger.OperationMovement
-import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.CategoryRole
@@ -77,7 +75,7 @@ private fun pHistoryOperations(): List<DebtEventSummary> {
         id = UUID(0x48535459L, 102),
         type = EventType.EXPENSE,
         date = spendDate,
-        note = "sperma negrapsdadjspl".repeat(10),
+        note = "Оплата билетов на вечерний сеанс ".repeat(4),
         accountMovements = listOf(OperationMovement(pHistoryCard, -pHistoryRub(400), "RUB")),
         categoryAllocations = listOf(
             OperationAllocation(pHistoryEntertainment, pHistoryRub(400), "RUB", Direction.EXPENSE, AllocationRole.REGULAR),
@@ -113,15 +111,7 @@ private fun HistoryPreviewFrame(
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(Modifier.fillMaxSize()) {
-                HistoryModeSelector(
-                    selectedIndex = selectedMode,
-                    onSelect = {},
-                    modifier = Modifier.padding(
-                        start = ExpeysiSpacing.ScreenHorizontal,
-                        end = ExpeysiSpacing.ScreenHorizontal,
-                        top = ExpeysiSpacing.InnerGap,
-                    ),
-                )
+                HistoryPreviewBar(if (selectedMode == 1) HistoryView.CATEGORIES else HistoryView.ACCOUNTS, false)
                 Box(Modifier.weight(1f)) { content() }
             }
         }
@@ -129,18 +119,22 @@ private fun HistoryPreviewFrame(
 }
 
 @Composable
-private fun HistoryPreviewFilterBar(mode: Int) {
-    HistoryFilterBar(
-        mode = mode,
-        periodLabel = stringResource(R.string.period_all),
-        periodActive = false,
-        onPeriod = {},
-        accountsLabel = stringResource(R.string.home_accounts),
-        accountsActive = false,
-        onAccounts = {},
-        categoriesLabel = stringResource(R.string.history_mode_categories),
-        categoriesActive = false,
-        onCategories = {},
+private fun HistoryPreviewBar(mode: HistoryView, search: Boolean, query: String = "") {
+    BookTopBar(
+        title = stringResource(mode.title),
+        home = false,
+        titleEmphasis = true,
+        onMenu = {},
+        onBack = {},
+        onBooks = {},
+        onHistory = {},
+        onMore = {},
+        searchActive = search,
+        onSearchOpen = {},
+        onSearchClose = {},
+        searchQuery = query,
+        onSearchQueryChange = {},
+        onTune = {},
     )
 }
 
@@ -160,15 +154,6 @@ private fun HistoryPreviewCategories(dark: Boolean) {
             totalMinor = pHistoryRub(420),
             currency = "RUB",
             direction = Direction.EXPENSE,
-            filterBar = { HistoryPreviewFilterBar(mode = 1) },
-            typeSelector = {
-                HistoryDirectionTabs(
-                    direction = Direction.EXPENSE,
-                    onDirection = {},
-                    showAll = false,
-                    totalText = null,
-                )
-            },
             onSelect = {},
             resetAction = null,
         )
@@ -225,7 +210,6 @@ private fun HistoryPreviewAccounts(dark: Boolean, rows: List<HistoryAccountItem>
         HistoryAccountsContent(
             rows = rows,
             currency = "RUB",
-            filterBar = { HistoryPreviewFilterBar(mode = 2) },
             onSelect = {},
             resetAction = null,
         )
@@ -262,32 +246,50 @@ private fun HistoryOperationsDarkPreview() {
     HistoryPreviewOperations(dark = true)
 }
 
+@Preview(name = "History search", widthDp = 393, heightDp = 900, locale = "ru")
+@Preview(name = "History small", widthDp = 320, heightDp = 700, locale = "ru", fontScale = 1.5f)
+@Preview(name = "History medium", widthDp = 360, heightDp = 800, locale = "en", fontScale = 1.3f)
+@Preview(name = "History large text", widthDp = 412, heightDp = 915, locale = "ru", fontScale = 2f)
 @Composable
-private fun HistoryPreviewOperations(dark: Boolean) {
+internal fun HistorySearchPreview() {
+    HistoryPreviewOperations(dark = true, search = true)
+}
+
+@Preview(name = "History filtered", widthDp = 320, heightDp = 820, locale = "ru")
+@Composable
+internal fun HistoryFilteredPreview() {
+    HistoryPreviewOperations(dark = false, search = true, filtered = true)
+}
+
+@Composable
+private fun HistoryPreviewOperations(dark: Boolean, search: Boolean = false, filtered: Boolean = false) {
     val catalog = pHistoryCatalog()
     val entries = pHistoryOperations()
     ExpeysiTheme(darkTheme = dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                HistoryModeSelector(
-                    selectedIndex = 0,
-                    onSelect = {},
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                HistoryDirectionTabs(
-                    direction = null,
-                    onDirection = {},
-                    showAll = true,
-                    totalText = "−320 ₽",
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+            Column(Modifier.fillMaxSize()) {
+                HistoryPreviewBar(HistoryView.OPERATIONS, search, if (filtered) "Поиск по длинному комментарию ".repeat(6) else "")
+                if (search) {
+                    HistoryFilters(
+                        mode = HistoryView.OPERATIONS,
+                        directionIndex = 0,
+                        onDirection = {},
+                        choices = listOf(
+                            HistoryChoice(if (filtered) "01.01.25–31.12.26" else stringResource(R.string.period_all), false) {},
+                            HistoryChoice("RUB", false) {},
+                            HistoryChoice(if (filtered) "Дополнительная банковская карта" else stringResource(R.string.home_accounts), false) {},
+                            HistoryChoice(if (filtered) "Развлечения и путешествия" else stringResource(R.string.history_mode_categories), false) {},
+                        ),
+                        reset = if (filtered) ({}) else null,
+                    )
+                }
                 HistoryDayHeader(
                     date = LocalDate.now().minusDays(1),
-                    operationCount = entries.size,
-                    totalText = "−320 ₽",
-                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                    totalText = if (filtered) "−123 456 789,45 ₽" else "−320 ₽",
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 )
                 HistoryDayCard(
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     entries = entries,
                     catalog = catalog,
                     currency = "RUB",

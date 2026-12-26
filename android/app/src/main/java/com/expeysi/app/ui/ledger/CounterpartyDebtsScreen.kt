@@ -82,6 +82,11 @@ import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.common.RuDates
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.motion.AnimatedFinancialAmount
+import com.expeysi.app.ui.motion.MotionExpandable
+import com.expeysi.app.ui.motion.motionAnimateItem
+import com.expeysi.app.ui.motion.motionChevron
+import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
@@ -188,6 +193,14 @@ internal fun CounterpartyDebtsScreen(
         )
     }
     val historyGroups = remember(historyItems, zone) { groupDebtHistoryByDate(historyItems, zone) }
+    val currencyItemsReady = rememberMotionItemsReady(
+        contextKey = listOf(party.id, currency, summary.balances.isEmpty()),
+        ready = summary.balances.isNotEmpty(),
+    )
+    val historyItemsReady = rememberMotionItemsReady(
+        contextKey = listOf(party.id, currency, historyGroups.isEmpty()),
+        ready = historyGroups.isNotEmpty(),
+    )
     val partyDebts = remember(debts, party.id) { debts.filter { it.partyId == party.id } }
     val hasDebts = partyDebts.isNotEmpty()
     // Архив, как и раньше в списке контрагентов, — только без открытых обязательств.
@@ -396,6 +409,7 @@ internal fun CounterpartyDebtsScreen(
                         },
                         onOpenDebt = onOpenDebt,
                         onOpenOffset = { option -> activeOffsetOption = option },
+                        modifier = motionAnimateItem(currencyItemsReady),
                     )
                 }
             }
@@ -457,7 +471,12 @@ internal fun CounterpartyDebtsScreen(
                     key = { _, group -> "counterparty_history_day_${group.date.toEpochDay()}" },
                     contentType = { _, _ -> "counterparty_history_day" },
                 ) { _, group ->
-                    DebtHistoryDateGroupCard(date = group.date, items = group.items, locale = locale)
+                    DebtHistoryDateGroupCard(
+                        date = group.date,
+                        items = group.items,
+                        locale = locale,
+                        modifier = motionAnimateItem(historyItemsReady),
+                    )
                 }
             }
         }
@@ -664,15 +683,19 @@ private fun CounterpartyBalanceRow(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(12.dp))
-            FinanceAutoSizeMoneyText(
+            AnimatedFinancialAmount(
                 text = signedMoneyText(balance.netMinor, balance.currency, locale),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 18.sp,
-                minFontSize = 10.sp,
-                textAlign = TextAlign.End,
                 modifier = Modifier.weight(0.9f),
-                lineHeightRatio = 22f / 18f,
-            )
+            ) { value ->
+                FinanceAutoSizeMoneyText(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxFontSize = 18.sp,
+                    minFontSize = 10.sp,
+                    textAlign = TextAlign.End,
+                    lineHeightRatio = 22f / 18f,
+                )
+            }
         }
         if (balance.hasReceivable && balance.hasPayable) {
             CounterpartyDirectionAmount(
@@ -724,16 +747,17 @@ private fun CounterpartyDirectionAmount(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(12.dp))
-        FinanceAutoSizeMoneyText(
-            text = amountText,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 16.sp,
-            minFontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.8f),
-            lineHeightRatio = 22f / 16f,
-        )
+        AnimatedFinancialAmount(text = amountText, modifier = Modifier.weight(0.8f)) { value ->
+            FinanceAutoSizeMoneyText(
+                text = value,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 16.sp,
+                minFontSize = 9.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.End,
+                lineHeightRatio = 22f / 16f,
+            )
+        }
     }
 }
 
@@ -754,10 +778,11 @@ private fun CounterpartyCurrencyObligationsBlock(
     onToggleAggregate: (String) -> Unit,
     onOpenDebt: (UUID) -> Unit,
     onOpenOffset: (DebtOffsetOption) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val overdue = remember(items) { debtOverdueSummary(items.map { it.debt }) }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -792,18 +817,20 @@ private fun CounterpartyCurrencyObligationsBlock(
                     }
                 },
             )
-            if (expanded && sideItems.size > 1) {
-                sideItems.forEach { item ->
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    )
-                    CounterpartyObligationRow(
-                        item = item,
-                        locale = locale,
-                        enabled = !readOnly,
-                        onClick = { onOpenDebt(item.debt.id) },
-                    )
+            MotionExpandable(visible = expanded && sideItems.size > 1) {
+                Column(Modifier.fillMaxWidth()) {
+                    sideItems.forEach { item ->
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        )
+                        CounterpartyObligationRow(
+                            item = item,
+                            locale = locale,
+                            enabled = !readOnly,
+                            onClick = { onOpenDebt(item.debt.id) },
+                        )
+                    }
                 }
             }
         }
@@ -868,11 +895,10 @@ private fun CounterpartyAggregateRow(
     )
     val arrow = if (side == DebtSide.RECEIVABLE) Icons.Filled.SouthWest else Icons.Filled.NorthEast
     val amountText = MoneyText.money(totalMinor, currency, locale)
-    val chevronIcon = when {
-        items.size == 1 -> Icons.Filled.ChevronRight
-        expanded -> Icons.Filled.ExpandLess
-        else -> Icons.Filled.ExpandMore
-    }
+    val chevronIcon = if (items.size == 1) Icons.Filled.ChevronRight else Icons.Filled.ExpandMore
+    val chevronModifier = Modifier
+        .size(18.dp)
+        .then(if (items.size > 1) Modifier.motionChevron(expanded) else Modifier)
     if (stacked) {
         Column(
             modifier = Modifier
@@ -908,7 +934,7 @@ private fun CounterpartyAggregateRow(
                     imageVector = chevronIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    modifier = chevronModifier,
                 )
             }
             Spacer(Modifier.height(2.dp))
@@ -1002,7 +1028,7 @@ private fun CounterpartyAggregateRow(
             imageVector = chevronIcon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
+            modifier = chevronModifier,
         )
     }
 }
@@ -1183,24 +1209,28 @@ private fun CounterpartyClosedSection(
                 overflow = TextOverflow.Ellipsis,
             )
             Icon(
-                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                imageVector = Icons.Filled.ExpandMore,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier
+                    .size(20.dp)
+                    .motionChevron(expanded),
             )
         }
-        if (expanded) {
-            items.forEach { item ->
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                )
-                CounterpartyClosedDebtRow(
-                    item = item,
-                    locale = locale,
-                    enabled = !readOnly,
-                    onClick = { onOpenDebt(item.debt.id) },
-                )
+        MotionExpandable(visible = expanded) {
+            Column(Modifier.fillMaxWidth()) {
+                items.forEach { item ->
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    )
+                    CounterpartyClosedDebtRow(
+                        item = item,
+                        locale = locale,
+                        enabled = !readOnly,
+                        onClick = { onOpenDebt(item.debt.id) },
+                    )
+                }
             }
         }
     }
