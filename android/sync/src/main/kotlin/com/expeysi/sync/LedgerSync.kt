@@ -68,6 +68,23 @@ class LedgerSync(private val local: Replica, private val cloud: Cloud, private v
         send()
     }
 
+    // Одна очередь с обычным наблюдением. Сетевые запросы завершаются до чтения снимка Room.
+    suspend fun <T> withFamilySnapshot(
+        books: suspend () -> List<UUID>,
+        snapshot: suspend (List<UUID>) -> T,
+    ): T = lock.withLock {
+        pull(listOf(catalog))
+        send()
+        val ids = books()
+        for (id in ids) {
+            pull(streams(id).filterNot { it == catalog })
+        }
+        send()
+        // Если за время обхода появилась книга, вызывающий код отклонит неполный набор.
+        pull(listOf(catalog))
+        snapshot(ids)
+    }
+
     // Смена книги отменяет предыдущий collect и все регистрации SDK.
     suspend fun observe(book: UUID?, status: (Throwable?) -> Unit) = subscription.withLock {
         listen(book, status)

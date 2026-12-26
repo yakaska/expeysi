@@ -37,7 +37,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.OutputStream
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -481,6 +483,17 @@ class LedgerSessionManager @Inject constructor(
         }
         accounts.signOut()
         _state.value = SessionState.SignedOut
+    }
+
+    internal suspend fun writeFamilySnapshot(output: OutputStream) = withContext(Dispatchers.IO) {
+        val uid = accounts.currentUserId.value ?: throw LedgerFailureException(LedgerFailure.NOT_SIGNED_IN)
+        val family = _state.value as? SessionState.Family ?: throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        val version = requireNotNull(context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+        val manifest = session.writeSnapshot(uid, family.familyId, output, version)
+        if (accounts.currentUserId.value != uid || (_state.value as? SessionState.Family)?.familyId != family.familyId) {
+            throw LedgerFailureException(LedgerFailure.NOT_ALLOWED)
+        }
+        manifest
     }
 
     suspend fun createBook(
