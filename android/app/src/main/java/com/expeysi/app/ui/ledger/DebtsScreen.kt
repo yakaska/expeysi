@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -113,6 +114,7 @@ internal fun DebtsScreen(
     onConfirmOffset: (firstDebtId: UUID, firstAmount: LedgerMoney, secondDebtId: UUID, secondAmount: LedgerMoney, onSuccess: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     errorText: String? = null,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // Фильтр списка храним примитивами: data class не переживает back stack
     // сам по себе, а возврат с карточки не должен терять выбранные фильтры.
@@ -259,7 +261,6 @@ internal fun DebtsScreen(
         }
     }
 
-    val listState = rememberLazyListState()
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),

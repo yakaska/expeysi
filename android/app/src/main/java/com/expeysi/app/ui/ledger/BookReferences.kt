@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,6 +59,7 @@ internal fun AccountsTab(
     onArchive: (UUID) -> Unit,
     onRestore: (UUID) -> Unit,
     onDelete: (UUID) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var archiveTarget by remember { mutableStateOf<AccountSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<AccountSummary?>(null) }
@@ -142,7 +144,7 @@ internal fun AccountsTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        state = rememberLazyListState(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
@@ -289,6 +291,7 @@ internal fun CategoriesTab(
     onArchive: (UUID) -> Unit,
     onRestore: (UUID) -> Unit,
     onDelete: (UUID) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var archiveTarget by remember { mutableStateOf<CategorySummary?>(null) }
     var deleteTarget by remember { mutableStateOf<CategorySummary?>(null) }
@@ -368,7 +371,7 @@ internal fun CategoriesTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        state = rememberLazyListState(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {

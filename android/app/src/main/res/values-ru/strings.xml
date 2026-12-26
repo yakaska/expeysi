@@ -28,6 +28,7 @@
     <string name="home_open_menu">Открыть меню</string>
     <string name="home_transaction_history">История операций</string>
     <string name="home_scroll_to_top">Прокрутить наверх</string>
+    <string name="fab_close_menu">Закрыть меню действий</string>
     <string name="home_add_transaction">Добавить операцию</string>
     <string name="home_accounts">Счета</string>
     <string name="home_expenses">Расходы</string>

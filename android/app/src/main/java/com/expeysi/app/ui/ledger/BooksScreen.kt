@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +32,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,10 @@ import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.fab.ExpeysiFabAction
+import com.expeysi.app.ui.fab.ExpeysiFabHost
+import com.expeysi.app.ui.fab.rememberExpeysiFabScrollState
+import com.expeysi.app.ui.fab.rememberExpeysiFabState
 import com.expeysi.app.ui.home.HomeDestination
 import com.expeysi.app.ui.home.HomeNavigationDrawer
 import com.expeysi.app.ui.icons.BalanceIcon
@@ -209,8 +214,32 @@ fun BooksScreen(
     androidx.activity.compose.BackHandler(enabled = drawer.isOpen) {
         snackbarScope.launch { drawer.close() }
     }
+    val booksListState = rememberLazyListState()
+    val fabScrollState = rememberExpeysiFabScrollState(booksListState)
+    val fabState = rememberExpeysiFabState()
+    val fabActions = if (catalog.catalogLoaded) {
+        listOf(
+            ExpeysiFabAction(
+                id = "new_book",
+                label = stringResource(R.string.books_add),
+                icon = Icons.Filled.Add,
+                enabled = !busy,
+                onClick = { if (!busy) onCreateBook() },
+            ),
+        )
+    } else {
+        emptyList()
+    }
     val content: @Composable () -> Unit = {
-    Scaffold(
+        ExpeysiFabHost(
+            state = fabState,
+            actions = fabActions,
+            scrollState = fabScrollState.takeIf { fabActions.isNotEmpty() },
+            collapsedContentDescription = stringResource(R.string.books_add),
+            extendedLabel = stringResource(R.string.books_add),
+        ) { backgroundModifier ->
+            Scaffold(
+                modifier = backgroundModifier,
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -223,15 +252,9 @@ fun BooksScreen(
                 title = { Text(stringResource(R.string.books_title), style = MaterialTheme.typography.titleLarge) },
             )
         },
+        // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
         floatingActionButton = {
-            // Вкладок больше нет: кнопка видна всегда, когда каталог загружен.
-            if (catalog.catalogLoaded) {
-                ExtendedFloatingActionButton(
-                    onClick = { if (!busy) onCreateBook() },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.books_add)) },
-                )
-            }
+            if (fabActions.isNotEmpty()) Spacer(Modifier.size(56.dp))
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -257,9 +280,11 @@ fun BooksScreen(
                     onOpenBook = onOpenBook,
                     onShowActions = { actionsTarget = it },
                     onRestoreFromTrash = { restoreTarget = it },
+                    listState = booksListState,
                 )
             }
         }
+    }
     }
     }
     if (onBack != null) {
@@ -290,6 +315,7 @@ private fun BooksCatalog(
     onOpenBook: (UUID) -> Unit,
     onShowActions: (BookSummary) -> Unit,
     onRestoreFromTrash: (UUID) -> Unit,
+    listState: LazyListState,
 ) {
     // Полностью пустой каталог: приветствие первого запуска, без секций.
     // Вне LazyColumn: содержимое само прокручивается вертикально, внутри элемента списка это запрещено.
@@ -302,6 +328,7 @@ private fun BooksCatalog(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {

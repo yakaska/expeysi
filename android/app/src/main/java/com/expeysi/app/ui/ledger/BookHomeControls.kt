@@ -19,21 +19,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -213,33 +207,4 @@ internal fun BookTopBar(
             }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun AddEntrySheet(
-    onDismiss: () -> Unit,
-    expense: () -> Unit,
-    income: () -> Unit,
-    transfer: () -> Unit,
-    debt: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(stringResource(R.string.home_add_transaction), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-        listOf(
-            Triple(R.string.operation_type_expense, Icons.Filled.ReceiptLong, expense),
-            Triple(R.string.operation_type_income, Icons.Filled.Payments, income),
-            Triple(R.string.add_mode_transfer, Icons.Filled.SwapHoriz, transfer),
-            Triple(R.string.debt_new_title, Icons.Filled.Handshake, debt),
-        ).forEach { (label, icon, action) ->
-            ListItem(
-                headlineContent = { Text(stringResource(label)) },
-                leadingContent = { Icon(icon, null) },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    action()
-                },
-            )
-        }
-    }
 }

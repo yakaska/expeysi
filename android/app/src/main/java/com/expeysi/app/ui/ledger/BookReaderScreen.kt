@@ -5,9 +5,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.mutableStateOf
-import com.expeysi.app.ui.home.HomeActionButton
 import com.expeysi.app.ui.home.HomeDestination
 import com.expeysi.app.ui.home.HomeNavigationDrawer
+import com.expeysi.app.ui.fab.ExpeysiFabAccent
+import com.expeysi.app.ui.fab.ExpeysiFabAction
+import com.expeysi.app.ui.fab.ExpeysiFabHost
+import com.expeysi.app.ui.fab.rememberExpeysiFabScrollState
+import com.expeysi.app.ui.fab.rememberExpeysiFabState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Sync
@@ -32,8 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -139,7 +145,6 @@ internal fun BookReaderScreen(
     var period by rememberSaveable(bookId) { mutableIntStateOf(0) }
     var days by rememberSaveable(bookId) { mutableIntStateOf(30) }
     var debtCurrency by rememberSaveable(bookId) { mutableStateOf("") }
-    var adding by rememberSaveable(bookId) { mutableStateOf(false) }
     var historySearchActive by rememberSaveable(bookId) { mutableStateOf(false) }
     var historySearchQuery by rememberSaveable(bookId) { mutableStateOf("") }
     var historySearchAvailable by remember(bookId) { mutableStateOf(false) }
@@ -150,6 +155,16 @@ internal fun BookReaderScreen(
     var tabHistory by rememberSaveable(bookId) { mutableStateOf("") }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val list = androidx.compose.runtime.key(bookId, catalog.currency) { rememberLazyListState() }
+    val debtsList = androidx.compose.runtime.key(bookId) { rememberLazyListState() }
+    val counterpartiesList = androidx.compose.runtime.key(bookId) { rememberLazyListState() }
+    val accountsList = androidx.compose.runtime.key(bookId) { rememberLazyListState() }
+    val categoriesList = androidx.compose.runtime.key(bookId) { rememberLazyListState() }
+    val homeFabScrollState = rememberExpeysiFabScrollState(list)
+    val debtsFabScrollState = rememberExpeysiFabScrollState(debtsList)
+    val counterpartiesFabScrollState = rememberExpeysiFabScrollState(counterpartiesList)
+    val accountsFabScrollState = rememberExpeysiFabScrollState(accountsList)
+    val categoriesFabScrollState = rememberExpeysiFabScrollState(categoriesList)
+    val fabState = androidx.compose.runtime.key(bookId) { rememberExpeysiFabState() }
     var books by remember { mutableStateOf(false) }
     // Контекстное меню «Долгов»; семейные действия теперь живут в drawer.
     var moreOpen by remember { mutableStateOf(false) }
@@ -240,13 +255,101 @@ internal fun BookReaderScreen(
     } else {
         moreContent = null
     }
-    if (adding && !readOnly && book != null) {
-        AddEntrySheet({ adding = false }, onCreateExpense, onCreateIncome, onCreateTransfer, onAddDebt)
-    }
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val errorText = error?.asString()
     val offsetSavedText = stringResource(R.string.debts_offset_saved)
+    val homeFabVisible = home && book != null && !readOnly && !busy && catalog.bookLoaded
+    val debtsFabVisible = book != null && !readOnly && !busy && dataReady && tab == HomeDestination.DEBTS
+    val counterpartiesFabVisible = book != null && !readOnly && !busy && dataReady && tab == HomeDestination.COUNTERPARTIES
+    val accountsFabVisible = book != null && !readOnly && !busy && tab == HomeDestination.ACCOUNTS
+    val categoriesFabVisible = book != null && !readOnly && !busy && tab == HomeDestination.CATEGORIES
+    val fabActions: List<ExpeysiFabAction> = when {
+        homeFabVisible -> listOf(
+            ExpeysiFabAction(
+                id = "new_debt",
+                label = stringResource(R.string.debt_new_title),
+                icon = Icons.Filled.Handshake,
+                accent = ExpeysiFabAccent.Tertiary,
+                onClick = onAddDebt,
+            ),
+            ExpeysiFabAction(
+                id = "transfer",
+                label = stringResource(R.string.add_mode_transfer),
+                icon = Icons.Filled.SwapHoriz,
+                accent = ExpeysiFabAccent.Primary,
+                onClick = onCreateTransfer,
+            ),
+            ExpeysiFabAction(
+                id = "income",
+                label = stringResource(R.string.operation_type_income),
+                icon = Icons.Filled.Payments,
+                accent = ExpeysiFabAccent.Income,
+                onClick = onCreateIncome,
+            ),
+            ExpeysiFabAction(
+                id = "expense",
+                label = stringResource(R.string.operation_type_expense),
+                icon = Icons.Filled.ReceiptLong,
+                accent = ExpeysiFabAccent.Expense,
+                onClick = onCreateExpense,
+            ),
+        )
+        debtsFabVisible -> listOf(
+            ExpeysiFabAction(
+                id = "new_debt",
+                label = stringResource(R.string.debts_add),
+                icon = Icons.Filled.Add,
+                onClick = onAddDebt,
+            ),
+        )
+        counterpartiesFabVisible -> listOf(
+            ExpeysiFabAction(
+                id = "new_counterparty",
+                label = stringResource(R.string.parties_add),
+                icon = Icons.Filled.Add,
+                onClick = onAddParty,
+            ),
+        )
+        accountsFabVisible -> listOf(
+            ExpeysiFabAction(
+                id = "new_account",
+                label = stringResource(R.string.home_add_account),
+                icon = Icons.Filled.Add,
+                onClick = onCreateAccount,
+            ),
+        )
+        categoriesFabVisible -> listOf(
+            ExpeysiFabAction(
+                id = "new_category",
+                label = stringResource(R.string.categories_add_cd),
+                icon = Icons.Filled.Add,
+                onClick = onCreateCategory,
+            ),
+        )
+        else -> emptyList()
+    }
+    val fabExtendedLabel = when {
+        debtsFabVisible -> stringResource(R.string.debts_add)
+        counterpartiesFabVisible -> stringResource(R.string.parties_add)
+        else -> null
+    }
+    val fabCollapsedDescription = when {
+        homeFabVisible -> stringResource(R.string.home_add_transaction)
+        debtsFabVisible -> stringResource(R.string.debts_add)
+        counterpartiesFabVisible -> stringResource(R.string.parties_add)
+        accountsFabVisible -> stringResource(R.string.home_add_account)
+        categoriesFabVisible -> stringResource(R.string.categories_add_cd)
+        else -> ""
+    }
+    val activeFabScrollState = when (tab) {
+        HomeDestination.HOME -> homeFabScrollState
+        HomeDestination.DEBTS -> debtsFabScrollState
+        HomeDestination.COUNTERPARTIES -> counterpartiesFabScrollState
+        HomeDestination.ACCOUNTS -> accountsFabScrollState
+        HomeDestination.CATEGORIES -> categoriesFabScrollState
+        else -> null
+    }
 
     LaunchedEffect(errorText) {
         if (errorText != null) {
@@ -270,7 +373,16 @@ internal fun BookReaderScreen(
         onSignOut = onSignOut,
         familyCode = family.invite.code,
     ) {
-    Scaffold(
+        ExpeysiFabHost(
+            state = fabState,
+            actions = fabActions,
+            scrollState = activeFabScrollState.takeIf { fabActions.isNotEmpty() },
+            collapsedContentDescription = fabCollapsedDescription,
+            extendedLabel = fabExtendedLabel,
+            resetKey = bookId to tab,
+        ) { backgroundModifier ->
+            Scaffold(
+                modifier = backgroundModifier,
         topBar = {
             val topTitle = when {
                 home -> book?.name ?: stringResource(R.string.books_title)
@@ -335,33 +447,9 @@ internal fun BookReaderScreen(
                 },
             )
         },
+        // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
         floatingActionButton = {
-            if (home && book != null && !readOnly && !busy && catalog.bookLoaded) {
-                HomeActionButton(list) { adding = true }
-            } else if (book != null && !readOnly && !busy && dataReady && tab == HomeDestination.DEBTS) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddDebt,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.debts_add)) },
-                )
-            } else if (book != null && !readOnly && !busy && dataReady && tab == HomeDestination.COUNTERPARTIES) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddParty,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.parties_add)) },
-                )
-            } else if (book != null && !readOnly && !busy && (tab == HomeDestination.ACCOUNTS || tab == HomeDestination.CATEGORIES)) {
-                FloatingActionButton(
-                    onClick = { if (tab == HomeDestination.ACCOUNTS) onCreateAccount() else onCreateCategory() },
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = stringResource(
-                            if (tab == HomeDestination.ACCOUNTS) R.string.home_add_account else R.string.categories_add_cd,
-                        ),
-                    )
-                }
-            }
+            if (fabActions.isNotEmpty()) Spacer(Modifier.size(56.dp))
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -429,7 +517,7 @@ internal fun BookReaderScreen(
                                 }
                             },
                             onHistory = { navigate(HomeDestination.HISTORY) },
-                            onAdd = if (readOnly) null else ({ adding = true }),
+                            onAdd = if (readOnly || busy || !catalog.bookLoaded) null else ({ fabState.open() }),
                             onOperation = onEditOperation,
                             onDebt = onOpenDebt,
                         )
@@ -442,6 +530,7 @@ internal fun BookReaderScreen(
                         onArchive = onArchiveAccount,
                         onRestore = onRestoreArchivedAccount,
                         onDelete = onDeleteAccount,
+                        listState = accountsList,
                     )
                     HomeDestination.CATEGORIES -> CategoriesTab(
                         categories = catalog.categories,
@@ -450,6 +539,7 @@ internal fun BookReaderScreen(
                         onArchive = onArchiveCategory,
                         onRestore = onRestoreArchivedCategory,
                         onDelete = onDeleteCategory,
+                        listState = categoriesList,
                     )
                     HomeDestination.DEBTS -> if (dataReady) {
                         DebtsScreen(
@@ -469,6 +559,7 @@ internal fun BookReaderScreen(
                                 }
                             },
                             errorText = errorText,
+                            listState = debtsList,
                         )
                     }
                     HomeDestination.COUNTERPARTIES -> if (dataReady) {
@@ -478,6 +569,7 @@ internal fun BookReaderScreen(
                             preferredCurrency = catalog.currency,
                             readOnly = readOnly,
                             onOpenCounterparty = onOpenCounterpartyDebts,
+                            listState = counterpartiesList,
                         )
                     }
                     HomeDestination.ANALYSIS -> {
@@ -559,6 +651,7 @@ internal fun BookReaderScreen(
                 }
             }
         }
+    }
     }
     }
 }

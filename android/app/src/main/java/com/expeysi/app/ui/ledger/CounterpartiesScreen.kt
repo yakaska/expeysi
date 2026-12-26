@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -71,6 +72,7 @@ internal fun CounterpartiesScreen(
     modifier: Modifier = Modifier,
     initialFilter: CounterpartyListFilter = CounterpartyListFilter.ALL,
     initialQuery: String = "",
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var filterName by rememberSaveable { mutableStateOf(initialFilter.name) }
     var query by rememberSaveable { mutableStateOf(initialQuery) }
@@ -94,7 +96,6 @@ internal fun CounterpartiesScreen(
     val onlyArchived = parties.isNotEmpty() && parties.all { it.archived } &&
         query.isBlank() && filter == CounterpartyListFilter.ALL
 
-    val listState = rememberLazyListState()
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
