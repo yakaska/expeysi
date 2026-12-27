@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -787,5 +788,41 @@ class LedgerSessionManagerTest {
         assertEquals(0L, dao.balance(bookId, card.id))
         assertEquals(-1_000_000L, (manager!!.state.value as SessionState.Family).catalog.debts.single().balanceMinor)
         assertEquals(1, (manager!!.state.value as SessionState.Family).catalog.parties.size)
+    }
+
+    @Test
+    fun writeFamilySnapshotIncludesArchivedBookAndRequiresActiveSession() = runBlocking(Dispatchers.IO) {
+        val (familyId, first) = createFamilyAndBook()
+        val second = manager!!.createBook(
+            "Archived",
+            "star",
+            "blue",
+            false,
+            "RUB",
+            seedTemplates(app),
+            emptyList(),
+        )
+        waitUntil { cloud.has(Stream(Kind.BOOK), second) }
+        val dao = provider.open(userA, familyId).dao()
+        waitUntil { dao.pendingCategory(second, 1).isEmpty() && dao.pendingAccount(second, 1).isEmpty() }
+
+        manager!!.archiveBook(second)
+        waitUntil {
+            cloud.record(Stream(Kind.BOOK), second)?.data?.get("archived") == true
+        }
+        awaitState { it is SessionState.Family && it.catalog.archived.any { book -> book.id == second } }
+
+        val out = ByteArrayOutputStream()
+        val manifest = manager!!.writeFamilySnapshot(out)
+        val decoded = decodeBackup(out.toByteArray())
+        assertEquals(setOf(first, second), manifest.ledgers.map { UUID.fromString(it.sourceLedgerId) }.toSet())
+        assertTrue(manifest.ledgers.single { it.sourceLedgerId == second.toString() }.archived)
+        assertEquals(setOf(first.toString(), second.toString()), decoded.records.keys)
+        assertEquals(0, decoded.records.getValue(second.toString()).count { it is com.expeysi.core.backup.Event })
+        assertEquals(0, decoded.records.getValue(second.toString()).count { it is com.expeysi.core.backup.Account })
+
+        manager!!.signOut()
+        val error = runCatching { manager!!.writeFamilySnapshot(ByteArrayOutputStream()) }.exceptionOrNull()
+        assertTrue("Ожидалась ошибка сессии, получено $error", error is LedgerFailureException)
     }
 }

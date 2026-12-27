@@ -91,7 +91,7 @@ fun BooksScreen(
     onInvite: () -> Unit,
     onLeaveFamily: () -> Unit,
     onSignOut: () -> Unit,
-    onNavigateMigration: () -> Unit,
+    onNavigateBackup: () -> Unit,
 ) {
     val catalog = family.catalog
     val snackbarHostState = remember { SnackbarHostState() }
@@ -250,6 +250,11 @@ fun BooksScreen(
                     }
                 },
                 title = { Text(stringResource(R.string.books_title), style = MaterialTheme.typography.titleLarge) },
+                actions = {
+                    IconButton(onClick = onNavigateBackup) {
+                        Icon(Icons.Outlined.ImportExport, stringResource(R.string.backup_title))
+                    }
+                },
             )
         },
         // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
@@ -276,7 +281,7 @@ fun BooksScreen(
                 BooksCatalog(
                     catalog = catalog,
                     onCreateBook = onCreateBook,
-                    onNavigateMigration = onNavigateMigration,
+                    onNavigateBackup = onNavigateBackup,
                     onOpenBook = onOpenBook,
                     onShowActions = { actionsTarget = it },
                     onRestoreFromTrash = { restoreTarget = it },
@@ -311,7 +316,7 @@ fun BooksScreen(
 private fun BooksCatalog(
     catalog: BookCatalog,
     onCreateBook: () -> Unit,
-    onNavigateMigration: () -> Unit,
+    onNavigateBackup: () -> Unit,
     onOpenBook: (UUID) -> Unit,
     onShowActions: (BookSummary) -> Unit,
     onRestoreFromTrash: (UUID) -> Unit,
@@ -322,7 +327,7 @@ private fun BooksCatalog(
     if (catalog.active.isEmpty() && catalog.archived.isEmpty() && catalog.trash.isEmpty()) {
         FirstLaunchContent(
             onCreateBook = onCreateBook,
-            onNavigateMigration = onNavigateMigration,
+            onNavigateBackup = onNavigateBackup,
         )
         return
     }
@@ -550,7 +555,7 @@ private fun CatalogIssueBanner(issue: LoadIssue, onRetry: () -> Unit) {
 @Composable
 private fun FirstLaunchContent(
     onCreateBook: () -> Unit,
-    onNavigateMigration: () -> Unit,
+    onNavigateBackup: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -590,7 +595,7 @@ private fun FirstLaunchContent(
             icon = Icons.Outlined.ImportExport,
             title = stringResource(R.string.books_first_migrate_title),
             body = stringResource(R.string.books_first_migrate_body),
-            onClick = onNavigateMigration,
+            onClick = onNavigateBackup,
             primary = false,
         )
     }

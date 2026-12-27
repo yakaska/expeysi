@@ -924,7 +924,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         return DebtJournal(EventFactory(book, accountsSnapshot(previous), categoriesSnapshot(previous), debts = debts), events)
     }
 
-    private fun load(id: UUID): FinancialEvent? {
+    internal fun load(id: UUID): FinancialEvent? {
         val event = dao.event(book, id) ?: return null
         val v = event.revision
         val header = EventHeader(

@@ -22,6 +22,7 @@ class LedgerSyncTest {
         val rows = mutableMapOf<UUID, Record>()
         val queue = mutableListOf<Record>()
         val cursors = mutableMapOf<Stream, Position>()
+        val applySizes = mutableListOf<Int>()
         override val edits = emptyFlow<Unit>()
         override suspend fun boundary(stream: Stream) = cursors[stream]?.time
         override suspend fun newer(records: List<Record>) = records.any { rows[it.id] != it }
@@ -30,6 +31,7 @@ class LedgerSyncTest {
             queue.removeAll(records.toSet())
         }
         override suspend fun apply(records: List<Record>, progress: Map<Stream, Position>) {
+            applySizes += records.size
             for (r in records) {
                 val old = rows[r.id]
                 if (old == null || r.compare(old) > 0) {
@@ -171,6 +173,22 @@ class LedgerSyncTest {
     @Test fun sizeGuard() {
         val r = row(1)
         assertTrue(runCatching { pack(listOf(r.copy(data = r.data + ("note" to "я".repeat(530000))))) }.isFailure)
+    }
+
+    @Test fun snapshotReadsUnopenedBookInBoundedPages() = runBlocking {
+        (1..6).map { row(it, 50, 4) }.forEach { server.rows[it.id] = it }
+        var snapshots = 0
+        sync(a).withFamilySnapshot(
+            books = { listOf(book) },
+            snapshot = {
+                snapshots++
+                assertEquals(listOf(book), it)
+            },
+        )
+        assertEquals(1, snapshots)
+        assertEquals(6, a.rows.size)
+        assertEquals(listOf(2, 2, 2), a.applySizes.filter { it > 0 })
+        assertTrue(a.applySizes.all { it <= 2 })
     }
 
     @Test fun s01CancelAndSwitch() = runBlocking {

@@ -10,7 +10,12 @@ data class BackupManifest(
     val appVersion: String,
     val moneyScale: Int,
     val ledgers: List<LedgerSummary>,
-)
+) {
+    fun fingerprint(): String {
+        val bytes = kotlinx.serialization.json.Json.encodeToString(this).encodeToByteArray()
+        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
+    }
+}
 
 @Serializable
 data class LedgerSummary(

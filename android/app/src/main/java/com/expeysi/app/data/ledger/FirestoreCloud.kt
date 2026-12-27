@@ -42,7 +42,7 @@ internal class FirestoreCloud(private val db: FirebaseFirestore, family: String)
     private fun DocumentSnapshot.record(s: Stream): Record {
         if (metadata.hasPendingWrites() || metadata.isFromCache) throw Temporary()
         val t = requireNotNull(getTimestamp("syncedAt"))
-        return Record(s, UUID.fromString(id), requireNotNull(data) - "syncedAt", Stamp(t.seconds, t.nanoseconds))
+        return Record(s, UUID.fromString(id), requireNotNull(data) - "syncedAt" - "backupId", Stamp(t.seconds, t.nanoseconds))
     }
     private fun ordered(s: Stream) = collection(s).orderBy("syncedAt").orderBy(FieldPath.documentId())
 

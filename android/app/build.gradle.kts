@@ -122,8 +122,16 @@ configurations.matching { it.name.contains("AndroidTest") && it.name.contains("R
     }
 }
 
+// Robolectric сам регистрирует JVM-провайдер Conscrypt при подготовке Android-окружения.
+// Android-артефакт без нативной библиотеки в этом окружении падает с UnsatisfiedLinkError,
+// поэтому в unit-тестах используем тот же JVM-артефакт, что и :core.
+configurations.matching { it.name.contains("UnitTest") && it.name.endsWith("Classpath") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
+}
+
 dependencies {
     implementation(project(":core"))
+    implementation(libs.conscrypt.android)
     implementation(project(":sync"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
@@ -165,6 +173,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
+    testImplementation(libs.conscrypt.jvm)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.room.testing)

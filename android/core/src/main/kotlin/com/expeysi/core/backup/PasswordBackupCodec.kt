@@ -51,6 +51,23 @@ class PasswordBackupCodec(
         createdAt: Long,
         appVersion: String,
         ledgers: Sequence<BackupLedger>,
+    ): BackupManifest = encrypt(output, password, confirmation) {
+        BackupCodec.write(it, createdAt, appVersion, ledgers)
+    }
+
+    // Подготовка ключа выполняется до чтения снимка Room.
+    suspend fun writeSnapshot(
+        output: OutputStream,
+        password: CharArray,
+        confirmation: CharArray,
+        snapshot: suspend (OutputStream) -> BackupManifest,
+    ): BackupManifest = encrypt(output, password, confirmation) { snapshot(it) }
+
+    private inline fun encrypt(
+        output: OutputStream,
+        password: CharArray,
+        confirmation: CharArray,
+        snapshot: (OutputStream) -> BackupManifest,
     ): BackupManifest {
         require(Character.codePointCount(password, 0, password.size) >= 8)
         require(password.contentEquals(confirmation))
@@ -63,7 +80,7 @@ class PasswordBackupCodec(
             val writer = ScryptRecipientStanzaWriterFactory.newRecipientStanzaWriter(bytes, WORK_FACTOR, provider)
             val channel = StandardEncryptingChannelFactory(provider).newEncryptingChannel(Channels.newChannel(sink), listOf(writer))
             Channels.newOutputStream(channel).buffered().use {
-                BackupCodec.write(it, createdAt, appVersion, ledgers)
+                snapshot(it)
             }
         }
     }

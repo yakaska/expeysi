@@ -17,6 +17,8 @@ const {
   startAt,
   limit,
   deleteDoc,
+  runTransaction,
+  updateDoc,
 } = require("firebase/firestore");
 const { randomUUID } = require("node:crypto");
 const assert = require("node:assert/strict");
@@ -296,6 +298,315 @@ async function main() {
     await assertSucceeds(getDoc(doc(g, leaveBook)));
 
     console.log("STAGE5 RULES OK");
+
+    // Этап 10: регистрация попытки импорта, дочерние документы до заголовка,
+    // атомарное завершение и повтор того же файла под другим attemptId.
+    const importerOwner = "backup-one";
+    const importerMember = "backup-two";
+    const importer = db(importerOwner);
+    const importer2 = db(importerMember);
+    const importerOutsider = db("backup-outsider");
+    const backupFamily = "families/backup10";
+    const backupFamilyInvite = randomUUID();
+    const createBackupRulesFamily = writeBatch(importer);
+    createBackupRulesFamily.set(doc(importer, backupFamily), {
+      schemaVersion: 2,
+      creator: importerOwner,
+      name: "backup rules",
+      invite: backupFamilyInvite,
+    });
+    createBackupRulesFamily.set(
+      doc(importer, backupFamily + "/members/" + importerOwner),
+      { invite: backupFamilyInvite },
+    );
+    await assertSucceeds(createBackupRulesFamily.commit());
+    await assertSucceeds(
+      write(importer2, backupFamily + "/members/" + importerMember, {
+        invite: backupFamilyInvite,
+      }),
+    );
+    await assertFails(getDoc(doc(importerOutsider, backupFamily)));
+    const ordinaryBook10 = backupFamily + "/ledgers/ordinary10";
+    await assertSucceeds(write(importer, ordinaryBook10, valueFor(500, importerOwner)));
+    await assertSucceeds(
+      write(
+        importer,
+        ordinaryBook10 + "/accounts/ordinary-account",
+        valueFor(501, importerOwner),
+      ),
+    );
+
+    const backupId = randomUUID();
+    const statePath = backupFamily + "/backupImports/" + backupId;
+    const digest = "a".repeat(64);
+    const started = Date.now();
+    const targetA = randomUUID();
+    const targetB = randomUUID();
+    const targetC = randomUUID();
+    const sourceA = randomUUID();
+    const sourceB = randomUUID();
+    const namesA = { [sourceA]: "Book A (copy)", [sourceB]: "Book B (copy)" };
+    const fieldsFor = (attempt, targets, names) => ({
+      attempt,
+      digest,
+      started,
+      names,
+      targets,
+      total: targets.length,
+      next: 0,
+      finished: null,
+    });
+    const attempt1 = randomUUID();
+    const history1 = statePath + "/attempts/" + attempt1;
+    const start1 = fieldsFor(attempt1, [targetA, targetB], namesA);
+    await assertSucceeds(
+      runTransaction(importer, async (tx) => {
+        await tx.get(doc(importer, statePath));
+        tx.set(doc(importer, statePath), start1);
+        tx.set(doc(importer, history1), start1);
+      }),
+    );
+    await assertSucceeds(getDoc(doc(importer2, statePath)));
+    await assertSucceeds(getDoc(doc(importer2, history1)));
+    await assertFails(getDoc(doc(importerOutsider, statePath)));
+    await assertFails(getDoc(doc(importerOutsider, history1)));
+    await assertFails(
+      write(importerOutsider, statePath, start1),
+    );
+    await assertFails(
+      write(
+        importerOutsider,
+        backupFamily + "/ledgers/" + targetA + "/accounts/outsider",
+        valueFor(601, "backup-outsider", { backupId }),
+      ),
+    );
+
+    // Некорректные initial-поля и попытка создать историю без состояния.
+    const invalidAttempt = (patch) => ({
+      attempt: randomUUID(),
+      digest,
+      started,
+      names: { [sourceA]: "Only one" },
+      targets: [targetA],
+      total: 1,
+      next: 0,
+      finished: null,
+      ...patch,
+    });
+    for (const invalid of [
+      invalidAttempt({ targets: [], names: {}, total: 0 }),
+      invalidAttempt({ names: { [sourceA]: "A", [sourceB]: "B" } }),
+      invalidAttempt({ next: 1 }),
+      invalidAttempt({ finished: serverTimestamp() }),
+      invalidAttempt({ total: 1000001 }),
+      invalidAttempt({ attempt: "not-a-uuid" }),
+      invalidAttempt({ digest: "abc" }),
+      invalidAttempt({ started: "now" }),
+    ]) {
+      await assertFails(
+        write(
+          importer,
+          backupFamily + "/backupImports/" + randomUUID(),
+          invalid,
+        ),
+      );
+    }
+    await assertFails(
+      write(
+        importer,
+        backupFamily + "/backupImports/" + randomUUID() + "/attempts/" + randomUUID(),
+        invalidAttempt({}),
+      ),
+    );
+
+    // Первый пакет: владелец резервирует попытку и пишет дочерний документ.
+    const childA = backupFamily + "/ledgers/" + targetA + "/accounts/import-child-a";
+    await assertSucceeds(
+      runTransaction(importer, async (tx) => {
+        await tx.get(doc(importer, statePath));
+        tx.set(
+          doc(importer, childA),
+          valueFor(602, importerOwner, { backupId, archived: false }),
+        );
+        tx.update(doc(importer, statePath), { next: 1 });
+      }),
+    );
+    assert.equal(
+      (await getDoc(doc(importer2, backupFamily + "/ledgers/" + targetA))).exists(),
+      false,
+    );
+    await assertSucceeds(getDoc(doc(importer2, childA)));
+    assert.deepEqual(
+      (await getDocs(collection(importer2, backupFamily + "/ledgers"))).docs
+        .map((d) => d.id)
+        .sort(),
+      ["ordinary10"],
+    );
+    // Пока попытка не завершена, её нельзя перезаписать другим attemptId.
+    await assertFails(
+      runTransaction(importer2, async (tx) => {
+        await tx.get(doc(importer2, statePath));
+        const nextAttempt = randomUUID();
+        const next = fieldsFor(nextAttempt, [targetC], { [sourceA]: "C copy" });
+        tx.set(doc(importer2, statePath), next);
+      }),
+    );
+    // Раннее завершение и ранний заголовок запрещены.
+    await assertFails(
+      updateDoc(doc(importer, statePath), { finished: serverTimestamp() }),
+    );
+    await assertFails(
+      write(
+        importer,
+        backupFamily + "/ledgers/" + targetA,
+        valueFor(603, importerOwner, { backupId, archived: false }),
+      ),
+    );
+    await assertFails(
+      write(
+        importer,
+        backupFamily + "/ledgers/" + targetC + "/accounts/not-target",
+        valueFor(604, importerOwner, { backupId }),
+      ),
+    );
+    await assertFails(
+      write(
+        importer,
+        backupFamily + "/ledgers/" + targetA + "/accounts/without-import",
+        valueFor(605, importerOwner),
+      ),
+    );
+
+    // Второй участник продолжает прерванную попытку с той же позиции.
+    const childB = backupFamily + "/ledgers/" + targetB + "/accounts/import-child-b";
+    await assertSucceeds(
+      runTransaction(importer2, async (tx) => {
+        await tx.get(doc(importer2, statePath));
+        tx.set(
+          doc(importer2, childB),
+          valueFor(606, importerMember, { backupId, archived: false }),
+        );
+        tx.update(doc(importer2, statePath), { next: 2 });
+      }),
+    );
+
+    // Завершение одной транзакцией: все заголовки, включая архивный, и обе отметки finished.
+    await assertSucceeds(
+      runTransaction(importer2, async (tx) => {
+        await tx.get(doc(importer2, statePath));
+        await tx.get(doc(importer2, history1));
+        tx.set(
+          doc(importer2, backupFamily + "/ledgers/" + targetA),
+          valueFor(610, importerMember, { backupId, archived: false }),
+        );
+        tx.set(
+          doc(importer2, backupFamily + "/ledgers/" + targetB),
+          valueFor(611, importerMember, { backupId, archived: true }),
+        );
+        tx.update(doc(importer2, statePath), {
+          next: 2,
+          finished: serverTimestamp(),
+        });
+        tx.update(doc(importer2, history1), {
+          next: 2,
+          finished: serverTimestamp(),
+        });
+      }),
+    );
+    const finishedState = await getDoc(doc(importer2, statePath));
+    const finishedHistory = await getDoc(doc(importer2, history1));
+    assert.equal(finishedState.data().finished !== null, true);
+    assert.equal(finishedHistory.data().finished !== null, true);
+    await assertSucceeds(getDoc(doc(importer2, backupFamily + "/ledgers/" + targetA)));
+    await assertSucceeds(getDoc(doc(importer2, backupFamily + "/ledgers/" + targetB)));
+    await assertSucceeds(getDoc(doc(importer2, childA)));
+    await assertSucceeds(getDoc(doc(importer2, childB)));
+    await assertFails(getDoc(doc(importerOutsider, childA)));
+    await assertFails(
+      getDoc(doc(importerOutsider, backupFamily + "/ledgers/" + targetA)),
+    );
+    assert.deepEqual(
+      (await getDocs(collection(importer2, backupFamily + "/ledgers"))).docs
+        .map((d) => d.id)
+        .sort(),
+      ["ordinary10", targetA, targetB].sort(),
+    );
+
+    // Завершённые импортные документы и история неизменяемы; новые дочерние записи
+    // с backupId после завершения запрещены.
+    await assertFails(
+      updateDoc(doc(importer, statePath), { finished: serverTimestamp() }),
+    );
+    await assertFails(
+      updateDoc(doc(importer, history1), { finished: serverTimestamp() }),
+    );
+    await assertFails(
+      write(
+        importer,
+        backupFamily + "/ledgers/" + targetC + "/accounts/after-finish",
+        valueFor(612, importerOwner, { backupId }),
+      ),
+    );
+    await assertFails(
+      write(
+        importer,
+        backupFamily + "/ledgers/" + randomUUID(),
+        valueFor(613, importerOwner, { backupId, archived: false }),
+      ),
+    );
+
+    // Повтор того же backupId с другим attemptId разрешён только после finished
+    // и с тем же digest; отпечаток другого файла запрещён.
+    const otherAttempt = randomUUID();
+    const otherFields = fieldsFor(otherAttempt, [targetC], {
+      [sourceA]: "Book C (copy)",
+    });
+    await assertFails(
+      runTransaction(importer2, async (tx) => {
+        await tx.get(doc(importer2, statePath));
+        tx.set(doc(importer2, statePath), {
+          ...otherFields,
+          digest: "b".repeat(64),
+        });
+      }),
+    );
+    const historyOther = statePath + "/attempts/" + otherAttempt;
+    await assertSucceeds(
+      runTransaction(importer2, async (tx) => {
+        await tx.get(doc(importer2, statePath));
+        tx.set(doc(importer2, statePath), otherFields);
+        tx.set(doc(importer2, historyOther), otherFields);
+      }),
+    );
+    await assertSucceeds(getDoc(doc(importer2, history1)));
+    await assertFails(getDoc(doc(importerOutsider, historyOther)));
+
+    // Обычная синхронизация в той же семье не изменилась.
+    await assertSucceeds(
+      write(importer2, ordinaryBook10, valueFor(700, importerMember, { archived: false })),
+    );
+    await assertSucceeds(
+      write(
+        importer2,
+        ordinaryBook10 + "/accounts/ordinary-account-2",
+        valueFor(701, importerMember, { changeGroupId: randomUUID() }),
+      ),
+    );
+    await assertSucceeds(
+      write(
+        importer,
+        ordinaryBook10 + "/categories/ordinary-category",
+        valueFor(702, importerOwner),
+      ),
+    );
+    await assertFails(
+      write(
+        importerOutsider,
+        ordinaryBook10 + "/categories/ordinary-outsider",
+        valueFor(703, "backup-outsider"),
+      ),
+    );
+    console.log("STAGE10 RULES OK");
   } finally {
     await env.cleanup();
   }

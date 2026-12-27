@@ -118,4 +118,17 @@ class BackupCodecTest {
         val manifest = BackupCodec.read(output.toByteArray().inputStream())
         assertEquals(10_000, manifest.ledgers.single().entries.last().count)
     }
+
+    @Test
+    fun manifestFingerprintCoversHashesAndIsStable() {
+        val output = ByteArrayOutputStream()
+        val manifest = BackupCodec.write(output, 100, "test", sequenceOf(ledger))
+        assertEquals(manifest.fingerprint(), manifest.copy().fingerprint())
+        val changed = manifest.copy(
+            ledgers = manifest.ledgers.map { summary ->
+                summary.copy(entries = summary.entries.map { it.copy(sha256 = "0".repeat(64)) })
+            },
+        )
+        assertNotEquals(manifest.fingerprint(), changed.fingerprint())
+    }
 }

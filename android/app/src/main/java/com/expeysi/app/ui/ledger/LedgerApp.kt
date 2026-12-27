@@ -153,7 +153,7 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 onInvite = { navController.navigate("invite") },
                 onLeaveFamily = viewModel::leaveFamily,
                 onSignOut = viewModel::signOut,
-                onNavigateMigration = { navController.navigate("migration") },
+                onNavigateBackup = { navController.navigate("backup") },
             )
         }
         }
@@ -1285,8 +1285,9 @@ else -> DebtCardScreen(
             val family = currentFamily(viewModel) ?: return@composable
             LedgerInviteScreen(invite = family.invite, onBack = ::back)
         }
-        composable("migration") {
-            MigrationScreen(onBack = ::back)
+        composable("backup") {
+            val family = currentFamily(viewModel) ?: return@composable
+            BackupScreen(catalog = family.catalog, onBack = ::back)
         }
     }
 }

@@ -44,6 +44,40 @@ class LedgerSync(private val local: Replica, private val cloud: Cloud, private v
         local.apply(changes, progress)
     }
 
+    // Для снимка семьи первая загрузка неоткрытой книги идёт постранично и не копит
+    // весь журнал в памяти до начала сериализации. Если книга уже читалась, остаёмся
+    // на обычном pull: repair удалённых ссылок рассчитывает на применение группы целиком.
+    private suspend fun pullBounded(streams: List<Stream>) {
+        if (streams.any { local.boundary(it) != null }) {
+            pull(streams)
+            return
+        }
+        val book = streams.last().book
+        val before = book?.let { cloud.bulk(it) }
+        if (before?.done == false) {
+            send()
+            if (cloud.bulk(requireNotNull(book))?.done != true) throw Temporary()
+            return pullBounded(streams)
+        }
+        var grouped = false
+        for (stream in streams) {
+            val start = local.boundary(stream)
+            var after: Position? = null
+            while (true) {
+                val page = cloud.page(stream, start, after, pageSize)
+                if (page.isEmpty()) {
+                    if (after == null) local.apply(emptyList(), mapOf(stream to Position(start ?: origin, "")))
+                    break
+                }
+                grouped = grouped || page.any { it.group != null }
+                after = page.last().position
+                local.apply(page, mapOf(stream to after))
+                if (page.size < pageSize) break
+            }
+        }
+        if (book != null && grouped && cloud.bulk(book) != before) throw Temporary()
+    }
+
     private suspend fun send() {
         while (true) {
             val group = local.pending()
@@ -77,7 +111,7 @@ class LedgerSync(private val local: Replica, private val cloud: Cloud, private v
         send()
         val ids = books()
         for (id in ids) {
-            pull(streams(id).filterNot { it == catalog })
+            pullBounded(streams(id).filterNot { it == catalog })
         }
         send()
         // Если за время обхода появилась книга, вызывающий код отклонит неполный набор.
