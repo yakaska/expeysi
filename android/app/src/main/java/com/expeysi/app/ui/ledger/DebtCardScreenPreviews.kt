@@ -51,11 +51,10 @@ private fun previewParty(name: String = "Анна Петрова", type: String 
     archived = false,
 )
 
-private fun previewMillis(day: Int, hour: Int = 0, minute: Int = 0, year: Int = previewYear): Long =
-    LocalDateTime.of(year, 12, day, hour, minute)
-        .atZone(ZoneId.systemDefault())
-        .toInstant()
-        .toEpochMilli()
+private fun previewMillis(day: Int, hour: Int = 0, minute: Int = 0, year: Int = previewYear): Long = LocalDateTime.of(year, 12, day, hour, minute)
+    .atZone(ZoneId.systemDefault())
+    .toInstant()
+    .toEpochMilli()
 
 private fun previewEvent(
     type: EventType,

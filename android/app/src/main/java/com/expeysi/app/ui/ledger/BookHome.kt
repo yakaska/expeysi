@@ -17,15 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,10 +51,11 @@ import com.expeysi.app.ui.motion.LocalMotionContentActive
 import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.core.ledger.Direction
-import java.time.LocalDate
-import java.util.UUID
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.util.UUID
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -161,25 +161,27 @@ internal fun BookHome(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            if (code != null) item("summary") {
-                val page = summary
-                if (page == null) {
-                    ContentLoadingIndicator(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                    )
-                } else {
-                    HomeStatistics(
-                        page = page,
-                        updating = page.filter != range,
-                        catalog = catalog,
-                        days = days,
-                        onPeriod = onPeriod,
-                        onSummary = onSummary,
-                        onAnalysis = onAnalysis,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+            if (code != null) {
+                item("summary") {
+                    val page = summary
+                    if (page == null) {
+                        ContentLoadingIndicator(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                        )
+                    } else {
+                        HomeStatistics(
+                            page = page,
+                            updating = page.filter != range,
+                            catalog = catalog,
+                            days = days,
+                            onPeriod = onPeriod,
+                            onSummary = onSummary,
+                            onAnalysis = onAnalysis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 }
             }
             item("transactions") {
@@ -214,8 +216,10 @@ internal fun BookHome(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                if (next != null) item {
-                    TextButton(onClick = onHistory) { Text(stringResource(R.string.home_transaction_history)) }
+                if (next != null) {
+                    item {
+                        TextButton(onClick = onHistory) { Text(stringResource(R.string.home_transaction_history)) }
+                    }
                 }
             }
         }

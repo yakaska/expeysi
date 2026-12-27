@@ -137,21 +137,25 @@ internal suspend fun LedgerDatabase.journal(filter: JournalFilter, cursor: Journ
         val categoryList = filterCategories.toList().ifEmpty { listOf(EMPTY_FILTER_ID) }
         val accountFilter = if (filterAccounts.isEmpty()) 0 else 1
         val categoryFilter = if (filterCategories.isEmpty()) 0 else 1
-        val rows = if (summaryOnly) emptyList() else dao.history(
-            book,
-            start,
-            end,
-            accountList,
-            accountFilter,
-            categoryList,
-            categoryFilter,
-            transfers,
-            direction,
-            cursor?.date,
-            cursor?.id,
-            size + 1,
-            currency,
-        )
+        val rows = if (summaryOnly) {
+            emptyList()
+        } else {
+            dao.history(
+                book,
+                start,
+                end,
+                accountList,
+                accountFilter,
+                categoryList,
+                categoryFilter,
+                transfers,
+                direction,
+                cursor?.date,
+                cursor?.id,
+                size + 1,
+                currency,
+            )
+        }
         val entries = dao.project(book, rows.take(size), filterAccounts, filterCategories, currency)
         fun summary(a: Long, b: Long) = dao.reportTotals(
             book,

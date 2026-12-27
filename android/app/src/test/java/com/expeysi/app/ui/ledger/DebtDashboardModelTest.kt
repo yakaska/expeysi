@@ -16,8 +16,7 @@ import java.util.UUID
 
 class DebtDashboardModelTest {
 
-    private fun uuid(number: Int): UUID =
-        UUID.fromString("00000000-0000-0000-0000-${number.toString().padStart(12, '0')}")
+    private fun uuid(number: Int): UUID = UUID.fromString("00000000-0000-0000-0000-${number.toString().padStart(12, '0')}")
 
     private val utc: ZoneId = ZoneOffset.UTC
 
@@ -29,8 +28,7 @@ class DebtDashboardModelTest {
         id: UUID = UUID.randomUUID(),
     ) = PartySummary(id = id, name = name, type = type, note = note, archived = archived)
 
-    private fun millis(day: Int, month: Int = 12): Long =
-        LocalDate.of(2026, month, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    private fun millis(day: Int, month: Int = 12): Long = LocalDate.of(2026, month, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
     private fun debt(
         partyId: UUID,

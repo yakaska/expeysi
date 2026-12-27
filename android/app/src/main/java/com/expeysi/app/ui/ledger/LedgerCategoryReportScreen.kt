@@ -60,8 +60,8 @@ import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.domain.ComparisonPeriods
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
-import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.analysis.ErrorState
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.common.DateRangePickerDialog
 import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.history.PeriodPickerSheet
@@ -875,9 +875,8 @@ private fun rangeLabel(first: LocalDate?, last: LocalDate?, currentYear: Int): S
     }
 }
 
-private fun shortDatePart(date: LocalDate, includeYear: Boolean): String =
-    (if (includeYear) date.format(shortMonthYearFormatter) else date.format(shortMonthFormatter))
-        .replace(".", "")
+private fun shortDatePart(date: LocalDate, includeYear: Boolean): String = (if (includeYear) date.format(shortMonthYearFormatter) else date.format(shortMonthFormatter))
+    .replace(".", "")
 
 @Composable
 private fun ComparisonCategoryRow(
@@ -1015,7 +1014,7 @@ internal fun ShareBar(
     val safe = fraction.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
         targetValue = safe,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         label = "shareBar",
     )
     Box(

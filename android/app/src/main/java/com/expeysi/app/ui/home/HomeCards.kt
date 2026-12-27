@@ -3,25 +3,24 @@ package com.expeysi.app.ui.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,13 +29,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.SouthWest
@@ -55,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,8 +62,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,7 +81,6 @@ import com.expeysi.app.ui.common.operationsLabel
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
-import com.expeysi.app.ui.ledger.AnalysisTypePill
 import com.expeysi.app.ui.ledger.AnalysisTypePillGroup
 import com.expeysi.app.ui.ledger.FinanceAutoSizeMoneyText
 import com.expeysi.app.ui.ledger.ReportCurrencyChip
@@ -107,7 +102,6 @@ internal data class HomeTotal(val text: String, val negative: Boolean)
 private data class HomeAnimatedAmount(val text: String, val style: TextStyle, val color: Color)
 
 private const val MINUS_SIGN = "\u2212"
-
 
 private val homePeriodLabels = listOf(R.string.home_today, R.string.home_seven_days, R.string.home_thirty_days)
 private val homePeriodDays = listOf(1, 7, 30)
@@ -589,15 +583,17 @@ private fun PeriodSummaryContent(
         modifier = Modifier.padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (showSelector) SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            homePeriodLabels.forEachIndexed { index, labelRes ->
-                SegmentedButton(
-                    selected = periodIndex == index,
-                    onClick = { onSelectPeriod(homePeriodDays[index]) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = homePeriodLabels.size),
-                    icon = {},
-                ) {
-                    Text(stringResource(labelRes))
+        if (showSelector) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                homePeriodLabels.forEachIndexed { index, labelRes ->
+                    SegmentedButton(
+                        selected = periodIndex == index,
+                        onClick = { onSelectPeriod(homePeriodDays[index]) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = homePeriodLabels.size),
+                        icon = {},
+                    ) {
+                        Text(stringResource(labelRes))
+                    }
                 }
             }
         }
@@ -884,9 +880,11 @@ internal fun HomeSummaryCard(
             contentKey = { it != null },
             contentAlignment = Alignment.TopStart,
             transitionSpec = {
-                val duration = if (targetState == null) ExpeysiMotion.CollapseMs else ExpeysiMotion.ExpandMs
-                (fadeIn(ExpeysiMotion.enter(duration)) togetherWith
-                    fadeOut(ExpeysiMotion.exit(ExpeysiMotion.ColorMs)))
+                val duration = if (targetState == null) ExpeysiMotion.COLLAPSE_MS else ExpeysiMotion.EXPAND_MS
+                (
+                    fadeIn(ExpeysiMotion.enter(duration)) togetherWith
+                        fadeOut(ExpeysiMotion.exit(ExpeysiMotion.COLOR_MS))
+                    )
                     .using(SizeTransform { _, _ -> ExpeysiMotion.standard(duration) })
             },
             label = "CashFlowTopExpenses",
@@ -912,7 +910,7 @@ internal fun HomeSummaryCard(
                     val rowHeight = maxOf(48.dp, with(LocalDensity.current) { 20.sp.toDp() } + 10.dp)
                     Crossfade(
                         targetState = snapshot,
-                        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.TabMs),
+                        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.TAB_MS),
                         label = "CashFlowExpenses",
                     ) { shown ->
                         Box(
@@ -978,8 +976,7 @@ private data class CashFlowExpenses(
     val rows: List<HomeExpense>,
     val total: Long,
 ) {
-    fun share(row: HomeExpense): Float =
-        if (total > 0L) (row.amountMinor.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    fun share(row: HomeExpense): Float = if (total > 0L) (row.amountMinor.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
 @Composable
@@ -1158,7 +1155,7 @@ private fun HomeRatioBar(
 ) {
     val animated by animateFloatAsState(
         targetValue = ratio.coerceIn(0f, 1f),
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         label = "home-ratio-bar",
     )
     Box(
@@ -1202,11 +1199,13 @@ private fun TopCategoryRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (category.count != null) Text(
-                text = operationsLabel(requireNotNull(category.count)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (category.count != null) {
+                Text(
+                    text = operationsLabel(requireNotNull(category.count)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             LinearProgressIndicator(
                 progress = { share.coerceIn(0f, 1f) },
                 modifier = Modifier

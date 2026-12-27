@@ -88,8 +88,9 @@ fun buildCounterpartyList(
         .filter { party ->
             when (filter) {
                 CounterpartyListFilter.ALL -> !party.archived
-                CounterpartyListFilter.WITH_DEBTS -> !party.archived &&
-                    openByParty[party.id].orEmpty().isNotEmpty()
+                CounterpartyListFilter.WITH_DEBTS ->
+                    !party.archived &&
+                        openByParty[party.id].orEmpty().isNotEmpty()
                 CounterpartyListFilter.ARCHIVED -> party.archived
             }
         }

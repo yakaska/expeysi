@@ -189,5 +189,4 @@ class ExpeysiFabStateTest {
         state.toggle()
         assertTrue(state.expanded)
     }
-
 }

@@ -1,15 +1,8 @@
 package com.expeysi.app.ui.ledger
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +16,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material.icons.outlined.SouthWest
@@ -75,7 +66,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -84,12 +74,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
@@ -98,12 +87,12 @@ import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
-import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.analysis.AnalysisPeriod
 import com.expeysi.app.ui.analysis.AnalysisPeriodKind
 import com.expeysi.app.ui.analysis.ErrorState
 import com.expeysi.app.ui.analysis.centerLabel
 import com.expeysi.app.ui.analysis.slidingDaysPeriod
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
@@ -111,22 +100,19 @@ import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
 import com.expeysi.app.ui.motion.LocalMotionContentActive
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.MotionTabContent
-import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.fadeThrough
+import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiMotion
-import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
-import java.math.BigDecimal
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.max
@@ -174,8 +160,7 @@ private fun transferPeriodForPicker(value: HistoryPeriod, zone: ZoneId): Analysi
     else -> AnalysisPeriod(kind = AnalysisPeriodKind.CALENDAR, unit = value, anchor = LocalDate.now(zone))
 }
 
-private fun transferFlowId(sourceAccountId: UUID, targetAccountId: UUID): String =
-    "$sourceAccountId:$targetAccountId"
+private fun transferFlowId(sourceAccountId: UUID, targetAccountId: UUID): String = "$sourceAccountId:$targetAccountId"
 
 @Composable
 private fun transferPeriodLabel(
@@ -213,7 +198,8 @@ private fun transferPeriodLabel(
             stringResource(R.string.transfers_period_year, base, start)
         start != end &&
             (start != now.year || end != now.year) &&
-            !base.contains(start.toString()) && !base.contains(end.toString()) ->
+            !base.contains(start.toString()) &&
+            !base.contains(end.toString()) ->
             stringResource(R.string.transfers_period_year_range, base, start, end)
         else -> base
     }
@@ -278,7 +264,13 @@ internal fun TransfersReportScreen(
         it.filter.book == bookId && it.filter.currency == filter.currency
     }
     val stale = !complete && retained != null && !loadFailed
-    val displayPages = if (complete) pages else if (stale) requireNotNull(retained).pages else emptyList()
+    val displayPages = if (complete) {
+        pages
+    } else if (stale) {
+        requireNotNull(retained).pages
+    } else {
+        emptyList()
+    }
     val displayPeriod = if (stale) requireNotNull(retained).period else period
     val displayFilter = if (stale) requireNotNull(retained).filter else filter
     val entries = remember(displayPages) { displayPages.flatMap { it.entries }.distinctBy { it.id } }
@@ -332,12 +324,18 @@ internal fun TransfersReportScreen(
         ready = complete,
     )
     val visibleSourceAccounts = remember(analytics, expandedAccounts) {
-        if (expandedAccounts) analytics.sourceTotals.map { it.accountId }.toSet()
-        else analytics.sourceTotals.take(TRANSFER_VISIBLE_ACCOUNTS).map { it.accountId }.toSet()
+        if (expandedAccounts) {
+            analytics.sourceTotals.map { it.accountId }.toSet()
+        } else {
+            analytics.sourceTotals.take(TRANSFER_VISIBLE_ACCOUNTS).map { it.accountId }.toSet()
+        }
     }
     val visibleTargetAccounts = remember(analytics, expandedAccounts) {
-        if (expandedAccounts) analytics.targetTotals.map { it.accountId }.toSet()
-        else analytics.targetTotals.take(TRANSFER_VISIBLE_ACCOUNTS).map { it.accountId }.toSet()
+        if (expandedAccounts) {
+            analytics.targetTotals.map { it.accountId }.toSet()
+        } else {
+            analytics.targetTotals.take(TRANSFER_VISIBLE_ACCOUNTS).map { it.accountId }.toSet()
+        }
     }
     val chartFlows = remember(analytics.flows, visibleSourceAccounts, visibleTargetAccounts) {
         analytics.flows.filter {
@@ -417,68 +415,68 @@ internal fun TransfersReportScreen(
                     horizontalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                PeriodSelector(
-                    period = pickerPeriod,
-                    customRange = if (displayPeriod.kind == AnalysisPeriodKind.RANGE) displayPeriod.range else null,
-                    label = transferPeriodLabel(displayPeriod, now, zone),
-                    onPeriodSelected = { value ->
-                        period = transferPeriodForPicker(value, zone)
-                    },
-                    onRangeSelected = { start, end ->
-                        period = AnalysisPeriod(
-                            kind = AnalysisPeriodKind.RANGE,
-                            range = DateRangeFilter.ofDays(start, end, zone),
-                        )
-                    },
-                    onPrevious = { shiftPeriod(-1) },
-                    onNext = { shiftPeriod(1) },
-                    previousEnabled = displayPeriod.navigable,
-                    nextEnabled = displayPeriod.navigable && displayPeriod.hasNext(now, zone),
-                    modifier = Modifier.weight(1f),
-                )
-                if (accountsForCurrency.isNotEmpty()) {
-                    FilterChip(
-                        selected = account != null,
-                        onClick = { accountPickerOpen = true },
-                        label = {
-                            Text(
-                                accountChipLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    PeriodSelector(
+                        period = pickerPeriod,
+                        customRange = if (displayPeriod.kind == AnalysisPeriodKind.RANGE) displayPeriod.range else null,
+                        label = transferPeriodLabel(displayPeriod, now, zone),
+                        onPeriodSelected = { value ->
+                            period = transferPeriodForPicker(value, zone)
+                        },
+                        onRangeSelected = { start, end ->
+                            period = AnalysisPeriod(
+                                kind = AnalysisPeriodKind.RANGE,
+                                range = DateRangeFilter.ofDays(start, end, zone),
                             )
                         },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Outlined.AccountBalanceWallet,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Outlined.ExpandMore,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        shape = CircleShape,
-                        border = null,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            labelColor = MaterialTheme.colorScheme.onSurface,
-                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                        modifier = Modifier
-                            .widthIn(max = maxAccountChipWidth)
-                            .heightIn(min = 32.dp),
+                        onPrevious = { shiftPeriod(-1) },
+                        onNext = { shiftPeriod(1) },
+                        previousEnabled = displayPeriod.navigable,
+                        nextEnabled = displayPeriod.navigable && displayPeriod.hasNext(now, zone),
+                        modifier = Modifier.weight(1f),
                     )
+                    if (accountsForCurrency.isNotEmpty()) {
+                        FilterChip(
+                            selected = account != null,
+                            onClick = { accountPickerOpen = true },
+                            label = {
+                                Text(
+                                    accountChipLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            shape = CircleShape,
+                            border = null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                            modifier = Modifier
+                                .widthIn(max = maxAccountChipWidth)
+                                .heightIn(min = 32.dp),
+                        )
+                    }
                 }
-            }
             }
         }
         if (loadFailed) {
@@ -501,11 +499,11 @@ internal fun TransfersReportScreen(
         }
         if (complete || stale) {
             if (analytics.summary.transferCount == 0 && filteredEntries.isEmpty()) {
-            item(key = "empty") {
-                Text(
-                    text = stringResource(R.string.report_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                item(key = "empty") {
+                    Text(
+                        text = stringResource(R.string.report_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -514,163 +512,163 @@ internal fun TransfersReportScreen(
                                 top = ExpeysiSpacing.EmptyVertical,
                                 bottom = ExpeysiSpacing.None,
                             ),
-                )
-            }
+                    )
+                }
             } else {
-            if (analytics.summary.transferCount > 0) {
-                item(key = "overview-card") {
-                    TransfersOverviewCard(
-                        summary = analytics.summary,
-                        currency = selectedCurrency,
-                        modifier = Modifier.padding(
-                            start = ExpeysiSpacing.ScreenHorizontal,
-                            end = ExpeysiSpacing.ScreenHorizontal,
-                            top = ExpeysiSpacing.InnerGap,
-                        ),
-                    )
+                if (analytics.summary.transferCount > 0) {
+                    item(key = "overview-card") {
+                        TransfersOverviewCard(
+                            summary = analytics.summary,
+                            currency = selectedCurrency,
+                            modifier = Modifier.padding(
+                                start = ExpeysiSpacing.ScreenHorizontal,
+                                end = ExpeysiSpacing.ScreenHorizontal,
+                                top = ExpeysiSpacing.InnerGap,
+                            ),
+                        )
+                    }
                 }
-            }
-            if (analytics.crossCurrencyCount > 0) {
-                item(key = "cross-currency") {
+                if (analytics.crossCurrencyCount > 0) {
+                    item(key = "cross-currency") {
+                        Text(
+                            text = stringResource(R.string.transfers_cross_currency_excluded),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = ExpeysiSpacing.ScreenHorizontal,
+                                end = ExpeysiSpacing.ScreenHorizontal,
+                                top = ExpeysiSpacing.InnerGap,
+                            ),
+                        )
+                    }
+                }
+                if (analytics.summary.transferCount > 0) {
+                    item(key = "analytics-mode") {
+                        AnalysisTypePillGroup(
+                            labels = listOf(
+                                stringResource(R.string.transfers_flow),
+                                stringResource(R.string.transfers_dynamics),
+                            ),
+                            selectedIndex = if (analyticsMode == TransferAnalyticsMode.FLOW) 0 else 1,
+                            onSelect = { index ->
+                                analyticsMode = if (index == 0) {
+                                    TransferAnalyticsMode.FLOW
+                                } else {
+                                    selectedBucketKey = null
+                                    TransferAnalyticsMode.DYNAMICS
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = ExpeysiSpacing.ScreenHorizontal,
+                                    end = ExpeysiSpacing.ScreenHorizontal,
+                                    top = ExpeysiSpacing.BlockGap,
+                                ),
+                        )
+                    }
+                    item(key = "analytics") {
+                        TransferAnalyticsCard(
+                            mode = analyticsMode,
+                            analytics = analytics,
+                            chartFlows = chartFlows,
+                            catalog = catalog,
+                            selection = chartSelection,
+                            selectionLabel = selectionLabel,
+                            onClearSelection = { if (!stale) chartSelection = null },
+                            onFlow = { flow ->
+                                if (!stale) {
+                                    chartSelection = if (
+                                        chartSelection == TransferChartSelection.Flow(
+                                            flow.sourceAccountId,
+                                            flow.targetAccountId,
+                                        )
+                                    ) {
+                                        null
+                                    } else {
+                                        TransferChartSelection.Flow(flow.sourceAccountId, flow.targetAccountId)
+                                    }
+                                }
+                            },
+                            onSourceNode = { accountId ->
+                                if (!stale) {
+                                    chartSelection = if (chartSelection == TransferChartSelection.SourceNode(accountId)) {
+                                        null
+                                    } else {
+                                        TransferChartSelection.SourceNode(accountId)
+                                    }
+                                }
+                            },
+                            onTargetNode = { accountId ->
+                                if (!stale) {
+                                    chartSelection = if (chartSelection == TransferChartSelection.TargetNode(accountId)) {
+                                        null
+                                    } else {
+                                        TransferChartSelection.TargetNode(accountId)
+                                    }
+                                }
+                            },
+                            expandedAccounts = expandedAccounts,
+                            hiddenNodeCount = hiddenNodeCount,
+                            onToggleExpanded = {
+                                if (!stale) {
+                                    expandedAccounts = !expandedAccounts
+                                    if (!expandedAccounts) chartSelection = null
+                                }
+                            },
+                            dynamics = dynamics,
+                            bucketSize = bucketSize,
+                            selectedBucket = selectedBucket,
+                            onBucket = { if (!stale) selectedBucketKey = it.start.toEpochDay() },
+                        )
+                    }
+                }
+                item(key = "history-title") {
                     Text(
-                        text = stringResource(R.string.transfers_cross_currency_excluded),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                            start = ExpeysiSpacing.ScreenHorizontal,
-                            end = ExpeysiSpacing.ScreenHorizontal,
-                            top = ExpeysiSpacing.InnerGap,
+                        text = stringResource(R.string.home_transaction_history),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Medium,
                         ),
-                    )
-                }
-            }
-            if (analytics.summary.transferCount > 0) {
-                item(key = "analytics-mode") {
-                    AnalysisTypePillGroup(
-                        labels = listOf(
-                            stringResource(R.string.transfers_flow),
-                            stringResource(R.string.transfers_dynamics),
-                        ),
-                        selectedIndex = if (analyticsMode == TransferAnalyticsMode.FLOW) 0 else 1,
-                        onSelect = { index ->
-                            analyticsMode = if (index == 0) {
-                                TransferAnalyticsMode.FLOW
-                            } else {
-                                selectedBucketKey = null
-                                TransferAnalyticsMode.DYNAMICS
-                            }
-                        },
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
                                 start = ExpeysiSpacing.ScreenHorizontal,
                                 end = ExpeysiSpacing.ScreenHorizontal,
                                 top = ExpeysiSpacing.BlockGap,
+                                bottom = ExpeysiSpacing.InnerGap,
                             ),
                     )
                 }
-                item(key = "analytics") {
-                    TransferAnalyticsCard(
-                        mode = analyticsMode,
-                        analytics = analytics,
-                        chartFlows = chartFlows,
-                        catalog = catalog,
-                        selection = chartSelection,
-                        selectionLabel = selectionLabel,
-                        onClearSelection = { if (!stale) chartSelection = null },
-                        onFlow = { flow ->
-                            if (!stale) {
-                            chartSelection = if (
-                                chartSelection == TransferChartSelection.Flow(
-                                    flow.sourceAccountId,
-                                    flow.targetAccountId,
-                                )
-                            ) {
-                                null
+                if (historyGroups.isEmpty()) {
+                    item(key = "history-empty") {
+                        Text(
+                            text = stringResource(R.string.report_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal),
+                        )
+                    }
+                } else {
+                    val groups = historyGroups.entries.toList()
+                    itemsIndexed(groups, key = { _, group -> group.key.toEpochDay() }) { index, (date, dayEntries) ->
+                        TransferHistoryGroup(
+                            date = date,
+                            entries = dayEntries,
+                            recordsByEntryId = recordsByEntryId,
+                            catalog = catalog,
+                            onOpen = { if (!stale) onOpen(it) },
+                            bottomPadding = if (index == groups.lastIndex) {
+                                ExpeysiSpacing.None
                             } else {
-                                TransferChartSelection.Flow(flow.sourceAccountId, flow.targetAccountId)
-                            }
-                            }
-                        },
-                        onSourceNode = { accountId ->
-                            if (!stale) {
-                            chartSelection = if (chartSelection == TransferChartSelection.SourceNode(accountId)) {
-                                null
-                            } else {
-                                TransferChartSelection.SourceNode(accountId)
-                            }
-                            }
-                        },
-                        onTargetNode = { accountId ->
-                            if (!stale) {
-                            chartSelection = if (chartSelection == TransferChartSelection.TargetNode(accountId)) {
-                                null
-                            } else {
-                                TransferChartSelection.TargetNode(accountId)
-                            }
-                            }
-                        },
-                        expandedAccounts = expandedAccounts,
-                        hiddenNodeCount = hiddenNodeCount,
-                        onToggleExpanded = {
-                            if (!stale) {
-                                expandedAccounts = !expandedAccounts
-                                if (!expandedAccounts) chartSelection = null
-                            }
-                        },
-                        dynamics = dynamics,
-                        bucketSize = bucketSize,
-                        selectedBucket = selectedBucket,
-                        onBucket = { if (!stale) selectedBucketKey = it.start.toEpochDay() },
-                    )
+                                ExpeysiSpacing.BlockGap
+                            },
+                            modifier = motionAnimateItem(historyItemsReady),
+                        )
+                    }
                 }
             }
-            item(key = "history-title") {
-                Text(
-                    text = stringResource(R.string.home_transaction_history),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = ExpeysiSpacing.ScreenHorizontal,
-                            end = ExpeysiSpacing.ScreenHorizontal,
-                            top = ExpeysiSpacing.BlockGap,
-                            bottom = ExpeysiSpacing.InnerGap,
-                        ),
-                )
-            }
-            if (historyGroups.isEmpty()) {
-                item(key = "history-empty") {
-                    Text(
-                        text = stringResource(R.string.report_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal),
-                    )
-                }
-            } else {
-                val groups = historyGroups.entries.toList()
-                itemsIndexed(groups, key = { _, group -> group.key.toEpochDay() }) { index, (date, dayEntries) ->
-                    TransferHistoryGroup(
-                        date = date,
-                        entries = dayEntries,
-                        recordsByEntryId = recordsByEntryId,
-                        catalog = catalog,
-                        onOpen = { if (!stale) onOpen(it) },
-                        bottomPadding = if (index == groups.lastIndex) {
-                            ExpeysiSpacing.None
-                        } else {
-                            ExpeysiSpacing.BlockGap
-                        },
-                        modifier = motionAnimateItem(historyItemsReady),
-                    )
-                }
-            }
-        }
         }
     }
 }
@@ -800,7 +798,7 @@ private fun TransfersOverviewCard(
                                 fontFeatureSettings = "tnum",
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
-                            )
+                        )
                         if (feePercent != null) {
                             Text(
                                 text = stringResource(R.string.transfers_fee_percent_base, feePercent),
@@ -1097,70 +1095,70 @@ internal fun TransferAnalyticsCard(
                 when (current) {
                     TransferAnalyticsMode.FLOW -> {
                         Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.transfers_from),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = stringResource(R.string.transfers_to),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
-                        if (chartFlows.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.report_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = ExpeysiSpacing.ScreenBottom),
-                            )
-                        } else {
-                            TransferSankeyChart(
-                                flows = chartFlows,
-                                catalog = catalog,
-                                selection = selection,
-                                onFlow = onFlow,
-                                onSourceNode = onSourceNode,
-                                onTargetNode = onTargetNode,
-                            )
-                            val selectedFlow = when (selection) {
-                                is TransferChartSelection.Flow -> analytics.flows.firstOrNull {
-                                    it.sourceAccountId == selection.sourceAccountId &&
-                                        it.targetAccountId == selection.targetAccountId
-                                }
-                                else -> null
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.transfers_from),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = stringResource(R.string.transfers_to),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            MotionExpandable(visible = selectedFlow != null) {
-                                selectedFlow?.let {
-                                    TransferFlowDetails(
-                                        flow = it,
-                                        catalog = catalog,
-                                        modifier = Modifier.padding(top = ExpeysiSpacing.InnerGap),
+                            Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
+                            if (chartFlows.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.report_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = ExpeysiSpacing.ScreenBottom),
+                                )
+                            } else {
+                                TransferSankeyChart(
+                                    flows = chartFlows,
+                                    catalog = catalog,
+                                    selection = selection,
+                                    onFlow = onFlow,
+                                    onSourceNode = onSourceNode,
+                                    onTargetNode = onTargetNode,
+                                )
+                                val selectedFlow = when (selection) {
+                                    is TransferChartSelection.Flow -> analytics.flows.firstOrNull {
+                                        it.sourceAccountId == selection.sourceAccountId &&
+                                            it.targetAccountId == selection.targetAccountId
+                                    }
+                                    else -> null
+                                }
+                                MotionExpandable(visible = selectedFlow != null) {
+                                    selectedFlow?.let {
+                                        TransferFlowDetails(
+                                            flow = it,
+                                            catalog = catalog,
+                                            modifier = Modifier.padding(top = ExpeysiSpacing.InnerGap),
+                                        )
+                                    }
+                                }
+                            }
+                            if (hiddenNodeCount > 0) {
+                                TextButton(
+                                    onClick = onToggleExpanded,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                                ) {
+                                    Text(
+                                        if (expandedAccounts) {
+                                            stringResource(R.string.analysis_collapse)
+                                        } else {
+                                            stringResource(R.string.transfers_show_all_accounts)
+                                        },
                                     )
                                 }
                             }
-                        }
-                        if (hiddenNodeCount > 0) {
-                            TextButton(
-                                onClick = onToggleExpanded,
-                                modifier = Modifier.align(Alignment.CenterHorizontally),
-                            ) {
-                                Text(
-                                    if (expandedAccounts) {
-                                        stringResource(R.string.analysis_collapse)
-                                    } else {
-                                        stringResource(R.string.transfers_show_all_accounts)
-                                    },
-                                )
-                            }
-                        }
                         }
                     }
                     TransferAnalyticsMode.DYNAMICS -> {
@@ -1455,7 +1453,7 @@ private fun TransferSankeyPlane(
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+            animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         )
     }
     val selectedFlowId = (selection as? TransferChartSelection.Flow)?.let {
@@ -1500,12 +1498,12 @@ private fun TransferSankeyPlane(
     }
     val unselectedAlpha = animateFloatAsState(
         targetValue = if (selection == null) 0.42f else 0.10f,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.FadeThroughMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.FADE_THROUGH_MS),
         label = "sankeyUnselectedAlpha",
     )
     val selectedAlpha = animateFloatAsState(
         targetValue = if (selection == null) 0.42f else 0.86f,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.FadeThroughMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.FADE_THROUGH_MS),
         label = "sankeySelectedAlpha",
     )
     val currentOnFlow by rememberUpdatedState(onFlow)
@@ -1690,12 +1688,13 @@ private fun TransferSankeyPlane(
                     is TransferChartSelection.SourceNode -> current.accountId == node.accountId
                     is TransferChartSelection.TargetNode -> false
                 },
-                dimmed = selection != null && when (selection) {
-                    is TransferChartSelection.SourceNode -> selection.accountId != node.accountId
-                    is TransferChartSelection.TargetNode -> true
-                    is TransferChartSelection.Flow ->
-                        selection.sourceAccountId != node.accountId && selection.targetAccountId != node.accountId
-                },
+                dimmed = selection != null &&
+                    when (selection) {
+                        is TransferChartSelection.SourceNode -> selection.accountId != node.accountId
+                        is TransferChartSelection.TargetNode -> true
+                        is TransferChartSelection.Flow ->
+                            selection.sourceAccountId != node.accountId && selection.targetAccountId != node.accountId
+                    },
                 onClick = {
                     if (isCurrent && progress.value >= 0.999f) currentOnSourceNode(node.accountId)
                 },
@@ -1721,12 +1720,13 @@ private fun TransferSankeyPlane(
                     is TransferChartSelection.TargetNode -> current.accountId == node.accountId
                     is TransferChartSelection.SourceNode -> false
                 },
-                dimmed = selection != null && when (selection) {
-                    is TransferChartSelection.TargetNode -> selection.accountId != node.accountId
-                    is TransferChartSelection.SourceNode -> true
-                    is TransferChartSelection.Flow ->
-                        selection.sourceAccountId != node.accountId && selection.targetAccountId != node.accountId
-                },
+                dimmed = selection != null &&
+                    when (selection) {
+                        is TransferChartSelection.TargetNode -> selection.accountId != node.accountId
+                        is TransferChartSelection.SourceNode -> true
+                        is TransferChartSelection.Flow ->
+                            selection.sourceAccountId != node.accountId && selection.targetAccountId != node.accountId
+                    },
                 onClick = {
                     if (isCurrent && progress.value >= 0.999f) currentOnTargetNode(node.accountId)
                 },
@@ -1919,12 +1919,12 @@ private fun TransferDynamicsBucketColumn(
     }
     val creditShare = animateFloatAsState(
         targetValue = (bucket.creditsMinor.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f),
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         label = "transferDynamicsCredits",
     )
     val debitShare = animateFloatAsState(
         targetValue = (bucket.debitsMinor.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f),
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         label = "transferDynamicsDebits",
     )
     Column(
@@ -2153,7 +2153,7 @@ private fun TransferHistoryItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-            Spacer(Modifier.width(ExpeysiSpacing.TextGap))
+        Spacer(Modifier.width(ExpeysiSpacing.TextGap))
         Column(horizontalAlignment = Alignment.End) {
             if (!record.isCrossCurrency && record.feesByCurrency().isEmpty()) {
                 Text(

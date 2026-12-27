@@ -66,11 +66,12 @@ fun PartyFormScreen(
     var nameError by remember { mutableStateOf(false) }
     val errorText = error?.asString()
     val trimmedName = name.trim()
-    val duplicateName = trimmedName.isNotEmpty() && parties.any { candidate ->
-        candidate.id != party?.id &&
-            !candidate.archived &&
-            candidate.name.trim().equals(trimmedName, ignoreCase = true)
-    }
+    val duplicateName = trimmedName.isNotEmpty() &&
+        parties.any { candidate ->
+            candidate.id != party?.id &&
+                !candidate.archived &&
+                candidate.name.trim().equals(trimmedName, ignoreCase = true)
+        }
 
     val nameFocus = remember { FocusRequester() }
     val noteFocus = remember { FocusRequester() }

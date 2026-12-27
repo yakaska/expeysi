@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,16 +39,15 @@ internal fun rememberMotionItemsReady(contextKey: Any?, ready: Boolean = true): 
     return enabled
 }
 
-internal fun LazyItemScope.motionAnimateItem(enabled: Boolean): Modifier =
-    if (!enabled) {
-        Modifier
-    } else {
-        Modifier.animateItem(
-            fadeInSpec = ExpeysiMotion.standard<Float>(ExpeysiMotion.ItemFadeMs),
-            placementSpec = ExpeysiMotion.placement<IntOffset>(),
-            fadeOutSpec = ExpeysiMotion.standard<Float>(ExpeysiMotion.ItemFadeMs),
-        )
-    }
+internal fun LazyItemScope.motionAnimateItem(enabled: Boolean): Modifier = if (!enabled) {
+    Modifier
+} else {
+    Modifier.animateItem(
+        fadeInSpec = ExpeysiMotion.standard<Float>(ExpeysiMotion.ITEM_FADE_MS),
+        placementSpec = ExpeysiMotion.placement<IntOffset>(),
+        fadeOutSpec = ExpeysiMotion.standard<Float>(ExpeysiMotion.ITEM_FADE_MS),
+    )
+}
 
 /** Меняет только готовую строку суммы: старые и новые данные не смешиваются. */
 @Composable
@@ -77,10 +75,10 @@ internal fun <T> AnimatedFinancialAmountState(
         modifier = modifier,
         transitionSpec = {
             ContentTransform(
-                targetContentEnter = fadeIn(ExpeysiMotion.standard(ExpeysiMotion.AmountMs)) +
-                    slideInVertically(ExpeysiMotion.standard(ExpeysiMotion.AmountMs)) { offsetPx },
-                initialContentExit = fadeOut(ExpeysiMotion.standard(ExpeysiMotion.AmountMs)) +
-                    slideOutVertically(ExpeysiMotion.standard(ExpeysiMotion.AmountMs)) { -offsetPx },
+                targetContentEnter = fadeIn(ExpeysiMotion.standard(ExpeysiMotion.AMOUNT_MS)) +
+                    slideInVertically(ExpeysiMotion.standard(ExpeysiMotion.AMOUNT_MS)) { offsetPx },
+                initialContentExit = fadeOut(ExpeysiMotion.standard(ExpeysiMotion.AMOUNT_MS)) +
+                    slideOutVertically(ExpeysiMotion.standard(ExpeysiMotion.AMOUNT_MS)) { -offsetPx },
                 sizeTransform = null,
             )
         },
@@ -102,10 +100,10 @@ internal fun MotionChipLabel(
         modifier = modifier,
         transitionSpec = {
             ContentTransform(
-                targetContentEnter = fadeIn(ExpeysiMotion.standard(ExpeysiMotion.ChipMs)) +
-                    slideInVertically(ExpeysiMotion.standard(ExpeysiMotion.ChipMs)) { offsetPx },
-                initialContentExit = fadeOut(ExpeysiMotion.standard(ExpeysiMotion.ChipMs)) +
-                    slideOutVertically(ExpeysiMotion.standard(ExpeysiMotion.ChipMs)) { -offsetPx },
+                targetContentEnter = fadeIn(ExpeysiMotion.standard(ExpeysiMotion.CHIP_MS)) +
+                    slideInVertically(ExpeysiMotion.standard(ExpeysiMotion.CHIP_MS)) { offsetPx },
+                initialContentExit = fadeOut(ExpeysiMotion.standard(ExpeysiMotion.CHIP_MS)) +
+                    slideOutVertically(ExpeysiMotion.standard(ExpeysiMotion.CHIP_MS)) { -offsetPx },
                 sizeTransform = null,
             )
         },
@@ -155,7 +153,7 @@ internal fun MotionExpandable(
 internal fun Modifier.motionChevron(expanded: Boolean): Modifier {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ColorMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.COLOR_MS),
         label = "MotionChevron",
     )
     return graphicsLayer { rotationZ = rotation }

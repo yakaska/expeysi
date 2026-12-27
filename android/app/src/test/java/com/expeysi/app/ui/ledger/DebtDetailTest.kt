@@ -36,8 +36,7 @@ class DebtDetailTest {
     )
     private val cash = card.copy(id = cashId, name = "Cash", iconKey = "payments", colorKey = "green")
 
-    private fun stamp(day: Int, hour: Int = 0, minute: Int = 0, year: Int = 2026): Long =
-        LocalDateTime.of(year, 12, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
+    private fun stamp(day: Int, hour: Int = 0, minute: Int = 0, year: Int = 2026): Long = LocalDateTime.of(year, 12, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     private fun event(
         type: EventType,

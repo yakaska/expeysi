@@ -95,8 +95,10 @@ internal fun CounterpartiesScreen(
     val withDebtsLabel = stringResource(R.string.counterparties_filter_with_debts)
     val archivedLabel = stringResource(R.string.counterparties_filter_archived)
     val canReset = query.isNotBlank() || filter != CounterpartyListFilter.ALL
-    val onlyArchived = parties.isNotEmpty() && parties.all { it.archived } &&
-        query.isBlank() && filter == CounterpartyListFilter.ALL
+    val onlyArchived = parties.isNotEmpty() &&
+        parties.all { it.archived } &&
+        query.isBlank() &&
+        filter == CounterpartyListFilter.ALL
     val itemsReady = rememberMotionItemsReady(
         contextKey = listOf(listState, filter, query.trim(), parties.isEmpty()),
         ready = parties.isNotEmpty(),

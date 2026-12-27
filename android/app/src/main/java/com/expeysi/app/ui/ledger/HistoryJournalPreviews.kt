@@ -35,8 +35,7 @@ private val pHistorySalary = UUID(0x48535459L, 12)
 private val pHistoryFood = UUID(0x48535459L, 13)
 private val pHistoryFee = UUID(0x48535459L, 14)
 
-private fun pHistoryTime(hour: Int, minute: Int): Long =
-    LocalDate.now().minusDays(1).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+private fun pHistoryTime(hour: Int, minute: Int): Long = LocalDate.now().minusDays(1).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
 private fun pHistoryRub(units: Long): Long = units * 10_000L
 

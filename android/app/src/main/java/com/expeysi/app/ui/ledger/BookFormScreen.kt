@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
@@ -42,7 +41,6 @@ import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.SaveButton
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
-import com.expeysi.app.ui.icons.BalanceIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.ColorGrid
 import com.expeysi.app.ui.icons.IconCatalog
@@ -154,7 +152,10 @@ fun BookFormScreen(
                 BookSummary(
                     book?.id ?: java.util.UUID(0L, 0L),
                     name.ifBlank { stringResource(R.string.book_new_title) },
-                    iconKey, colorKey, archived = false, deleted = false,
+                    iconKey,
+                    colorKey,
+                    archived = false,
+                    deleted = false,
                 ),
                 current = false,
                 onClick = null,

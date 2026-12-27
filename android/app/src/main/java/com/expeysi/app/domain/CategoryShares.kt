@@ -29,10 +29,13 @@ object CategoryShares {
         if (totalScaled.signum() <= 0) return amountsMinor.map { 0 }
         val target = 10_000
         val raw = amountsMinor.map { amount ->
-            if (amount <= 0L) BigDecimal.ZERO
-            else BigDecimal.valueOf(amount)
-                .multiply(BigDecimal.valueOf(target.toLong()))
-                .divide(totalScaled, 12, RoundingMode.DOWN)
+            if (amount <= 0L) {
+                BigDecimal.ZERO
+            } else {
+                BigDecimal.valueOf(amount)
+                    .multiply(BigDecimal.valueOf(target.toLong()))
+                    .divide(totalScaled, 12, RoundingMode.DOWN)
+            }
         }
         val floors = raw.map { it.setScale(0, RoundingMode.DOWN).toInt() }.toMutableList()
         val remainders = raw.map { it - it.setScale(0, RoundingMode.DOWN) }

@@ -5,12 +5,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -70,11 +70,11 @@ import com.expeysi.app.ui.motion.MotionChipLabel
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.launch
 
 /** Метка периода истории: День / Неделя / … / Всё время. */
 internal fun HistoryPeriod.labelRes(): Int = when (this) {
@@ -89,11 +89,15 @@ internal fun HistoryPeriod.labelRes(): Int = when (this) {
 
 private val dayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy")
 
-private const val SelectionMs = 150
+private const val SELECTION_MS = 150
 
 private val quickPeriods = listOf(
-    HistoryPeriod.DAY, HistoryPeriod.WEEK, HistoryPeriod.MONTH,
-    HistoryPeriod.QUARTER, HistoryPeriod.HALF_YEAR, HistoryPeriod.YEAR,
+    HistoryPeriod.DAY,
+    HistoryPeriod.WEEK,
+    HistoryPeriod.MONTH,
+    HistoryPeriod.QUARTER,
+    HistoryPeriod.HALF_YEAR,
+    HistoryPeriod.YEAR,
 )
 
 /** Общая шторка периода. Дополнительные настройки отчёта размещаются после диапазона. */
@@ -218,12 +222,12 @@ private fun PeriodGrid(
                         val press = remember { MutableInteractionSource() }
                         val fill by animateColorAsState(
                             if (active) colors.secondaryContainer else colors.surfaceContainerHighest,
-                            ExpeysiMotion.standard(SelectionMs),
+                            ExpeysiMotion.standard(SELECTION_MS),
                             label = "PeriodFill",
                         )
                         val ink by animateColorAsState(
                             if (active) colors.onSecondaryContainer else colors.onSurface,
-                            ExpeysiMotion.standard(SelectionMs),
+                            ExpeysiMotion.standard(SELECTION_MS),
                             label = "PeriodLabel",
                         )
                         // Визуальная высота 40 dp, область нажатия 48 dp.
@@ -263,7 +267,7 @@ private fun PeriodAction(
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(
         if (selected) colors.primary.copy(alpha = 0.15f) else Color.Transparent,
-        ExpeysiMotion.standard(SelectionMs),
+        ExpeysiMotion.standard(SELECTION_MS),
         label = "PeriodAction",
     )
     val iconColor = if (selected) colors.primary else colors.onSurfaceVariant
@@ -296,8 +300,8 @@ private fun PeriodAction(
         } else {
             AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn(ExpeysiMotion.enter(SelectionMs)) + scaleIn(ExpeysiMotion.enter(SelectionMs)),
-                exit = fadeOut(ExpeysiMotion.exit(SelectionMs)),
+                enter = fadeIn(ExpeysiMotion.enter(SELECTION_MS)) + scaleIn(ExpeysiMotion.enter(SELECTION_MS)),
+                exit = fadeOut(ExpeysiMotion.exit(SELECTION_MS)),
             ) {
                 Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary)
             }

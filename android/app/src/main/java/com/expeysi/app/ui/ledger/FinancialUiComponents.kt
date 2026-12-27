@@ -125,12 +125,12 @@ internal fun FinancialFilterChip(
     val disabledContainer = scheme.onSurface.copy(alpha = 0.12f)
     val disabledContent = scheme.onSurface.copy(alpha = 0.38f)
     val container = if (animateSelection) {
-        animateColorAsState(background, ExpeysiMotion.standard(ExpeysiMotion.ChipMs), label = "ChipContainer").value
+        animateColorAsState(background, ExpeysiMotion.standard(ExpeysiMotion.CHIP_MS), label = "ChipContainer").value
     } else {
         background
     }
     val labelColor = if (animateSelection) {
-        animateColorAsState(foreground, ExpeysiMotion.standard(ExpeysiMotion.ChipMs), label = "ChipLabel").value
+        animateColorAsState(foreground, ExpeysiMotion.standard(ExpeysiMotion.CHIP_MS), label = "ChipLabel").value
     } else {
         foreground
     }
@@ -268,7 +268,7 @@ internal fun SegmentedAmountIndicator(
     val targetShare = if (total > 0f) (safeTrailing / total).coerceIn(0f, 1f) else 0f
     val animatedTrailingShare by animateFloatAsState(
         targetValue = targetShare,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         label = animationLabel,
     )
     val description = contentDescription
@@ -694,20 +694,18 @@ internal fun FinancialSearchField(
 }
 
 /** Денежная сумма со знаком: плюс для положительной, минус форматтера для отрицательной, ноль без плюса. */
-internal fun signedHomeMoney(amountMinor: Long, currency: String): String =
-    if (amountMinor > 0L) {
-        "+" + homeMoney(amountMinor, currency)
-    } else {
-        homeMoney(amountMinor, currency)
-    }
+internal fun signedHomeMoney(amountMinor: Long, currency: String): String = if (amountMinor > 0L) {
+    "+" + homeMoney(amountMinor, currency)
+} else {
+    homeMoney(amountMinor, currency)
+}
 
 /** Базовый стиль с табличными цифрами: суммы не «прыгают» при смене значения. */
 @Composable
-internal fun tnumTextStyle(): TextStyle =
-    MaterialTheme.typography.bodyMedium.copy(
-        fontFeatureSettings = "tnum",
-        letterSpacing = 0.sp,
-    )
+internal fun tnumTextStyle(): TextStyle = MaterialTheme.typography.bodyMedium.copy(
+    fontFeatureSettings = "tnum",
+    letterSpacing = 0.sp,
+)
 
 /** Смысловой цвет суммы: доходы, расходы, ноль — нейтральный onSurface. */
 @Composable

@@ -110,8 +110,7 @@ internal fun computeTransferSankeyLayout(
     // Один коэффициент на все потоки: без минимальной толщины и отдельной
     // нормализации по колонкам, иначе финансовые пропорции искажаются.
     val scale = if (totalAmount > 0.0) (usableFlowHeight / totalAmount).toFloat() else 0f
-    fun thickness(flow: TransferSankeyFlowInput): Float =
-        flow.amountMinor.coerceAtLeast(0L).toFloat() * scale
+    fun thickness(flow: TransferSankeyFlowInput): Float = flow.amountMinor.coerceAtLeast(0L).toFloat() * scale
     val sourceHeights = sourceOrder.map { sourceId ->
         flows.filter { it.sourceAccountId == sourceId }
             .sumOf { thickness(it).toDouble() }.toFloat()
@@ -295,11 +294,10 @@ private fun overlaps(
     first: TransferSankeyLabelPlacement,
     second: TransferSankeyLabelPlacement,
     margin: Float,
-): Boolean =
-    first.left < second.left + second.width + margin &&
-        second.left < first.left + first.width + margin &&
-        first.top < second.top + second.height + margin &&
-        second.top < first.top + first.height + margin
+): Boolean = first.left < second.left + second.width + margin &&
+    second.left < first.left + first.width + margin &&
+    first.top < second.top + second.height + margin &&
+    second.top < first.top + first.height + margin
 
 /** Попадание пальца в плавную ленту потока; увеличивает зону выбора, не толщину. */
 internal fun hitTestTransferSankeyFlow(

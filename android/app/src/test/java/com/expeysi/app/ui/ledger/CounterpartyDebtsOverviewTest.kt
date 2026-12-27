@@ -33,8 +33,7 @@ class CounterpartyDebtsOverviewTest {
     )
     private val cash = card.copy(id = UUID.randomUUID(), name = "Cash", iconKey = "payments", colorKey = "amber")
 
-    private fun millis(day: Int): Long =
-        LocalDate.of(2026, 12, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    private fun millis(day: Int): Long = LocalDate.of(2026, 12, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
     private fun debt(
         partyId: UUID = anna,
@@ -53,7 +52,13 @@ class CounterpartyDebtsOverviewTest {
         title = "",
         dueDate = null,
         note = "",
-        balanceMinor = if (closed) 0L else if (side == DebtSide.RECEIVABLE) amountMinor else -amountMinor,
+        balanceMinor = if (closed) {
+            0L
+        } else if (side == DebtSide.RECEIVABLE) {
+            amountMinor
+        } else {
+            -amountMinor
+        },
         partial = partial,
         overdue = false,
         closed = closed,
@@ -106,8 +111,11 @@ class CounterpartyDebtsOverviewTest {
 
         assertEquals(
             listOf(
-                rubNewest.id, rubOld.id, rubPayable.id,
-                usdReceivable.id, usdPayable.id,
+                rubNewest.id,
+                rubOld.id,
+                rubPayable.id,
+                usdReceivable.id,
+                usdPayable.id,
             ),
             model.open.map { it.debt.id },
         )
@@ -207,10 +215,13 @@ class CounterpartyDebtsOverviewTest {
         val newPayable = debt(side = DebtSide.PAYABLE, amountMinor = 20_0000L, openedDay = 20)
         val model = build(listOf(oldReceivable, newReceivable, oldPayable, newPayable))
 
-        assertEquals(DebtTotals(
-            receivable = listOf(HomeDebtTotal("RUB", 300_0000L)),
-            payable = listOf(HomeDebtTotal("RUB", 100_0000L)),
-        ), model.totals)
+        assertEquals(
+            DebtTotals(
+                receivable = listOf(HomeDebtTotal("RUB", 300_0000L)),
+                payable = listOf(HomeDebtTotal("RUB", 100_0000L)),
+            ),
+            model.totals,
+        )
         val offset = model.offsets.single()
         assertEquals(oldReceivable.id, offset.receivableId)
         assertEquals(oldPayable.id, offset.payableId)

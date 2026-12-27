@@ -88,13 +88,13 @@ import com.expeysi.app.ui.motion.MotionSelectionIndicator
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.TopCardShape
 import com.expeysi.core.ledger.Direction
+import kotlinx.coroutines.flow.emptyFlow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
-import kotlinx.coroutines.flow.emptyFlow
 
 private const val ANALYSIS_VISIBLE_CATEGORIES = 4
 
@@ -495,7 +495,7 @@ internal fun AnalysisTypePill(
     }
     val animatedBackground by animateColorAsState(
         targetValue = targetBackground,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ColorMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.COLOR_MS),
         label = "analysisPillBackground",
     )
     val background = if (drawBackground) animatedBackground else Color.Transparent
@@ -506,7 +506,7 @@ internal fun AnalysisTypePill(
     }
     val contentColor by animateColorAsState(
         targetValue = targetContentColor,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ColorMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.COLOR_MS),
         label = "analysisPillContent",
     )
     val labelStyle = if (dense) {
@@ -518,7 +518,13 @@ internal fun AnalysisTypePill(
     } else {
         MaterialTheme.typography.labelLarge
     }
-    val horizontalPadding = if (compactLabel) 2.dp else if (dense) 6.dp else 12.dp
+    val horizontalPadding = if (compactLabel) {
+        2.dp
+    } else if (dense) {
+        6.dp
+    } else {
+        12.dp
+    }
     if (ensureTouchTarget) {
         Box(
             modifier = modifier
@@ -586,7 +592,7 @@ internal fun AnalysisTypePillGroup(
     }
     val position by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.TabMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.TAB_MS),
         label = "analysisPillPosition",
     )
     val shape = RoundedCornerShape(20.dp)
@@ -775,7 +781,7 @@ private fun AnalysisNoAccounts() {
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+                .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

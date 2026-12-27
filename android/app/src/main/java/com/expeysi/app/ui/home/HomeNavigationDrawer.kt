@@ -10,12 +10,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +37,6 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GroupRemove
 import androidx.compose.material.icons.outlined.Handshake
@@ -280,20 +273,29 @@ internal fun HomeNavigationDrawer(
                         if (selected != HomeDestination.BOOKS) {
                             DrawerSection(stringResource(R.string.drawer_section_reports))
                             DrawerLinks(
-                                selected, onNavigate, HomeDestination.HOME,
+                                selected,
+                                onNavigate,
+                                HomeDestination.HOME,
                             )
                             DrawerSectionDivider()
                             DrawerSection(stringResource(R.string.drawer_section_analytics))
                             DrawerLinks(
-                                selected, onNavigate,
-                                HomeDestination.ANALYSIS, HomeDestination.COMPARISON,
-                                HomeDestination.DEBTS, HomeDestination.TRANSFERS,
+                                selected,
+                                onNavigate,
+                                HomeDestination.ANALYSIS,
+                                HomeDestination.COMPARISON,
+                                HomeDestination.DEBTS,
+                                HomeDestination.TRANSFERS,
                             )
                             DrawerSectionDivider()
                             DrawerSection(stringResource(R.string.drawer_section_finance_management))
                             DrawerLinks(
-                                selected, onNavigate, HomeDestination.BOOKS, HomeDestination.ACCOUNTS,
-                                HomeDestination.CATEGORIES, HomeDestination.HISTORY,
+                                selected,
+                                onNavigate,
+                                HomeDestination.BOOKS,
+                                HomeDestination.ACCOUNTS,
+                                HomeDestination.CATEGORIES,
+                                HomeDestination.HISTORY,
                                 HomeDestination.COUNTERPARTIES,
                             )
                         } else {

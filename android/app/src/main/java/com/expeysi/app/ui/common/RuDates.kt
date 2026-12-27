@@ -28,12 +28,10 @@ object RuDates {
     fun dayLabel(date: LocalDate, locale: Locale = Locale.getDefault()): String = date.format(DateTimeFormatter.ofPattern("d MMMM", locale))
 
     /** Короткая дата для строки долга: «12 дек» (без точки в конце). */
-    fun dayMonthShort(date: LocalDate, locale: Locale = Locale.getDefault()): String =
-        date.format(DateTimeFormatter.ofPattern("d MMM", locale)).trimEnd('.')
+    fun dayMonthShort(date: LocalDate, locale: Locale = Locale.getDefault()): String = date.format(DateTimeFormatter.ofPattern("d MMM", locale)).trimEnd('.')
 
     /** Короткая дата для долга: «12 дек», а для другого года — «12 дек 2025». */
-    fun dayMonthYearShort(date: LocalDate, currentYear: Int, locale: Locale = Locale.getDefault()): String =
-        dayMonthShort(date, locale) + if (date.year == currentYear) "" else " ${date.year}"
+    fun dayMonthYearShort(date: LocalDate, currentYear: Int, locale: Locale = Locale.getDefault()): String = dayMonthShort(date, locale) + if (date.year == currentYear) "" else " ${date.year}"
 
     /** Метка операции истории: «24 дек, 10:05»; полночь и год, совпадающий с текущим, опускаются. */
     fun operationStamp(

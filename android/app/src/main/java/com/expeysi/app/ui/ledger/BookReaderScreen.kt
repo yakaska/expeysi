@@ -79,10 +79,10 @@ import com.expeysi.app.ui.motion.LocalMotionContentActive
 import com.expeysi.app.ui.motion.fadeThrough
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.LedgerMoney
-import java.util.UUID
 import kotlinx.coroutines.launch
+import java.util.UUID
 
-private const val TabHistorySeparator = "|"
+private const val TAB_HISTORY_SEPARATOR = "|"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -215,20 +215,20 @@ internal fun BookReaderScreen(
             tabHistory = if (tabHistory.isEmpty()) {
                 tab.name
             } else {
-                tabHistory + TabHistorySeparator + tab.name
+                tabHistory + TAB_HISTORY_SEPARATOR + tab.name
             }
         }
         tab = target
     }
     fun goBackTab() {
-        val stack = tabHistory.split(TabHistorySeparator).filter { it.isNotBlank() }
+        val stack = tabHistory.split(TAB_HISTORY_SEPARATOR).filter { it.isNotBlank() }
         val previousName = stack.lastOrNull()
         if (previousName == null) {
             tabHistory = ""
             if (tab != HomeDestination.HOME) tab = HomeDestination.HOME
             return
         }
-        tabHistory = stack.dropLast(1).joinToString(TabHistorySeparator)
+        tabHistory = stack.dropLast(1).joinToString(TAB_HISTORY_SEPARATOR)
         moreOpen = false
         tab = HomeDestination.entries.firstOrNull { it.name == previousName } ?: HomeDestination.HOME
     }
@@ -277,13 +277,15 @@ internal fun BookReaderScreen(
                         onOpenDebtHistory()
                     },
                 )
-                if (!readOnly) DropdownMenuItem(
-                    text = { Text(stringResource(R.string.debts_offset_action)) },
-                    onClick = {
-                        moreOpen = false
-                        onOffset()
-                    },
-                )
+                if (!readOnly) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.debts_offset_action)) },
+                        onClick = {
+                            moreOpen = false
+                            onOffset()
+                        },
+                    )
+                }
             }
         }
     } else {
@@ -417,308 +419,312 @@ internal fun BookReaderScreen(
         ) { backgroundModifier ->
             Scaffold(
                 modifier = backgroundModifier,
-        topBar = {
-            val topTitle = when {
-                home -> book?.name ?: stringResource(R.string.books_title)
-                tab == HomeDestination.HISTORY && historyGroupTitle != null -> historyGroupTitle.orEmpty()
-                historyRoot -> stringResource(historyMode.title)
-                else -> stringResource(tab.title)
-            }
-            BookTopBar(
-                title = topTitle,
-                home = home,
-                titleEmphasis = tab == HomeDestination.HISTORY,
-                onMenu = { scope.launch { drawer.open() } },
-                onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
-                onBooks = { books = true },
-                onHistory = { navigate(HomeDestination.HISTORY) },
-                onMore = if (historyRoot || (!home && tab == HomeDestination.DEBTS)) ({ moreOpen = true }) else null,
-                moreContent = moreContent,
-                searchActive = tab == HomeDestination.HISTORY && historySearchActive,
-                searchQuery = historySearchQuery,
-                searchCount = filterCount,
-                onTune = {
-                    focus.clearFocus()
-                    filtersOpen = !filtersOpen
-                },
-                onSearchQueryChange = if (historyMode == HistoryView.OPERATIONS) {
-                    { query ->
-                        historySearchQuery = query
-                        if (query.isNotEmpty()) filtersOpen = false
+                topBar = {
+                    val topTitle = when {
+                        home -> book?.name ?: stringResource(R.string.books_title)
+                        tab == HomeDestination.HISTORY && historyGroupTitle != null -> historyGroupTitle.orEmpty()
+                        historyRoot -> stringResource(historyMode.title)
+                        else -> stringResource(tab.title)
                     }
-                } else null,
-                onSearchOpen = if (historyRoot && !historySearchActive) {
-                    {
-                        historySearchActive = true
-                        filtersOpen = true
-                    }
-                } else null,
-                onSearchClose = if (historyRoot && historySearchActive) ::closeSearch else null,
-                currencyCode = when {
-                    catalog.currencies.size <= 1 -> null
-                    tab == HomeDestination.TRANSFERS -> transfersCurrencyCode
-                    else -> null
-                },
-                currencies = if (
-                    catalog.currencies.size > 1 &&
-                    tab == HomeDestination.TRANSFERS
-                ) {
-                    catalog.currencies
-                } else {
-                    emptyList()
-                },
-                onCurrency = { code ->
-                    when (tab) {
-                        HomeDestination.TRANSFERS -> {
-                            if (code != transfersCurrencyCode) onCurrency(code)
-                        }
-                        else -> Unit
-                    }
-                },
-                onCounterparties = if (!home && tab == HomeDestination.DEBTS && book != null) {
-                    { navigate(HomeDestination.COUNTERPARTIES) }
-                } else {
-                    null
-                },
-            )
-        },
-        // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
-        floatingActionButton = {
-            if (fabActions.isNotEmpty()) Spacer(Modifier.size(56.dp))
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        when {
-            removed -> ReaderMessage(
-                title = stringResource(R.string.book_removed_title),
-                body = stringResource(R.string.book_removed_body),
-                onBack = onBack,
-                modifier = Modifier.padding(innerPadding),
-            )
-            missing || book == null -> ReaderMessage(
-                title = stringResource(R.string.book_not_found_title),
-                body = stringResource(R.string.book_not_found_body),
-                onBack = onBack,
-                modifier = Modifier.padding(innerPadding),
-            )
-            else -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                if (book.archived) {
-                    ArchiveBanner(onRestore = { onRestoreBook(book.id) })
-                }
-                if (!catalog.bookLoaded || catalog.bookIssue != null) {
-                    SyncStatus(
-                        loaded = catalog.bookLoaded,
-                        issue = catalog.bookIssue,
-                        onRetry = onRetry,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    BookTopBar(
+                        title = topTitle,
+                        home = home,
+                        titleEmphasis = tab == HomeDestination.HISTORY,
+                        onMenu = { scope.launch { drawer.open() } },
+                        onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
+                        onBooks = { books = true },
+                        onHistory = { navigate(HomeDestination.HISTORY) },
+                        onMore = if (historyRoot || (!home && tab == HomeDestination.DEBTS)) ({ moreOpen = true }) else null,
+                        moreContent = moreContent,
+                        searchActive = tab == HomeDestination.HISTORY && historySearchActive,
+                        searchQuery = historySearchQuery,
+                        searchCount = filterCount,
+                        onTune = {
+                            focus.clearFocus()
+                            filtersOpen = !filtersOpen
+                        },
+                        onSearchQueryChange = if (historyMode == HistoryView.OPERATIONS) {
+                            { query ->
+                                historySearchQuery = query
+                                if (query.isNotEmpty()) filtersOpen = false
+                            }
+                        } else {
+                            null
+                        },
+                        onSearchOpen = if (historyRoot && !historySearchActive) {
+                            {
+                                historySearchActive = true
+                                filtersOpen = true
+                            }
+                        } else {
+                            null
+                        },
+                        onSearchClose = if (historyRoot && historySearchActive) ::closeSearch else null,
+                        currencyCode = when {
+                            catalog.currencies.size <= 1 -> null
+                            tab == HomeDestination.TRANSFERS -> transfersCurrencyCode
+                            else -> null
+                        },
+                        currencies = if (
+                            catalog.currencies.size > 1 &&
+                            tab == HomeDestination.TRANSFERS
+                        ) {
+                            catalog.currencies
+                        } else {
+                            emptyList()
+                        },
+                        onCurrency = { code ->
+                            when (tab) {
+                                HomeDestination.TRANSFERS -> {
+                                    if (code != transfersCurrencyCode) onCurrency(code)
+                                }
+                                else -> Unit
+                            }
+                        },
+                        onCounterparties = if (!home && tab == HomeDestination.DEBTS && book != null) {
+                            { navigate(HomeDestination.COUNTERPARTIES) }
+                        } else {
+                            null
+                        },
                     )
-                }
-                AnimatedContent(
-                    targetState = tab,
-                    transitionSpec = { fadeThrough() },
-                    modifier = Modifier.fillMaxSize(),
-                    label = "BookReaderDestination",
-                ) { destination ->
-                    val active = destination == tab
-                    Box(
+                },
+                // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
+                floatingActionButton = {
+                    if (fabActions.isNotEmpty()) Spacer(Modifier.size(56.dp))
+                },
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+            ) { innerPadding ->
+                when {
+                    removed -> ReaderMessage(
+                        title = stringResource(R.string.book_removed_title),
+                        body = stringResource(R.string.book_removed_body),
+                        onBack = onBack,
+                        modifier = Modifier.padding(innerPadding),
+                    )
+                    missing || book == null -> ReaderMessage(
+                        title = stringResource(R.string.book_not_found_title),
+                        body = stringResource(R.string.book_not_found_body),
+                        onBack = onBack,
+                        modifier = Modifier.padding(innerPadding),
+                    )
+                    else -> Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(
-                                if (active) {
-                                    Modifier
-                                } else {
-                                    Modifier.pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                event.changes.forEach { it.consume() }
+                            .padding(innerPadding),
+                    ) {
+                        if (book.archived) {
+                            ArchiveBanner(onRestore = { onRestoreBook(book.id) })
+                        }
+                        if (!catalog.bookLoaded || catalog.bookIssue != null) {
+                            SyncStatus(
+                                loaded = catalog.bookLoaded,
+                                issue = catalog.bookIssue,
+                                onRetry = onRetry,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = { fadeThrough() },
+                            modifier = Modifier.fillMaxSize(),
+                            label = "BookReaderDestination",
+                        ) { destination ->
+                            val active = destination == tab
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(
+                                        if (active) {
+                                            Modifier
+                                        } else {
+                                            Modifier.pointerInput(Unit) {
+                                                awaitPointerEventScope {
+                                                    while (true) {
+                                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                        event.changes.forEach { it.consume() }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    ),
+                            ) {
+                                CompositionLocalProvider(LocalMotionContentActive provides active) {
+                                    when (destination) {
+                                        HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
+                                            BookHome(
+                                                book, catalog, journal, list, days,
+                                                onPeriod = { days = it },
+                                                onCurrency = { code ->
+                                                    account = null
+                                                    category = null
+                                                    onCurrency(code)
+                                                },
+                                                selectedDebtCurrency = debtCurrency,
+                                                onDebtCurrency = { debtCurrency = it },
+                                                onDebts = { navigate(HomeDestination.DEBTS) },
+                                                onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
+                                                onAddAccount = if (readOnly) null else onCreateAccount,
+                                                onSummary = { income ->
+                                                    navigate(
+                                                        HomeDestination.HISTORY,
+                                                        selectedHistoryDirection = if (income) Direction.INCOME else Direction.EXPENSE,
+                                                        range = days,
+                                                    )
+                                                },
+                                                onAnalysis = { categoryId ->
+                                                    if (categoryId == null) {
+                                                        navigate(HomeDestination.ANALYSIS, range = days)
+                                                    } else {
+                                                        navigate(
+                                                            HomeDestination.HISTORY,
+                                                            selectedCategory = categoryId,
+                                                            selectedHistoryDirection = Direction.EXPENSE,
+                                                            range = days,
+                                                        )
+                                                    }
+                                                },
+                                                onHistory = { navigate(HomeDestination.HISTORY) },
+                                                onAdd = if (readOnly || busy || !catalog.bookLoaded) null else ({ fabState.open() }),
+                                                onOperation = onEditOperation,
+                                                onDebt = onOpenDebt,
+                                            )
+                                        }
+                                        HomeDestination.ACCOUNTS -> AccountsTab(
+                                            accounts = catalog.accounts,
+                                            readOnly = readOnly,
+                                            onAccount = { accountId -> navigate(HomeDestination.HISTORY, selectedAccount = accountId) },
+                                            onEdit = onEditAccount,
+                                            onArchive = onArchiveAccount,
+                                            onRestore = onRestoreArchivedAccount,
+                                            onDelete = onDeleteAccount,
+                                            listState = accountsList,
+                                        )
+                                        HomeDestination.CATEGORIES -> CategoriesTab(
+                                            categories = catalog.categories,
+                                            readOnly = readOnly,
+                                            onEdit = onEditCategory,
+                                            onArchive = onArchiveCategory,
+                                            onRestore = onRestoreArchivedCategory,
+                                            onDelete = onDeleteCategory,
+                                            listState = categoriesList,
+                                        )
+                                        HomeDestination.DEBTS -> if (dataReady) {
+                                            DebtsScreen(
+                                                debts = catalog.debts,
+                                                parties = catalog.parties,
+                                                preferredCurrency = catalog.currency,
+                                                busy = busy,
+                                                readOnly = readOnly,
+                                                onOpenCounterparty = onOpenCounterpartyDebts,
+                                                onRepayDebt = onRepayDebt,
+                                                onOpenGeneralOffset = onOffset,
+                                                onOpenDebtHistory = onOpenDebtHistory,
+                                                onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
+                                                    onConfirmOffset(firstId, firstAmount, secondId, secondAmount) {
+                                                        onSuccess()
+                                                        snackbarScope.launch { snackbarHostState.showSnackbar(offsetSavedText) }
+                                                    }
+                                                },
+                                                errorText = errorText,
+                                                listState = debtsList,
+                                            )
+                                        }
+                                        HomeDestination.COUNTERPARTIES -> if (dataReady) {
+                                            CounterpartiesScreen(
+                                                parties = catalog.parties,
+                                                debts = catalog.debts,
+                                                preferredCurrency = catalog.currency,
+                                                readOnly = readOnly,
+                                                onOpenCounterparty = onOpenCounterpartyDebts,
+                                                listState = counterpartiesList,
+                                            )
+                                        }
+                                        HomeDestination.ANALYSIS -> {
+                                            val currency = catalog.currency
+                                            if (dataReady && currency != null) {
+                                                LedgerAnalysisScreen(
+                                                    bookId = bookId,
+                                                    catalog = catalog,
+                                                    load = journal,
+                                                    periodDays = period,
+                                                    currency = currency,
+                                                    onOpenCategory = onOpenCategoryOperations,
+                                                    onCurrency = onCurrency,
+                                                    onRetry = onRetry,
+                                                )
+                                            }
+                                        }
+                                        HomeDestination.COMPARISON -> {
+                                            val currency = catalog.currency
+                                            if (dataReady && currency != null) {
+                                                LedgerCategoryReportScreen(
+                                                    bookId = bookId,
+                                                    catalog = catalog,
+                                                    load = journal,
+                                                    currency = currency,
+                                                    onOpenCategory = onOpenCategoryOperations,
+                                                    onCurrency = onCurrency,
+                                                    onRetry = onRetry,
+                                                )
+                                            }
+                                        }
+                                        HomeDestination.HISTORY -> if (dataReady) {
+                                            androidx.compose.runtime.key(historyVisit) {
+                                                HistoryJournalScreen(
+                                                    book = bookId,
+                                                    catalog = catalog,
+                                                    load = journal,
+                                                    initialAccountId = account,
+                                                    initialPeriodDays = period,
+                                                    initialCategoryId = category,
+                                                    initialDirection = historyInitialDirectionName
+                                                        .takeIf { it.isNotBlank() }
+                                                        ?.let { runCatching { Direction.valueOf(it) }.getOrNull() },
+                                                    eventDetails = eventDetails,
+                                                    edit = onEditOperation,
+                                                    openDebt = onOpenDebt,
+                                                    searchActive = historySearchActive,
+                                                    searchQuery = historySearchQuery,
+                                                    onSearchQueryChange = { if (active) historySearchQuery = it },
+                                                    onSearchClose = { if (active) closeSearch() },
+                                                    mode = historyMode,
+                                                    filtersOpen = filtersOpen,
+                                                    onCollapse = { if (active) filtersOpen = false },
+                                                    onCount = { if (active) filterCount = it },
+                                                    currency = historyCurrencyCode,
+                                                    defaultCurrency = defaultHistoryCurrency,
+                                                    onCurrency = { historyCurrency = it },
+                                                    onGroupTitleChange = { if (active) historyGroupTitle = it },
+                                                )
+                                            }
+                                        }
+                                        HomeDestination.TRANSFERS -> if (dataReady) {
+                                            TransfersReportScreen(
+                                                bookId = bookId,
+                                                catalog = catalog,
+                                                load = journal,
+                                                periodDays = period,
+                                                accountId = account,
+                                                currency = catalog.currency,
+                                                onOpen = onEditOperation,
+                                                onEdit = onEditOperation,
+                                                onOpenDebt = onOpenDebt,
+                                                onRetry = onRetry,
+                                            )
+                                        }
+                                        else -> if (dataReady) {
+                                            androidx.compose.runtime.key(destination, catalog.currency) {
+                                                JournalScreen(bookId, catalog, journal, destination, account, period, category, eventDetails, onEditOperation, onOpenDebt)
                                             }
                                         }
                                     }
-                                },
-                            ),
-                    ) {
-                    CompositionLocalProvider(LocalMotionContentActive provides active) {
-                    when (destination) {
-                    HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
-                        BookHome(
-                            book, catalog, journal, list, days,
-                            onPeriod = { days = it },
-                            onCurrency = { code ->
-                                account = null
-                                category = null
-                                onCurrency(code)
-                            },
-                            selectedDebtCurrency = debtCurrency,
-                            onDebtCurrency = { debtCurrency = it },
-                            onDebts = { navigate(HomeDestination.DEBTS) },
-                            onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
-                            onAddAccount = if (readOnly) null else onCreateAccount,
-                            onSummary = { income ->
-                                navigate(
-                                    HomeDestination.HISTORY,
-                                    selectedHistoryDirection = if (income) Direction.INCOME else Direction.EXPENSE,
-                                    range = days,
-                                )
-                            },
-                            onAnalysis = { categoryId ->
-                                if (categoryId == null) {
-                                    navigate(HomeDestination.ANALYSIS, range = days)
-                                } else {
-                                    navigate(
-                                        HomeDestination.HISTORY,
-                                        selectedCategory = categoryId,
-                                        selectedHistoryDirection = Direction.EXPENSE,
-                                        range = days,
-                                    )
                                 }
-                            },
-                            onHistory = { navigate(HomeDestination.HISTORY) },
-                            onAdd = if (readOnly || busy || !catalog.bookLoaded) null else ({ fabState.open() }),
-                            onOperation = onEditOperation,
-                            onDebt = onOpenDebt,
-                        )
-                    }
-                    HomeDestination.ACCOUNTS -> AccountsTab(
-                        accounts = catalog.accounts,
-                        readOnly = readOnly,
-                        onAccount = { accountId -> navigate(HomeDestination.HISTORY, selectedAccount = accountId) },
-                        onEdit = onEditAccount,
-                        onArchive = onArchiveAccount,
-                        onRestore = onRestoreArchivedAccount,
-                        onDelete = onDeleteAccount,
-                        listState = accountsList,
-                    )
-                    HomeDestination.CATEGORIES -> CategoriesTab(
-                        categories = catalog.categories,
-                        readOnly = readOnly,
-                        onEdit = onEditCategory,
-                        onArchive = onArchiveCategory,
-                        onRestore = onRestoreArchivedCategory,
-                        onDelete = onDeleteCategory,
-                        listState = categoriesList,
-                    )
-                    HomeDestination.DEBTS -> if (dataReady) {
-                        DebtsScreen(
-                            debts = catalog.debts,
-                            parties = catalog.parties,
-                            preferredCurrency = catalog.currency,
-                            busy = busy,
-                            readOnly = readOnly,
-                            onOpenCounterparty = onOpenCounterpartyDebts,
-                            onRepayDebt = onRepayDebt,
-                            onOpenGeneralOffset = onOffset,
-                            onOpenDebtHistory = onOpenDebtHistory,
-                            onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
-                                onConfirmOffset(firstId, firstAmount, secondId, secondAmount) {
-                                    onSuccess()
-                                    snackbarScope.launch { snackbarHostState.showSnackbar(offsetSavedText) }
-                                }
-                            },
-                            errorText = errorText,
-                            listState = debtsList,
-                        )
-                    }
-                    HomeDestination.COUNTERPARTIES -> if (dataReady) {
-                        CounterpartiesScreen(
-                            parties = catalog.parties,
-                            debts = catalog.debts,
-                            preferredCurrency = catalog.currency,
-                            readOnly = readOnly,
-                            onOpenCounterparty = onOpenCounterpartyDebts,
-                            listState = counterpartiesList,
-                        )
-                    }
-                    HomeDestination.ANALYSIS -> {
-                        val currency = catalog.currency
-                        if (dataReady && currency != null) {
-                            LedgerAnalysisScreen(
-                                bookId = bookId,
-                                catalog = catalog,
-                                load = journal,
-                                periodDays = period,
-                                currency = currency,
-                                onOpenCategory = onOpenCategoryOperations,
-                                onCurrency = onCurrency,
-                                onRetry = onRetry,
-                            )
+                            }
                         }
-                    }
-                    HomeDestination.COMPARISON -> {
-                        val currency = catalog.currency
-                        if (dataReady && currency != null) {
-                            LedgerCategoryReportScreen(
-                                bookId = bookId,
-                                catalog = catalog,
-                                load = journal,
-                                currency = currency,
-                                onOpenCategory = onOpenCategoryOperations,
-                                onCurrency = onCurrency,
-                                onRetry = onRetry,
-                            )
-                        }
-                    }
-                    HomeDestination.HISTORY -> if (dataReady) {
-                        androidx.compose.runtime.key(historyVisit) {
-                            HistoryJournalScreen(
-                                book = bookId,
-                                catalog = catalog,
-                                load = journal,
-                                initialAccountId = account,
-                                initialPeriodDays = period,
-                                initialCategoryId = category,
-                                initialDirection = historyInitialDirectionName
-                                    .takeIf { it.isNotBlank() }
-                                    ?.let { runCatching { Direction.valueOf(it) }.getOrNull() },
-                                eventDetails = eventDetails,
-                                edit = onEditOperation,
-                                openDebt = onOpenDebt,
-                                searchActive = historySearchActive,
-                                searchQuery = historySearchQuery,
-                                onSearchQueryChange = { if (active) historySearchQuery = it },
-                                onSearchClose = { if (active) closeSearch() },
-                                mode = historyMode,
-                                filtersOpen = filtersOpen,
-                                onCollapse = { if (active) filtersOpen = false },
-                                onCount = { if (active) filterCount = it },
-                                currency = historyCurrencyCode,
-                                defaultCurrency = defaultHistoryCurrency,
-                                onCurrency = { historyCurrency = it },
-                                onGroupTitleChange = { if (active) historyGroupTitle = it },
-                            )
-                        }
-                    }
-                    HomeDestination.TRANSFERS -> if (dataReady) {
-                        TransfersReportScreen(
-                            bookId = bookId,
-                            catalog = catalog,
-                            load = journal,
-                            periodDays = period,
-                            accountId = account,
-                            currency = catalog.currency,
-                            onOpen = onEditOperation,
-                            onEdit = onEditOperation,
-                            onOpenDebt = onOpenDebt,
-                            onRetry = onRetry,
-                        )
-                    }
-                    else -> if (dataReady) {
-                        androidx.compose.runtime.key(destination, catalog.currency) {
-                            JournalScreen(bookId, catalog, journal, destination, account, period, category, eventDetails, onEditOperation, onOpenDebt)
-                        }
-                    }
-                }
-                    }
                     }
                 }
             }
         }
-    }
-    }
     }
 }
 

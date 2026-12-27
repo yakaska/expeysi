@@ -1,10 +1,10 @@
 package com.expeysi.app.ui.ledger
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -15,8 +15,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.expeysi.app.R
 import com.expeysi.app.SessionViewModel
@@ -123,39 +123,39 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
         popExitTransition = { sharedAxisExit(layoutDirection * navigationOffsetPx) },
     ) {
         listOf("books", "manage").forEach { path ->
-        composable(path) {
-            val family = currentFamily(viewModel) ?: return@composable
-            val busy by viewModel.busy.collectAsStateWithLifecycle()
-            val error by viewModel.error.collectAsStateWithLifecycle()
-            val active = family.catalog.activeBookId
-            if (path == "books" && restoreBook) {
-                LaunchedEffect(active) {
-                    restoreBook = false
-                    if (active != null && family.catalog.active.any { it.id == active }) openBook(active)
+            composable(path) {
+                val family = currentFamily(viewModel) ?: return@composable
+                val busy by viewModel.busy.collectAsStateWithLifecycle()
+                val error by viewModel.error.collectAsStateWithLifecycle()
+                val active = family.catalog.activeBookId
+                if (path == "books" && restoreBook) {
+                    LaunchedEffect(active) {
+                        restoreBook = false
+                        if (active != null && family.catalog.active.any { it.id == active }) openBook(active)
+                    }
+                    CheckingScreen()
+                    return@composable
                 }
-                CheckingScreen()
-                return@composable
+                BooksScreen(
+                    onBack = if (path == "manage") ::back else null,
+                    family = family,
+                    busy = busy,
+                    error = error,
+                    onClearError = viewModel::clearError,
+                    onRetry = viewModel::retry,
+                    onCreateBook = { navController.navigate("book/new") },
+                    onEditBook = { navController.navigate("book/$it/edit") },
+                    onOpenBook = ::openBook,
+                    onArchiveBook = viewModel::archiveBook,
+                    onRestoreArchivedBook = viewModel::restoreArchivedBook,
+                    onTrashBook = viewModel::trashBook,
+                    onRestoreTrashedBook = viewModel::restoreTrashedBook,
+                    onInvite = { navController.navigate("invite") },
+                    onLeaveFamily = viewModel::leaveFamily,
+                    onSignOut = viewModel::signOut,
+                    onNavigateBackup = { navController.navigate("backup") },
+                )
             }
-            BooksScreen(
-                onBack = if (path == "manage") ::back else null,
-                family = family,
-                busy = busy,
-                error = error,
-                onClearError = viewModel::clearError,
-                onRetry = viewModel::retry,
-                onCreateBook = { navController.navigate("book/new") },
-                onEditBook = { navController.navigate("book/$it/edit") },
-                onOpenBook = ::openBook,
-                onArchiveBook = viewModel::archiveBook,
-                onRestoreArchivedBook = viewModel::restoreArchivedBook,
-                onTrashBook = viewModel::trashBook,
-                onRestoreTrashedBook = viewModel::restoreTrashedBook,
-                onInvite = { navController.navigate("invite") },
-                onLeaveFamily = viewModel::leaveFamily,
-                onSignOut = viewModel::signOut,
-                onNavigateBackup = { navController.navigate("backup") },
-            )
-        }
         }
         composable("book/new") {
             val family = currentFamily(viewModel) ?: return@composable
@@ -604,7 +604,9 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 androidx.compose.runtime.remember(bookId, eventId) {
                     viewModel.operation(bookId, eventId)
                 }.collectAsStateWithLifecycle(initialValue = null).value
-            } else null
+            } else {
+                null
+            }
             val event = results?.singleOrNull()?.asOperation()
             val editable = event != null &&
                 event.type in setOf(EventType.INCOME, EventType.EXPENSE, EventType.TRANSFER) &&
@@ -1124,29 +1126,29 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     body = stringResource(R.string.debt_unavailable_body),
                     onBack = ::back,
                 )
-else -> DebtCardScreen(
-                      debt = debt,
-                      party = family.catalog.parties.firstOrNull { it.id == debt.partyId },
-                      events = family.catalog.debtEvents,
-                      accounts = family.catalog.accounts,
-                      busy = busy,
-                      error = error,
-                      onBack = ::back,
-                      onClearError = viewModel::clearError,
-                      onEdit = { navController.navigate("book/${book.id}/debt/${debt.id}/edit") },
-                      onOpenCounterparty = {
-                          val previous = navController.previousBackStackEntry
-                          val fromSameCounterparty = previous?.destination?.route ==
-                              "book/{bookId}/counterparty/{partyId}/debts" &&
-                              previous.arguments?.getString("bookId")?.toUuid() == book.id &&
-                              previous.arguments?.getString("partyId")?.toUuid() == debt.partyId
-                          if (fromSameCounterparty) {
-                              navController.popBackStack()
-                          } else {
-                              navController.navigate("book/${book.id}/counterparty/${debt.partyId}/debts")
-                          }
-                      },
-                      onRepay = { navController.navigate("book/${book.id}/debt/${debt.id}/repay") },
+                else -> DebtCardScreen(
+                    debt = debt,
+                    party = family.catalog.parties.firstOrNull { it.id == debt.partyId },
+                    events = family.catalog.debtEvents,
+                    accounts = family.catalog.accounts,
+                    busy = busy,
+                    error = error,
+                    onBack = ::back,
+                    onClearError = viewModel::clearError,
+                    onEdit = { navController.navigate("book/${book.id}/debt/${debt.id}/edit") },
+                    onOpenCounterparty = {
+                        val previous = navController.previousBackStackEntry
+                        val fromSameCounterparty = previous?.destination?.route ==
+                            "book/{bookId}/counterparty/{partyId}/debts" &&
+                            previous.arguments?.getString("bookId")?.toUuid() == book.id &&
+                            previous.arguments?.getString("partyId")?.toUuid() == debt.partyId
+                        if (fromSameCounterparty) {
+                            navController.popBackStack()
+                        } else {
+                            navController.navigate("book/${book.id}/counterparty/${debt.partyId}/debts")
+                        }
+                    },
+                    onRepay = { navController.navigate("book/${book.id}/debt/${debt.id}/repay") },
                     onWriteOff = { navController.navigate("book/${book.id}/debt/${debt.id}/write-off") },
                     onDeleteDebt = {
                         viewModel.removeDebt(book.id, debt.id) {

@@ -21,8 +21,7 @@ import java.util.UUID
 
 class DebtAnalyticsModelTest {
 
-    private fun uuid(number: Int): UUID =
-        UUID.fromString("00000000-0000-0000-0000-${number.toString().padStart(12, '0')}")
+    private fun uuid(number: Int): UUID = UUID.fromString("00000000-0000-0000-0000-${number.toString().padStart(12, '0')}")
 
     private val utc: ZoneId = ZoneOffset.UTC
 

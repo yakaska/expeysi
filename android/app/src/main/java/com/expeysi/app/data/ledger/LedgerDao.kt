@@ -100,11 +100,13 @@ internal interface LedgerDao {
         currency: String? = null,
     ): List<CategoryCount>
 
-    @Query("""
+    @Query(
+        """
         SELECT currency FROM AccountRow WHERE book=:book AND deleted=0
         UNION SELECT a.currency FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId
         WHERE e.book=:book AND e.deleted=0 ORDER BY currency
-    """)
+    """,
+    )
     fun observeCurrencies(book: UUID): Flow<List<String>>
 
     @Query("SELECT * FROM CashRow WHERE book=:book AND eventId IN (:ids) ORDER BY rowid")

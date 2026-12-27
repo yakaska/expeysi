@@ -15,8 +15,7 @@ import kotlin.math.abs
 fun DebtSummary.isActiveDebt(): Boolean = !closed && currentSide != null && balanceMinor != 0L
 
 /** Дата открытия: [DebtSummary.openingDate] хранится как epoch millis. */
-fun debtOpeningDate(debt: DebtSummary, zone: ZoneId = ZoneId.systemDefault()): LocalDate? =
-    debt.openingDate?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+fun debtOpeningDate(debt: DebtSummary, zone: ZoneId = ZoneId.systemDefault()): LocalDate? = debt.openingDate?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
 
 /** Срок возврата: [DebtSummary.dueDate] хранится как epoch day, а не момент времени. */
 fun debtDueDate(debt: DebtSummary): LocalDate? = debt.dueDate?.let(LocalDate::ofEpochDay)
@@ -374,8 +373,7 @@ fun debtActionAvailability(debts: List<DebtSummary>): DebtActionAvailability {
 }
 
 /** Имя контрагента для показа: обрезанное; пустое или отсутствующее — null. */
-internal fun resolvedPartyName(party: PartySummary?): String? =
-    party?.name?.trim()?.takeIf { it.isNotEmpty() }
+internal fun resolvedPartyName(party: PartySummary?): String? = party?.name?.trim()?.takeIf { it.isNotEmpty() }
 
 /** Валюты: выбранная первой, затем по коду; без повторов. */
 internal fun orderedCurrencies(
@@ -416,8 +414,7 @@ private fun largestDebt(rows: List<DebtSummary>): DebtSummary = rows.sortedWith(
         .thenBy { it.id.toString() },
 ).first()
 
-private fun ratio(part: Long, total: Long): Float =
-    if (total > 0L) part.toFloat() / total.toFloat() else 0f
+private fun ratio(part: Long, total: Long): Float = if (total > 0L) part.toFloat() / total.toFloat() else 0f
 
 private fun debtGroups(
     openDebts: List<DebtSummary>,

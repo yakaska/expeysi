@@ -46,8 +46,7 @@ internal data class TransferRecord(
         if (targetFeeMinor > 0L) put(targetCurrency, (get(targetCurrency) ?: 0L) + targetFeeMinor)
     }
 
-    fun matchesAccount(accountId: UUID?): Boolean =
-        accountId == null || sourceAccountId == accountId || targetAccountId == accountId
+    fun matchesAccount(accountId: UUID?): Boolean = accountId == null || sourceAccountId == accountId || targetAccountId == accountId
 }
 
 internal fun DebtEventSummary.toTransferRecord(): TransferRecord? {
@@ -74,8 +73,7 @@ internal fun DebtEventSummary.toTransferRecord(): TransferRecord? {
 
 internal fun List<DebtEventSummary>.toTransferRecords(): List<TransferRecord> = mapNotNull { it.toTransferRecord() }
 
-internal fun List<TransferRecord>.filterByAccount(accountId: UUID?): List<TransferRecord> =
-    filter { it.matchesAccount(accountId) }
+internal fun List<TransferRecord>.filterByAccount(accountId: UUID?): List<TransferRecord> = filter { it.matchesAccount(accountId) }
 
 internal data class TransferDirectionAggregate(
     val sourceAccountId: UUID,

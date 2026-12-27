@@ -7,7 +7,6 @@ import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.EventType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,8 +18,7 @@ import java.util.UUID
 
 class DebtHistoryModelTest {
 
-    private fun uuid(number: Int): UUID =
-        UUID.fromString("00000000-0000-0000-0000-${number.toString().padStart(12, '0')}")
+    private fun uuid(number: Int): UUID = UUID.fromString("00000000-0000-0000-0000-${number.toString().padStart(12, '0')}")
 
     private val utc: ZoneId = ZoneOffset.UTC
 
@@ -32,12 +30,11 @@ class DebtHistoryModelTest {
         id: UUID = UUID.randomUUID(),
     ) = PartySummary(id = id, name = name, type = type, note = note, archived = archived)
 
-    private fun millis(day: Int, month: Int = 12, hour: Int = 12, minute: Int = 0): Long =
-        LocalDate.of(2026, month, day)
-            .atTime(hour, minute)
-            .atZone(ZoneOffset.UTC)
-            .toInstant()
-            .toEpochMilli()
+    private fun millis(day: Int, month: Int = 12, hour: Int = 12, minute: Int = 0): Long = LocalDate.of(2026, month, day)
+        .atTime(hour, minute)
+        .atZone(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
 
     private fun debt(
         partyId: UUID,
@@ -65,8 +62,7 @@ class DebtHistoryModelTest {
         openingDate = openingMillis,
     )
 
-    private fun movement(debt: DebtSummary, amountMinor: Long) =
-        DebtMovementSummary(debtId = debt.id, amountMinor = amountMinor, currency = debt.currency)
+    private fun movement(debt: DebtSummary, amountMinor: Long) = DebtMovementSummary(debtId = debt.id, amountMinor = amountMinor, currency = debt.currency)
 
     private fun event(
         type: EventType,

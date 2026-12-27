@@ -436,8 +436,7 @@ private fun historyOperationUi(
 
 private val historyTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-private fun historyTimeText(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(historyTimeFormatter)
+private fun historyTimeText(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(historyTimeFormatter)
 
 @Composable
 private fun historySplitCaption(entry: DebtEventSummary, currency: String): String? {
@@ -458,15 +457,17 @@ internal data class HistoryDivergingFraction(
 )
 
 internal fun historyDivergingFractions(values: List<Long>): List<HistoryDivergingFraction> {
-    fun magnitude(value: Long): Double =
-        if (value == Long.MIN_VALUE) -(value.toDouble()) else abs(value).toDouble()
+    fun magnitude(value: Long): Double = if (value == Long.MIN_VALUE) -(value.toDouble()) else abs(value).toDouble()
 
     val maxAbs = values.maxOfOrNull(::magnitude) ?: 0.0
     if (maxAbs <= 0.0) return values.map { HistoryDivergingFraction(negative = 0f, positive = 0f) }
     return values.map { value ->
         val fraction = (magnitude(value) / maxAbs).toFloat().coerceIn(0f, 1f)
-        if (value < 0L) HistoryDivergingFraction(negative = fraction, positive = 0f)
-        else HistoryDivergingFraction(negative = 0f, positive = fraction)
+        if (value < 0L) {
+            HistoryDivergingFraction(negative = fraction, positive = 0f)
+        } else {
+            HistoryDivergingFraction(negative = 0f, positive = fraction)
+        }
     }
 }
 
@@ -512,8 +513,7 @@ internal fun HistorySummaryBlock(
     }
 }
 
-private fun HistorySummaryMeta(vararg parts: String): String =
-    parts.filter { it.isNotBlank() }.joinToString(" · ")
+private fun historySummaryMeta(vararg parts: String): String = parts.filter { it.isNotBlank() }.joinToString(" · ")
 
 /** Пропорциональная stacked-полоса без осей и легенды. */
 @Composable
@@ -543,7 +543,7 @@ internal fun HistoryCategoryDistributionBar(
         fromShares = interpolateCategoryShares(fromShares, toShares, progress.value)
         toShares = targetShares
         progress.snapTo(0f)
-        progress.animateTo(1f, ExpeysiMotion.standard(ExpeysiMotion.ChartMs))
+        progress.animateTo(1f, ExpeysiMotion.standard(ExpeysiMotion.CHART_MS))
     }
     Canvas(
         modifier = modifier
@@ -721,7 +721,7 @@ internal fun HistoryCategoriesContent(
     val colors = remember(rows) { rows.map { CategoryPalette.color(it.colorKey) } }
     val operations = remember(rows) { rows.sumOf { it.operations } }
     val lessThanOne = stringResource(R.string.history_share_less_than_one)
-    val meta = HistorySummaryMeta(
+    val meta = historySummaryMeta(
         pluralStringResource(R.plurals.common_operations, operations, operations),
         pluralStringResource(R.plurals.common_categories, rows.size, rows.size),
     )
@@ -973,7 +973,7 @@ internal fun HistoryDivergingIndicator(
     val negative = LocalFinanceColors.current.expense.copy(alpha = 0.82f)
     val signedFraction = animateFloatAsState(
         targetValue = fraction.positive - fraction.negative,
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
         label = "historyDivergingShare",
     )
     Canvas(modifier.height(10.dp)) {

@@ -26,8 +26,7 @@ private fun cpPreviewMoney(units: Long): Long = units * CP_PREVIEW_MINOR_PER_UNI
 
 private fun cpPreviewUuid(index: Int): UUID = UUID(0x43505459L, index.toLong())
 
-private fun cpPreviewOpening(day: Int): Long =
-    LocalDate.of(2026, 11, day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+private fun cpPreviewOpening(day: Int): Long = LocalDate.of(2026, 11, day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
 private fun cpPreviewDue(day: Int): Long = LocalDate.of(2026, 12, day).toEpochDay()
 
@@ -61,7 +60,13 @@ private fun cpPreviewDebt(
     title = "",
     dueDate = dueDay?.let { cpPreviewDue(it) },
     note = "",
-    balanceMinor = if (closed) 0L else if (side == DebtSide.RECEIVABLE) cpPreviewMoney(units) else -cpPreviewMoney(units),
+    balanceMinor = if (closed) {
+        0L
+    } else if (side == DebtSide.RECEIVABLE) {
+        cpPreviewMoney(units)
+    } else {
+        -cpPreviewMoney(units)
+    },
     partial = false,
     overdue = overdue && !closed,
     closed = closed,

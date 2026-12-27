@@ -36,8 +36,7 @@ private val cpPartyId: UUID = UUID(0x43504C41L, 1L)
 
 private fun cpUuid(n: Int): UUID = UUID(0x43504C41L, n.toLong())
 
-private fun cpMillis(daysAgo: Long, hour: Int = 12): Long =
-    cpToday.minusDays(daysAgo).atTime(hour, 0).atZone(cpZone).toInstant().toEpochMilli()
+private fun cpMillis(daysAgo: Long, hour: Int = 12): Long = cpToday.minusDays(daysAgo).atTime(hour, 0).atZone(cpZone).toInstant().toEpochMilli()
 
 private fun cpAccount(id: UUID, name: String) = AccountSummary(
     id = id,
@@ -80,7 +79,13 @@ private fun cpDebt(
     title = title,
     dueDate = dueInDays?.let { cpToday.plusDays(it).toEpochDay() },
     note = note,
-    balanceMinor = if (closed) 0L else if (side == DebtSide.RECEIVABLE) amountMinor else -amountMinor,
+    balanceMinor = if (closed) {
+        0L
+    } else if (side == DebtSide.RECEIVABLE) {
+        amountMinor
+    } else {
+        -amountMinor
+    },
     partial = partial && !closed,
     overdue = overdue && !closed,
     closed = closed,

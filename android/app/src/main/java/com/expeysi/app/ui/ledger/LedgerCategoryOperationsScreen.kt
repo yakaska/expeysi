@@ -30,11 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.JournalFilter
+import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.core.ledger.Direction
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -52,13 +52,12 @@ internal data class CategoryOperationsRequest(
     val account: UUID?,
 )
 
-internal fun categoryOperationsRoute(bookId: UUID, request: CategoryOperationsRequest): String =
-    "book/$bookId/category-operations/${request.categoryId}" +
-        "?type=${request.direction.name}" +
-        "&first=${request.first?.toString().orEmpty()}" +
-        "&last=${request.last?.toString().orEmpty()}" +
-        "&currency=${request.currency}" +
-        "&account=${request.account?.toString().orEmpty()}"
+internal fun categoryOperationsRoute(bookId: UUID, request: CategoryOperationsRequest): String = "book/$bookId/category-operations/${request.categoryId}" +
+    "?type=${request.direction.name}" +
+    "&first=${request.first?.toString().orEmpty()}" +
+    "&last=${request.last?.toString().orEmpty()}" +
+    "&currency=${request.currency}" +
+    "&account=${request.account?.toString().orEmpty()}"
 
 /**
  * Операции одной категории за переданный период и валюту. Повторяет экран

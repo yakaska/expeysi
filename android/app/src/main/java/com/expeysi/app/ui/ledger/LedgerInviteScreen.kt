@@ -313,5 +313,4 @@ private fun InviteCodeBox(
 }
 
 /** Короткое представление для экрана; полный код всегда остаётся в [LedgerInvite.code]. */
-internal fun compactInviteCode(code: String): String =
-    if (code.length <= 17) code else code.take(8) + "\u2026" + code.takeLast(6)
+internal fun compactInviteCode(code: String): String = if (code.length <= 17) code else code.take(8) + "\u2026" + code.takeLast(6)

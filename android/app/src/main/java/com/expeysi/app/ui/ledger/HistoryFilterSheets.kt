@@ -209,13 +209,15 @@ private fun HistoryMultiSelectSheet(
                         }
                     }
                 }
-                if (!hasResults) item {
-                    Text(
-                        stringResource(R.string.history_search_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                if (!hasResults) {
+                    item {
+                        Text(
+                            stringResource(R.string.history_search_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                 }
             }
             HorizontalDivider()
