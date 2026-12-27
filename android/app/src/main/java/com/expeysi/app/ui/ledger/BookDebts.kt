@@ -52,8 +52,7 @@ internal fun debtEventTypeLabel(type: EventType): String = stringResource(
     },
 )
 
-internal fun isInitialDebtEvent(type: EventType): Boolean =
-    type == EventType.DEBT_OPENING || type == EventType.DEBT_LEND || type == EventType.DEBT_BORROW
+internal fun isInitialDebtEvent(type: EventType): Boolean = type == EventType.DEBT_OPENING || type == EventType.DEBT_LEND || type == EventType.DEBT_BORROW
 
 @Composable
 internal fun DebtCard(

@@ -2,9 +2,6 @@ package com.expeysi.app.ui.fab
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,8 +46,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,10 +80,10 @@ import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.LocalFinanceColors
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Одно действие FAB; список действий задаёт вызывающий экран. */
 @Immutable
@@ -126,25 +123,23 @@ internal fun resolveExpeysiFabMode(
 
 /** Единые параметры движения FAB и Speed Dial. */
 internal object FabMotion {
-    const val RotationMs = ExpeysiMotion.FadeThroughMs
-    const val ScrimInMs = ExpeysiMotion.ColorMs
-    const val ScrimOutMs = ExpeysiMotion.MicroMs
-    const val ActionInMs = ExpeysiMotion.AmountMs
-    const val ActionOutMs = ExpeysiMotion.ChipMs
-    const val ActionInStaggerMs = 30
-    const val ActionOutStaggerMs = 20
-    const val IconInMs = ExpeysiMotion.ColorMs
-    const val IconOutMs = ExpeysiMotion.MicroMs
-    const val ActionScaleFrom = 0.85f
-    const val ActionTranslationDp = 16f
-    const val ScrimAlpha = 0.36f
+    const val ROTATION_MS = ExpeysiMotion.FADE_THROUGH_MS
+    const val SCRIM_IN_MS = ExpeysiMotion.COLOR_MS
+    const val SCRIM_OUT_MS = ExpeysiMotion.MICRO_MS
+    const val ACTION_IN_MS = ExpeysiMotion.AMOUNT_MS
+    const val ACTION_OUT_MS = ExpeysiMotion.CHIP_MS
+    const val ACTION_IN_STAGGER_MS = 30
+    const val ACTION_OUT_STAGGER_MS = 20
+    const val ICON_IN_MS = ExpeysiMotion.COLOR_MS
+    const val ICON_OUT_MS = ExpeysiMotion.MICRO_MS
+    const val ACTION_SCALE_FROM = 0.85f
+    const val ACTION_TRANSLATION_DP = 16f
+    const val SCRIM_ALPHA = 0.36f
 }
 
-internal fun speedDialEnterDelayMs(index: Int, count: Int): Int =
-    (count - 1 - index).coerceAtLeast(0) * FabMotion.ActionInStaggerMs
+internal fun speedDialEnterDelayMs(index: Int, count: Int): Int = (count - 1 - index).coerceAtLeast(0) * FabMotion.ACTION_IN_STAGGER_MS
 
-internal fun speedDialExitDelayMs(index: Int): Int =
-    index.coerceAtLeast(0) * FabMotion.ActionOutStaggerMs
+internal fun speedDialExitDelayMs(index: Int): Int = index.coerceAtLeast(0) * FabMotion.ACTION_OUT_STAGGER_MS
 
 /**
  * Чистая машина режима Scroll-to-Top. Работает с фактическими пикселями
@@ -417,7 +412,7 @@ private fun ExpeysiFabOverlay(
     val transition = updateTransition(targetState = menuExpanded, label = "expeysiFabMenu")
     val rotation: State<Float> = transition.animateFloat(
         transitionSpec = {
-            tween(FabMotion.RotationMs, easing = ExpeysiMotion.StandardEasing)
+            tween(FabMotion.ROTATION_MS, easing = ExpeysiMotion.StandardEasing)
         },
         label = "expeysiFabRotation",
     ) { expanded -> if (expanded) 45f else 0f }
@@ -427,13 +422,13 @@ private fun ExpeysiFabOverlay(
                 transitionSpec = {
                     if (targetState) {
                         tween(
-                            durationMillis = FabMotion.ActionInMs,
+                            durationMillis = FabMotion.ACTION_IN_MS,
                             delayMillis = speedDialEnterDelayMs(index, actions.size),
                             easing = ExpeysiMotion.EnterEasing,
                         )
                     } else {
                         tween(
-                            durationMillis = FabMotion.ActionOutMs,
+                            durationMillis = FabMotion.ACTION_OUT_MS,
                             delayMillis = speedDialExitDelayMs(index),
                             easing = ExpeysiMotion.ExitEasing,
                         )
@@ -446,9 +441,9 @@ private fun ExpeysiFabOverlay(
         emptyList()
     }
     val scrimAlpha = animateFloatAsState(
-        targetValue = if (menuExpanded) FabMotion.ScrimAlpha else 0f,
+        targetValue = if (menuExpanded) FabMotion.SCRIM_ALPHA else 0f,
         animationSpec = tween(
-            durationMillis = if (menuExpanded) FabMotion.ScrimInMs else FabMotion.ScrimOutMs,
+            durationMillis = if (menuExpanded) FabMotion.SCRIM_IN_MS else FabMotion.SCRIM_OUT_MS,
             easing = ExpeysiMotion.StandardEasing,
         ),
         label = "expeysiFabScrim",
@@ -567,10 +562,10 @@ private fun SpeedDialActionRow(
         .graphicsLayer {
             val value = progress.value.coerceIn(0f, 1f)
             alpha = value
-            val scale = FabMotion.ActionScaleFrom + (1f - FabMotion.ActionScaleFrom) * value
+            val scale = FabMotion.ACTION_SCALE_FROM + (1f - FabMotion.ACTION_SCALE_FROM) * value
             scaleX = scale
             scaleY = scale
-            translationY = FabMotion.ActionTranslationDp.dp.toPx() * (1f - value)
+            translationY = FabMotion.ACTION_TRANSLATION_DP.dp.toPx() * (1f - value)
         }
         .then(
             if (expanded) {
@@ -682,16 +677,20 @@ private fun FabMainIcon(
     AnimatedContent(
         targetState = arrow,
         transitionSpec = {
-            (fadeIn(tween(FabMotion.IconInMs, easing = ExpeysiMotion.StandardEasing)) +
-                scaleIn(
-                    tween(FabMotion.IconInMs, easing = ExpeysiMotion.StandardEasing),
-                    initialScale = 0.8f,
-                )) togetherWith
-                (fadeOut(tween(FabMotion.IconOutMs, easing = ExpeysiMotion.ExitEasing)) +
-                    scaleOut(
-                        tween(FabMotion.IconOutMs, easing = ExpeysiMotion.ExitEasing),
-                        targetScale = 0.8f,
-                    ))
+            (
+                fadeIn(tween(FabMotion.ICON_IN_MS, easing = ExpeysiMotion.StandardEasing)) +
+                    scaleIn(
+                        tween(FabMotion.ICON_IN_MS, easing = ExpeysiMotion.StandardEasing),
+                        initialScale = 0.8f,
+                    )
+                ) togetherWith
+                (
+                    fadeOut(tween(FabMotion.ICON_OUT_MS, easing = ExpeysiMotion.ExitEasing)) +
+                        scaleOut(
+                            tween(FabMotion.ICON_OUT_MS, easing = ExpeysiMotion.ExitEasing),
+                            targetScale = 0.8f,
+                        )
+                    )
         },
         contentAlignment = Alignment.Center,
         label = "expeysiFabIcon",

@@ -53,11 +53,11 @@ import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.Direction
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.emptyFlow
 
 private enum class HistoryFilterSheet { ACCOUNTS, CATEGORIES, CURRENCY }
 
@@ -73,8 +73,7 @@ private data class HistoryFeedSnapshot(
     val searchQuery: String,
 )
 
-internal fun JournalFilter.sameBookAndCurrency(other: JournalFilter): Boolean =
-    book == other.book && currency == other.currency
+internal fun JournalFilter.sameBookAndCurrency(other: JournalFilter): Boolean = book == other.book && currency == other.currency
 
 private fun Direction?.toOperationsDirectionOrAll(): HistoryOperationsDirection = when (this) {
     null -> HistoryOperationsDirection.ALL
@@ -242,19 +241,25 @@ internal fun HistoryJournalScreen(
         },
     ).count { it }
     LaunchedEffect(count, contentActive) { if (contentActive) onCount(count) }
-    val reset: (() -> Unit)? = if (count == 0) null else ({
-        period = HistoryPeriod.ALL
-        custom = false
-        first = null
-        last = null
-        selectedAccountsValue = ""
-        selectedCategoriesValue = ""
-        categoryDirection = Direction.EXPENSE
-        operationsDirection = HistoryOperationsDirection.ALL
-        query = ""
-        onSearchQueryChange("")
-        onCurrency(defaultCurrency)
-    })
+    val reset: (() -> Unit)? = if (count == 0) {
+        null
+    } else {
+        (
+            {
+                period = HistoryPeriod.ALL
+                custom = false
+                first = null
+                last = null
+                selectedAccountsValue = ""
+                selectedCategoriesValue = ""
+                categoryDirection = Direction.EXPENSE
+                operationsDirection = HistoryOperationsDirection.ALL
+                query = ""
+                onSearchQueryChange("")
+                onCurrency(defaultCurrency)
+            }
+            )
+    }
     LaunchedEffect(group, mode, catalog.categories, catalog.accounts, contentActive) {
         if (!contentActive) return@LaunchedEffect
         onGroupTitleChange(
@@ -357,33 +362,46 @@ internal fun HistoryJournalScreen(
         }
         MotionExpandable(visible = expanded) {
             val options = buildList {
-                add(HistoryChoice(periodLabel, showPeriodPicker) {
-                    focus.clearFocus()
-                    showPeriodPicker = true
-                })
-                if (catalog.currencies.size > 1) {
-                    add(HistoryChoice(currency, sheet == HistoryFilterSheet.CURRENCY) {
+                add(
+                    HistoryChoice(periodLabel, showPeriodPicker) {
                         focus.clearFocus()
-                        sheet = HistoryFilterSheet.CURRENCY
-                    })
+                        showPeriodPicker = true
+                    },
+                )
+                if (catalog.currencies.size > 1) {
+                    add(
+                        HistoryChoice(currency, sheet == HistoryFilterSheet.CURRENCY) {
+                            focus.clearFocus()
+                            sheet = HistoryFilterSheet.CURRENCY
+                        },
+                    )
                 }
                 if (mode != HistoryView.ACCOUNTS) {
-                    add(HistoryChoice(accountsChipLabel, sheet == HistoryFilterSheet.ACCOUNTS) {
-                        focus.clearFocus()
-                        sheet = HistoryFilterSheet.ACCOUNTS
-                    })
+                    add(
+                        HistoryChoice(accountsChipLabel, sheet == HistoryFilterSheet.ACCOUNTS) {
+                            focus.clearFocus()
+                            sheet = HistoryFilterSheet.ACCOUNTS
+                        },
+                    )
                 }
                 if (mode == HistoryView.OPERATIONS) {
-                    add(HistoryChoice(categoriesChipLabel, sheet == HistoryFilterSheet.CATEGORIES) {
-                        focus.clearFocus()
-                        sheet = HistoryFilterSheet.CATEGORIES
-                    })
+                    add(
+                        HistoryChoice(categoriesChipLabel, sheet == HistoryFilterSheet.CATEGORIES) {
+                            focus.clearFocus()
+                            sheet = HistoryFilterSheet.CATEGORIES
+                        },
+                    )
                 }
             }
             HistoryFilters(
                 mode = mode,
-                directionIndex = if (mode == HistoryView.OPERATIONS) operationsDirection.ordinal
-                    else if (categoryDirection == Direction.EXPENSE) 0 else 1,
+                directionIndex = if (mode == HistoryView.OPERATIONS) {
+                    operationsDirection.ordinal
+                } else if (categoryDirection == Direction.EXPENSE) {
+                    0
+                } else {
+                    1
+                },
                 onDirection = { index ->
                     if (mode == HistoryView.OPERATIONS) {
                         operationsDirection = HistoryOperationsDirection.entries[index]
@@ -512,7 +530,8 @@ private fun HistoryOperationsFeed(
     }
     val pages = rememberJournalPages(filter, list, load, loadAll = searching, active = screenActive)
     val page = pages.firstOrNull()
-    val freshReady = page != null && page.filter == filter &&
+    val freshReady = page != null &&
+        page.filter == filter &&
         (!searching || pages.lastOrNull()?.next == null)
     SideEffect {
         if (freshReady) snapshotHolder.value = HistoryFeedSnapshot(filter, pages, searchQuery)
@@ -591,12 +610,14 @@ private fun HistoryOperationsFeed(
                     )
                 }
             }
-            if (!searching && displayPages.last().next != null) item(key = "loading-more") {
-                ContentLoadingIndicator(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                )
+            if (!searching && displayPages.last().next != null) {
+                item(key = "loading-more") {
+                    ContentLoadingIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    )
+                }
             }
         }
     }

@@ -240,57 +240,61 @@ fun BooksScreen(
         ) { backgroundModifier ->
             Scaffold(
                 modifier = backgroundModifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
-                    } else IconButton(onClick = { snackbarScope.launch { drawer.open() } }) {
-                        Icon(Icons.Filled.Menu, stringResource(R.string.home_open_menu))
-                    }
+                topBar = {
+                    TopAppBar(
+                        navigationIcon = {
+                            if (onBack != null) {
+                                IconButton(onClick = onBack) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
+                                }
+                            } else {
+                                IconButton(onClick = { snackbarScope.launch { drawer.open() } }) {
+                                    Icon(Icons.Filled.Menu, stringResource(R.string.home_open_menu))
+                                }
+                            }
+                        },
+                        title = { Text(stringResource(R.string.books_title), style = MaterialTheme.typography.titleLarge) },
+                        actions = {
+                            IconButton(onClick = onNavigateBackup) {
+                                Icon(Icons.Outlined.ImportExport, stringResource(R.string.backup_title))
+                            }
+                        },
+                    )
                 },
-                title = { Text(stringResource(R.string.books_title), style = MaterialTheme.typography.titleLarge) },
-                actions = {
-                    IconButton(onClick = onNavigateBackup) {
-                        Icon(Icons.Outlined.ImportExport, stringResource(R.string.backup_title))
-                    }
+                // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
+                floatingActionButton = {
+                    if (fabActions.isNotEmpty()) Spacer(Modifier.size(56.dp))
                 },
-            )
-        },
-        // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
-        floatingActionButton = {
-            if (fabActions.isNotEmpty()) Spacer(Modifier.size(56.dp))
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            if (!catalog.catalogLoaded) {
-                CatalogUnavailable(
-                    issue = catalog.catalogIssue,
-                    onRetry = onRetry,
-                )
-            } else {
-                val issue = catalog.catalogIssue
-                if (issue != null) {
-                    CatalogIssueBanner(issue, onRetry)
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    if (!catalog.catalogLoaded) {
+                        CatalogUnavailable(
+                            issue = catalog.catalogIssue,
+                            onRetry = onRetry,
+                        )
+                    } else {
+                        val issue = catalog.catalogIssue
+                        if (issue != null) {
+                            CatalogIssueBanner(issue, onRetry)
+                        }
+                        BooksCatalog(
+                            catalog = catalog,
+                            onCreateBook = onCreateBook,
+                            onNavigateBackup = onNavigateBackup,
+                            onOpenBook = onOpenBook,
+                            onShowActions = { actionsTarget = it },
+                            onRestoreFromTrash = { restoreTarget = it },
+                            listState = booksListState,
+                        )
+                    }
                 }
-                BooksCatalog(
-                    catalog = catalog,
-                    onCreateBook = onCreateBook,
-                    onNavigateBackup = onNavigateBackup,
-                    onOpenBook = onOpenBook,
-                    onShowActions = { actionsTarget = it },
-                    onRestoreFromTrash = { restoreTarget = it },
-                    listState = booksListState,
-                )
             }
         }
-    }
-    }
     }
     if (onBack != null) {
         content()

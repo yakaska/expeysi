@@ -18,14 +18,13 @@ internal fun historyEntryMatches(entry: DebtEventSummary, catalog: BookCatalog, 
 }
 
 /** Суммы распределений найденных записей по тем же правилам, что и в отчёте. */
-internal fun Iterable<DebtEventSummary>.allocationTotals(): List<CategoryTotal> =
-    flatMap { it.categoryAllocations }
-        .groupBy { Triple(it.categoryId, it.direction, it.currency) }
-        .map { (key, rows) ->
-            CategoryTotal(
-                categoryId = key.first,
-                direction = key.second,
-                currency = key.third,
-                total = rows.sumOf { it.amountMinor },
-            )
-        }
+internal fun Iterable<DebtEventSummary>.allocationTotals(): List<CategoryTotal> = flatMap { it.categoryAllocations }
+    .groupBy { Triple(it.categoryId, it.direction, it.currency) }
+    .map { (key, rows) ->
+        CategoryTotal(
+            categoryId = key.first,
+            direction = key.second,
+            currency = key.third,
+            total = rows.sumOf { it.amountMinor },
+        )
+    }

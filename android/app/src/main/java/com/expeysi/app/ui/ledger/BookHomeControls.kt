@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -76,8 +76,10 @@ internal fun BookTopBar(
             AnimatedContent(
                 targetState = searchActive,
                 transitionSpec = {
-                    (fadeIn(ExpeysiMotion.enter(if (targetState) 200 else 150)) togetherWith
-                        fadeOut(ExpeysiMotion.exit(150))).using(null)
+                    (
+                        fadeIn(ExpeysiMotion.enter(if (targetState) 200 else 150)) togetherWith
+                            fadeOut(ExpeysiMotion.exit(150))
+                        ).using(null)
                 },
                 label = "HistorySearch",
             ) { searching ->
@@ -139,8 +141,11 @@ internal fun BookTopBar(
             ) {
                 if (closingSearch) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
-                } else if (home) Icon(Icons.Filled.Menu, stringResource(R.string.home_open_menu))
-                else Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
+                } else if (home) {
+                    Icon(Icons.Filled.Menu, stringResource(R.string.home_open_menu))
+                } else {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
+                }
             }
         },
         actions = {
@@ -150,14 +155,18 @@ internal fun BookTopBar(
                 }
             }
             if (!searchActive) {
-                if (home) IconButton(onClick = onHistory) {
-                    Icon(Icons.Filled.History, stringResource(R.string.home_transaction_history))
+                if (home) {
+                    IconButton(onClick = onHistory) {
+                        Icon(Icons.Filled.History, stringResource(R.string.home_transaction_history))
+                    }
                 }
-                if (onCounterparties != null) IconButton(onClick = onCounterparties) {
-                    Icon(
-                        Icons.Outlined.People,
-                        contentDescription = stringResource(R.string.debts_open_counterparties_cd),
-                    )
+                if (onCounterparties != null) {
+                    IconButton(onClick = onCounterparties) {
+                        Icon(
+                            Icons.Outlined.People,
+                            contentDescription = stringResource(R.string.debts_open_counterparties_cd),
+                        )
+                    }
                 }
                 if (currencyCode != null) {
                     ReportCurrencyChip(
@@ -166,18 +175,20 @@ internal fun BookTopBar(
                         onCurrency = onCurrency,
                     )
                 }
-                if (onSearchOpen != null) IconButton(
-                    onClick = {
-                        focusOnOpen = onSearchQueryChange != null
-                        onSearchOpen()
-                    },
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (searchCount > 0) Badge { Text(searchCount.toString()) }
+                if (onSearchOpen != null) {
+                    IconButton(
+                        onClick = {
+                            focusOnOpen = onSearchQueryChange != null
+                            onSearchOpen()
                         },
                     ) {
-                        Icon(Icons.Filled.Search, stringResource(R.string.common_search))
+                        BadgedBox(
+                            badge = {
+                                if (searchCount > 0) Badge { Text(searchCount.toString()) }
+                            },
+                        ) {
+                            Icon(Icons.Filled.Search, stringResource(R.string.common_search))
+                        }
                     }
                 }
                 // Контекстные действия текущего экрана (например, смещение долгов).

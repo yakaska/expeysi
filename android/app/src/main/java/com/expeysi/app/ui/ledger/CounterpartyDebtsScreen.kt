@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NorthEast
@@ -91,24 +90,22 @@ import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.LedgerMoney
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 /** Знак суммы: плюс для положительной, минус даёт сам форматтер. */
-private fun signedMoneyText(amountMinor: Long, currency: String, locale: Locale): String =
-    if (amountMinor > 0L) {
-        "+" + MoneyText.money(amountMinor, currency, locale)
-    } else {
-        MoneyText.money(amountMinor, currency, locale)
-    }
+private fun signedMoneyText(amountMinor: Long, currency: String, locale: Locale): String = if (amountMinor > 0L) {
+    "+" + MoneyText.money(amountMinor, currency, locale)
+} else {
+    MoneyText.money(amountMinor, currency, locale)
+}
 
 /** Ключи раскрытых агрегатов храним строкой: Set не переживает сохранение состояния. */
-private fun parseExpandedAggregates(text: String): Set<String> =
-    if (text.isEmpty()) emptySet() else text.split('\u001F').toSet()
+private fun parseExpandedAggregates(text: String): Set<String> = if (text.isEmpty()) emptySet() else text.split('\u001F').toSet()
 
 private fun toggleExpandedAggregate(text: String, key: String): String {
     val keys = parseExpandedAggregates(text).toMutableSet()
@@ -731,9 +728,9 @@ private fun CounterpartyDirectionAmount(
     ) {
         Icon(
             imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(16.dp),
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(
@@ -968,68 +965,70 @@ private fun CounterpartyAggregateRow(
                 )
             }
         }
-    } else Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = arrow,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = directionText,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = arrow,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = directionText,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                if (countLabel != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = countLabel,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        letterSpacing = 0.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            if (countLabel != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = countLabel,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Spacer(Modifier.width(12.dp))
+            FinanceAutoSizeMoneyText(
+                text = amountText,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxFontSize = 16.sp,
+                minFontSize = 9.sp,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.85f),
+                lineHeightRatio = 22f / 16f,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = chevronIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = chevronModifier,
+            )
         }
-        Spacer(Modifier.width(12.dp))
-        FinanceAutoSizeMoneyText(
-            text = amountText,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 16.sp,
-            minFontSize = 9.sp,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.85f),
-            lineHeightRatio = 22f / 16f,
-        )
-        Spacer(Modifier.width(4.dp))
-        Icon(
-            imageVector = chevronIcon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = chevronModifier,
-        )
     }
 }
 

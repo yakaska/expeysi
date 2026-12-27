@@ -98,24 +98,32 @@ internal fun AccountsTab(
         // у активного удаление зависит от модели.
         val actions = buildList {
             if (account.archived) {
-                add(GroupSheetAction(stringResource(R.string.common_restore)) {
-                    actionsTarget = null
-                    onRestore(account.id)
-                })
-            } else {
-                add(GroupSheetAction(stringResource(R.string.common_edit)) {
-                    actionsTarget = null
-                    onEdit(account.id)
-                })
-                add(GroupSheetAction(stringResource(R.string.common_archive)) {
-                    actionsTarget = null
-                    archiveTarget = account
-                })
-                if (account.canDelete) {
-                    add(GroupSheetAction(stringResource(R.string.common_delete)) {
+                add(
+                    GroupSheetAction(stringResource(R.string.common_restore)) {
                         actionsTarget = null
-                        deleteTarget = account
-                    })
+                        onRestore(account.id)
+                    },
+                )
+            } else {
+                add(
+                    GroupSheetAction(stringResource(R.string.common_edit)) {
+                        actionsTarget = null
+                        onEdit(account.id)
+                    },
+                )
+                add(
+                    GroupSheetAction(stringResource(R.string.common_archive)) {
+                        actionsTarget = null
+                        archiveTarget = account
+                    },
+                )
+                if (account.canDelete) {
+                    add(
+                        GroupSheetAction(stringResource(R.string.common_delete)) {
+                            actionsTarget = null
+                            deleteTarget = account
+                        },
+                    )
                 }
             }
         }
@@ -332,26 +340,34 @@ internal fun CategoriesTab(
         // Набор действий прежний: системная категория не архивируется, использованная — не удаляется.
         val actions = buildList {
             if (category.archived) {
-                add(GroupSheetAction(stringResource(R.string.common_restore)) {
-                    actionsTarget = null
-                    onRestore(category.id)
-                })
-            } else {
-                add(GroupSheetAction(stringResource(R.string.common_edit)) {
-                    actionsTarget = null
-                    onEdit(category.id)
-                })
-                if (category.canArchive) {
-                    add(GroupSheetAction(stringResource(R.string.common_archive)) {
+                add(
+                    GroupSheetAction(stringResource(R.string.common_restore)) {
                         actionsTarget = null
-                        archiveTarget = category
-                    })
+                        onRestore(category.id)
+                    },
+                )
+            } else {
+                add(
+                    GroupSheetAction(stringResource(R.string.common_edit)) {
+                        actionsTarget = null
+                        onEdit(category.id)
+                    },
+                )
+                if (category.canArchive) {
+                    add(
+                        GroupSheetAction(stringResource(R.string.common_archive)) {
+                            actionsTarget = null
+                            archiveTarget = category
+                        },
+                    )
                 }
                 if (category.canDelete) {
-                    add(GroupSheetAction(stringResource(R.string.common_delete)) {
-                        actionsTarget = null
-                        deleteTarget = category
-                    })
+                    add(
+                        GroupSheetAction(stringResource(R.string.common_delete)) {
+                            actionsTarget = null
+                            deleteTarget = category
+                        },
+                    )
                 }
             }
         }

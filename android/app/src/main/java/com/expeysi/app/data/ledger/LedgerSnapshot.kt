@@ -12,7 +12,6 @@ import com.expeysi.core.backup.Debt
 import com.expeysi.core.backup.Event
 import com.expeysi.core.backup.Movement
 import com.expeysi.core.backup.Party
-import com.expeysi.core.backup.Revision as BackupRevision
 import com.expeysi.sync.Kind
 import com.expeysi.sync.LedgerSync
 import com.expeysi.sync.Stream
@@ -21,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import java.io.OutputStream
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
+import com.expeysi.core.backup.Revision as BackupRevision
 
 internal enum class SnapshotIssue { INCOMPLETE, PENDING, CATALOG_CHANGED }
 
@@ -33,28 +33,27 @@ internal class LedgerSnapshot(
     private val dao = database.dao()
 
     // Только временный локальный поток. Публикация документа и проверка файла идут после транзакции.
-    suspend fun write(output: OutputStream, appVersion: String): BackupManifest =
-        sync.withFamilySnapshot(
-            books = { database.withTransaction { liveBooks().map { it.id } } },
-        ) { refreshed ->
-            database.withTransaction {
-                val context = currentCoroutineContext()
-                val books = liveBooks()
-                if (books.map { it.id } != refreshed) throw SnapshotUnavailable(SnapshotIssue.CATALOG_CHANGED)
-                checkComplete(Stream(Kind.BOOK))
-                if (dao.pendingBook(1).isNotEmpty()) throw SnapshotUnavailable(SnapshotIssue.PENDING)
-                for (book in books) {
-                    context.ensureActive()
-                    checkBook(book.id)
-                }
-                val createdAt = System.currentTimeMillis()
-                val data = books.asSequence().map {
-                    context.ensureActive()
-                    ledger(it, context)
-                }
-                BackupCodec.write(output, createdAt, appVersion, data).also { context.ensureActive() }
+    suspend fun write(output: OutputStream, appVersion: String): BackupManifest = sync.withFamilySnapshot(
+        books = { database.withTransaction { liveBooks().map { it.id } } },
+    ) { refreshed ->
+        database.withTransaction {
+            val context = currentCoroutineContext()
+            val books = liveBooks()
+            if (books.map { it.id } != refreshed) throw SnapshotUnavailable(SnapshotIssue.CATALOG_CHANGED)
+            checkComplete(Stream(Kind.BOOK))
+            if (dao.pendingBook(1).isNotEmpty()) throw SnapshotUnavailable(SnapshotIssue.PENDING)
+            for (book in books) {
+                context.ensureActive()
+                checkBook(book.id)
             }
+            val createdAt = System.currentTimeMillis()
+            val data = books.asSequence().map {
+                context.ensureActive()
+                ledger(it, context)
+            }
+            BackupCodec.write(output, createdAt, appVersion, data).also { context.ensureActive() }
         }
+    }
 
     private fun liveBooks() = (dao.books() + dao.books(archived = true)).sortedBy { it.id }
 

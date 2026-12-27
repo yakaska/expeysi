@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -44,7 +43,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
@@ -425,6 +423,7 @@ fun HomeContent(
         )
     }
 }
+
 @Composable
 private fun compactFormatter(): (Long) -> String {
     val million = stringResource(R.string.money_suffix_million)
@@ -448,7 +447,10 @@ private fun HeroCard(
         selectedBalance?.let { balanceChipText(it.name, it.currencyCode) },
         listOf(HomeTotal(stringResource(R.string.accounts_balance_row, Money.formatAuto(totalBalanceMinor), currencySymbol), totalBalanceMinor < 0)),
         accounts.map { (a, amount) -> HomeAccount(a.id, a.name, a.iconKey, a.colorKey, format(amount), amount < 0) },
-        onAccountClick, onAddAccountClick, onBalanceSwitcherClick, modifier,
+        onAccountClick,
+        onAddAccountClick,
+        onBalanceSwitcherClick,
+        modifier,
     )
 }
 
@@ -467,8 +469,16 @@ private fun PeriodSummaryCard(
         7 -> weekMinor
         else -> monthMinor
     }
-    PeriodSummary(income.selected(), expense.selected(), periodDays, onSelectPeriod, currencySymbol,
-        { onClick(if (it) TxType.INCOME else TxType.EXPENSE, periodDays) }, compactFormatter(), modifier)
+    PeriodSummary(
+        income.selected(),
+        expense.selected(),
+        periodDays,
+        onSelectPeriod,
+        currencySymbol,
+        { onClick(if (it) TxType.INCOME else TxType.EXPENSE, periodDays) },
+        compactFormatter(),
+        modifier,
+    )
 }
 
 @Composable
@@ -479,7 +489,9 @@ private fun TopExpensesCard(
 ) {
     ExpenseRanking(
         categories.map { HomeExpense(it.categoryId, categoryDisplayName(it.categoryId, it.name), it.iconKey, it.colorKey, it.amountMinor, it.operationCount) },
-        compactFormatter(), onAnalysisClick = onAnalysisClick, modifier = modifier,
+        compactFormatter(),
+        onAnalysisClick = onAnalysisClick,
+        modifier = modifier,
     )
 }
 
@@ -494,9 +506,11 @@ internal fun homeFabVisibleAfterScroll(
 ): Boolean = when {
     !scrolling -> wasVisible || currentIndex == 0 && currentOffset == 0
     currentIndex > previousIndex ||
-        currentIndex == previousIndex && currentOffset > previousOffset -> false
+        currentIndex == previousIndex &&
+        currentOffset > previousOffset -> false
     currentIndex < previousIndex ||
-        currentIndex == previousIndex && currentOffset < previousOffset -> true
+        currentIndex == previousIndex &&
+        currentOffset < previousOffset -> true
     else -> wasVisible
 }
 

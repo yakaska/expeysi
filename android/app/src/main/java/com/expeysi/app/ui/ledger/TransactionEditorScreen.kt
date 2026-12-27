@@ -3,8 +3,6 @@ package com.expeysi.app.ui.ledger
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -90,7 +88,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 
@@ -116,8 +113,7 @@ private val ExpensePartsSaver = listSaver<SnapshotStateList<ExpensePart>, String
 
 private fun currencySymbol(code: String): String = CurrencyLabels.symbolOrCode(code)
 
-private fun parsePositiveMinor(text: String, currency: String): Long? =
-    (parseOperationMoney(text, currency) as? OperationParseResult.Value)?.minor?.takeIf { it > 0L }
+private fun parsePositiveMinor(text: String, currency: String): Long? = (parseOperationMoney(text, currency) as? OperationParseResult.Value)?.minor?.takeIf { it > 0L }
 
 private fun parseFeeMinor(text: String, currency: String): Long? {
     if (text.isBlank()) return 0L
@@ -264,9 +260,12 @@ fun TransactionEditorScreen(
     val initialTargetCurrency = accounts.firstOrNull { it.id == initialCredit?.accountId }?.currency.orEmpty()
     val initialQuote = if (
         editingEvent?.type == EventType.TRANSFER &&
-        initialSourceMinor != null && initialTargetMinor != null &&
-        initialSourceMinor > 0L && initialTargetMinor > 0L &&
-        initialSourceCurrency.isNotEmpty() && initialTargetCurrency.isNotEmpty() &&
+        initialSourceMinor != null &&
+        initialTargetMinor != null &&
+        initialSourceMinor > 0L &&
+        initialTargetMinor > 0L &&
+        initialSourceCurrency.isNotEmpty() &&
+        initialTargetCurrency.isNotEmpty() &&
         initialSourceCurrency != initialTargetCurrency
     ) {
         preferredQuote(initialSourceMinor, initialTargetMinor)
@@ -275,9 +274,12 @@ fun TransactionEditorScreen(
     }
     val initialRateText = if (
         editingEvent?.type == EventType.TRANSFER &&
-        initialSourceMinor != null && initialTargetMinor != null &&
-        initialSourceMinor > 0L && initialTargetMinor > 0L &&
-        initialSourceCurrency.isNotEmpty() && initialTargetCurrency.isNotEmpty() &&
+        initialSourceMinor != null &&
+        initialTargetMinor != null &&
+        initialSourceMinor > 0L &&
+        initialTargetMinor > 0L &&
+        initialSourceCurrency.isNotEmpty() &&
+        initialTargetCurrency.isNotEmpty() &&
         initialSourceCurrency != initialTargetCurrency
     ) {
         runCatching {
@@ -768,19 +770,23 @@ fun TransactionEditorScreen(
     val partsParsed = selectedAccount?.let { account ->
         parts.map { parsePositiveMinor(it.amountText, account.currency) }
     }
-    val partsValid = splitMode && parts.isNotEmpty() &&
+    val partsValid = splitMode &&
+        parts.isNotEmpty() &&
         parts.all { part -> expenseCategories.any { it.id.toString() == part.categoryId } } &&
-        partsParsed != null && partsParsed.all { it != null } &&
+        partsParsed != null &&
+        partsParsed.all { it != null } &&
         partsParsed.filterNotNull().sum() == parsePositiveMinor(amountText, selectedAccount.currency)
     val regularValid = selectedAccount != null &&
         parsePositiveMinor(amountText, selectedAccount.currency) != null &&
-        (if (isIncome) {
-            singleCategory != null
-        } else if (splitMode) {
-            partsValid
-        } else {
-            singleCategory != null
-        })
+        (
+            if (isIncome) {
+                singleCategory != null
+            } else if (splitMode) {
+                partsValid
+            } else {
+                singleCategory != null
+            }
+            )
 
     val sourceMinorForSave = selectedFromAccount?.let { parsePositiveMinor(sourceText, it.currency) }
     val targetMinorForSave = selectedToAccount?.let { account ->
@@ -810,12 +816,15 @@ fun TransactionEditorScreen(
         selectedToAccount != null &&
         selectedFromAccount.id != selectedToAccount.id &&
         sourceMinorForSave != null &&
-        targetMinorForSave != null && targetMinorForSave > 0L &&
-        sourceFeeForSave != null && targetFeeForSave != null &&
+        targetMinorForSave != null &&
+        targetMinorForSave > 0L &&
+        sourceFeeForSave != null &&
+        targetFeeForSave != null &&
         targetFeeForSave < targetMinorForSave &&
         crossRateValid
 
-    val canSave = !busy && note.codePointCount(0, note.length) <= 500 &&
+    val canSave = !busy &&
+        note.codePointCount(0, note.length) <= 500 &&
         if (isTransfer) transferValid else regularValid
 
     fun saveRegular() {
@@ -1018,7 +1027,9 @@ fun TransactionEditorScreen(
     val selectedToSubtitle = selectedToAccount?.let {
         stringResource(R.string.add_transfer_account_subtitle, it.currency, homeNumber(it.balanceMinor, it.currency))
     }
-    val preferredMissing = !editing && preferredCurrency != null && activeAccounts.isNotEmpty() &&
+    val preferredMissing = !editing &&
+        preferredCurrency != null &&
+        activeAccounts.isNotEmpty() &&
         activeAccounts.none { it.currency == preferredCurrency }
 
     val rateLabels = if (quote == Quote.SOURCE_PER_TARGET) {
@@ -1166,8 +1177,12 @@ fun TransactionEditorScreen(
 
     if (showCategorySheet) {
         val pickerIndex = categoryPickerTarget
-        val sheetSelected = if (pickerIndex == null) singleCategory?.id else parts.getOrNull(pickerIndex)?.categoryId?.let {
-            runCatching { UUID.fromString(it) }.getOrNull()
+        val sheetSelected = if (pickerIndex == null) {
+            singleCategory?.id
+        } else {
+            parts.getOrNull(pickerIndex)?.categoryId?.let {
+                runCatching { UUID.fromString(it) }.getOrNull()
+            }
         }
         LedgerCategorySheet(
             title = stringResource(if (isIncome) R.string.add_category_income else R.string.add_category_expense),
@@ -1339,7 +1354,7 @@ fun TransactionEditorScreen(
                                         scope.launch {
                                             swapProgress.animateTo(
                                                 1f,
-                                                ExpeysiMotion.standard(ExpeysiMotion.NavigationMs),
+                                                ExpeysiMotion.standard(ExpeysiMotion.NAVIGATION_MS),
                                             )
                                             swapTransferAccounts()
                                             swapProgress.snapTo(0f)
@@ -1405,7 +1420,8 @@ fun TransactionEditorScreen(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        if (selectedFromAccount != null && selectedToAccount != null &&
+                        if (selectedFromAccount != null &&
+                            selectedToAccount != null &&
                             selectedFromAccount.id == selectedToAccount.id
                         ) {
                             Text(
@@ -1626,7 +1642,10 @@ fun TransactionEditorScreen(
                             if (feeVisible) {
                                 LedgerMoneyTextField(
                                     value = sourceFeeText,
-                                    onValueChange = { sourceFeeText = it; clearErrors() },
+                                    onValueChange = {
+                                        sourceFeeText = it
+                                        clearErrors()
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .focusRequester(sourceFeeFocus)
@@ -1641,7 +1660,10 @@ fun TransactionEditorScreen(
                                 )
                                 LedgerMoneyTextField(
                                     value = targetFeeText,
-                                    onValueChange = { targetFeeText = it; clearErrors() },
+                                    onValueChange = {
+                                        targetFeeText = it
+                                        clearErrors()
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .focusRequester(targetFeeFocus),

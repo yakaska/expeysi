@@ -1,11 +1,11 @@
 package com.expeysi.app.ui.ledger
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -53,10 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,27 +62,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.common.CurrencyLabels
-import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.common.RuDates
 import com.expeysi.app.ui.motion.AnimatedFinancialAmount
 import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
@@ -169,7 +164,7 @@ internal fun DebtsScreen(
             shownDirection = filter.direction
         }
         if (resultsAlpha.value < 1f) {
-            resultsAlpha.animateTo(1f, ExpeysiMotion.enter(ExpeysiMotion.FadeThroughMs - 90))
+            resultsAlpha.animateTo(1f, ExpeysiMotion.enter(ExpeysiMotion.FADE_THROUGH_MS - 90))
         }
     }
     val shownFilter = filter.copy(direction = shownDirection)
@@ -413,7 +408,7 @@ internal fun DebtsScreen(
                             } else {
                                 Modifier.padding(top = ExpeysiSpacing.CardGroupGap)
                             }
-                        ).then(motionAnimateItem(itemsReady)).then(resultsMotion),
+                            ).then(motionAnimateItem(itemsReady)).then(resultsMotion),
                     )
                 }
             }
@@ -1042,8 +1037,11 @@ private fun singleDirectionSubtitle(section: DebtCurrencySection): String {
     val parts = buildList {
         add(
             stringResource(
-                if (section.receivableMinor > 0L) R.string.debt_direction_receivable
-                else R.string.debt_direction_payable,
+                if (section.receivableMinor > 0L) {
+                    R.string.debt_direction_receivable
+                } else {
+                    R.string.debt_direction_payable
+                },
             ),
         )
         if (section.debtCount > 1) {
@@ -1486,8 +1484,11 @@ internal fun DebtSelectionSheetContent(
         )
         Text(
             text = stringResource(
-                if (direction == DebtSide.RECEIVABLE) R.string.debts_select_receive_hint
-                else R.string.debts_select_return_hint,
+                if (direction == DebtSide.RECEIVABLE) {
+                    R.string.debts_select_receive_hint
+                } else {
+                    R.string.debts_select_return_hint
+                },
             ),
             fontSize = 13.sp,
             lineHeight = 18.sp,
@@ -1527,12 +1528,12 @@ internal fun DebtSelectionSheetContent(
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-            CounterpartyAvatar(
-                name = party?.name.orEmpty(),
-                type = party?.type,
-                size = 36.dp,
-                seed = debt.partyId,
-            )
+                        CounterpartyAvatar(
+                            name = party?.name.orEmpty(),
+                            type = party?.type,
+                            size = 36.dp,
+                            seed = debt.partyId,
+                        )
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

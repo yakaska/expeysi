@@ -1460,7 +1460,7 @@ private fun RepaymentProgressIndicator(
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress.coerceIn(0f, 1f),
-        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.AmountMs),
+        animationSpec = ExpeysiMotion.standard(ExpeysiMotion.AMOUNT_MS),
         label = "repaymentProgress",
     )
     LinearProgressIndicator(

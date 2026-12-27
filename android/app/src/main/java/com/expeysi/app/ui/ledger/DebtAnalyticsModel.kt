@@ -53,8 +53,7 @@ data class DebtAnalyticsSnapshot(
     val netMinor: Long get() = receivableMinor - payableMinor
     val grossMinor: Long get() = receivableMinor + payableMinor
 
-    fun shares(direction: DebtSide): List<DebtCounterpartyShare> =
-        if (direction == DebtSide.RECEIVABLE) receivableShares else payableShares
+    fun shares(direction: DebtSide): List<DebtCounterpartyShare> = if (direction == DebtSide.RECEIVABLE) receivableShares else payableShares
 }
 
 /**

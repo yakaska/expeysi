@@ -127,7 +127,7 @@ fun DebtFormScreen(
     // Выбор контрагента не подставляем автоматически: пустая форма должна просить выбрать его.
     val initialPartyId = debt?.partyId?.toString() ?: preferredParty?.toString().orEmpty()
     val initialCurrency = debt?.currency ?: preselectedCurrency ?: preferredAccount?.currency
-    ?: activeAccounts.firstOrNull()?.currency ?: "RUB"
+        ?: activeAccounts.firstOrNull()?.currency ?: "RUB"
     val initialSide = debt?.originalSide ?: initiallySide ?: DebtSide.RECEIVABLE
     var partyId by rememberSaveable(debt?.id) { mutableStateOf(initialPartyId) }
     var accountId by rememberSaveable(debt?.id) { mutableStateOf(preferredAccount?.id?.toString().orEmpty()) }
@@ -279,14 +279,15 @@ fun DebtFormScreen(
         }
     }
 
-    val canSave = !busy && if (editing) {
-        note.codePointCount(0, note.length) <= 500
-    } else {
-        val partyOk = selectedParty?.archived == false
-        val amountOk = isPositiveAmount(amountText, currency)
-        val paymentOk = !crossCurrencyPayment || isPositiveAmount(paymentText, selectedAccount?.currency.orEmpty())
-        partyOk && amountOk && paymentOk && note.codePointCount(0, note.length) <= 500
-    }
+    val canSave = !busy &&
+        if (editing) {
+            note.codePointCount(0, note.length) <= 500
+        } else {
+            val partyOk = selectedParty?.archived == false
+            val amountOk = isPositiveAmount(amountText, currency)
+            val paymentOk = !crossCurrencyPayment || isPositiveAmount(paymentText, selectedAccount?.currency.orEmpty())
+            partyOk && amountOk && paymentOk && note.codePointCount(0, note.length) <= 500
+        }
 
     if (showCalculator) {
         val calculatorValue = if (calculatorTarget == CALCULATOR_PAYMENT) paymentText else amountText

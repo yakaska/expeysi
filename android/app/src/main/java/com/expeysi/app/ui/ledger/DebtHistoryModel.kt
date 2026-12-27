@@ -289,16 +289,14 @@ private val OPENING_DEBT_TYPES = setOf(
     EventType.DEBT_BORROW,
 )
 
-private fun matchesCategory(kind: DebtHistoryEventKind, category: DebtHistoryCategory): Boolean =
-    when (category) {
-        DebtHistoryCategory.ALL -> true
-        DebtHistoryCategory.REPAYMENT -> kind == DebtHistoryEventKind.REPAYMENT
-        DebtHistoryCategory.OFFSET -> kind == DebtHistoryEventKind.OFFSET
-        DebtHistoryCategory.WRITE_OFF -> kind == DebtHistoryEventKind.WRITE_OFF
-    }
+private fun matchesCategory(kind: DebtHistoryEventKind, category: DebtHistoryCategory): Boolean = when (category) {
+    DebtHistoryCategory.ALL -> true
+    DebtHistoryCategory.REPAYMENT -> kind == DebtHistoryEventKind.REPAYMENT
+    DebtHistoryCategory.OFFSET -> kind == DebtHistoryEventKind.OFFSET
+    DebtHistoryCategory.WRITE_OFF -> kind == DebtHistoryEventKind.WRITE_OFF
+}
 
-private fun historyOrder(): Comparator<DebtHistoryItem> =
-    compareByDescending<DebtHistoryItem> { it.dateMillis }.thenByDescending { it.eventId.toString() }
+private fun historyOrder(): Comparator<DebtHistoryItem> = compareByDescending<DebtHistoryItem> { it.dateMillis }.thenByDescending { it.eventId.toString() }
 
 private fun totalAmountsByCurrency(movements: List<DebtHistoryMovement>): List<DebtHistoryCurrencyAmount> {
     val totals = LinkedHashMap<String, Long>()

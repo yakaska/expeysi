@@ -417,11 +417,10 @@ class TransfersReportModelTest {
         fun overlaps(
             first: TransferSankeyLabelPlacement,
             second: TransferSankeyLabelPlacement,
-        ): Boolean =
-            first.left < second.left + second.width &&
-                second.left < first.left + first.width &&
-                first.top < second.top + second.height &&
-                second.top < first.top + first.height
+        ): Boolean = first.left < second.left + second.width &&
+            second.left < first.left + first.width &&
+            first.top < second.top + second.height &&
+            second.top < first.top + first.height
         fun place(selectedFlowId: String? = null) = placeTransferSankeyLabels(
             layout = layout,
             labelWidth = 96f,

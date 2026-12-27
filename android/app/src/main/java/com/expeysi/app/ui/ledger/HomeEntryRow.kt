@@ -47,12 +47,11 @@ internal fun homeNumber(value: Long, code: String): String = MoneyText.number(va
 internal fun homeMoney(value: Long, code: String): String = MoneyText.money(value, code)
 
 @Composable
-internal fun ledgerDayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String =
-    when (date) {
-        today -> stringResource(R.string.home_today)
-        today.minusDays(1) -> stringResource(R.string.home_yesterday)
-        else -> date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "d MMMM" else "d MMMM yyyy"))
-    }
+internal fun ledgerDayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> stringResource(R.string.home_today)
+    today.minusDays(1) -> stringResource(R.string.home_yesterday)
+    else -> date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "d MMMM" else "d MMMM yyyy"))
+}
 
 internal fun ledgerDayNetText(totals: List<CategoryTotal>): String? {
     val amounts = totals.amounts()
@@ -198,14 +197,16 @@ internal fun HomeEntryRow(
                         )
                     }
                 }
-            } else for (move in entry.accountMovements) {
-                val amount = homeMoney(move.amountMinor, move.currency)
-                Text(
-                    if (move.amountMinor > 0) stringResource(R.string.operations_amount_income, amount) else amount,
-                    style = MaterialTheme.typography.titleMedium,
-                    // Долги и переводы нейтральны: зелёный только у обычных приходов.
-                    color = if (move.amountMinor > 0 && !transfer && debtIncoming == null) LocalFinanceColors.current.income else MaterialTheme.colorScheme.onSurface,
-                )
+            } else {
+                for (move in entry.accountMovements) {
+                    val amount = homeMoney(move.amountMinor, move.currency)
+                    Text(
+                        if (move.amountMinor > 0) stringResource(R.string.operations_amount_income, amount) else amount,
+                        style = MaterialTheme.typography.titleMedium,
+                        // Долги и переводы нейтральны: зелёный только у обычных приходов.
+                        color = if (move.amountMinor > 0 && !transfer && debtIncoming == null) LocalFinanceColors.current.income else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
             if (!categoryOnly && entry.accountMovements.isEmpty()) {
                 entry.debtMovements.forEach { Text(homeMoney(it.amountMinor, it.currency), style = MaterialTheme.typography.titleMedium) }

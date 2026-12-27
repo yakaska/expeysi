@@ -29,8 +29,7 @@ private fun previewMoney(units: Long): Long = units * PREVIEW_MINOR_PER_UNIT
 
 private fun previewUuid(index: Int): UUID = UUID(0x4D455448L, index.toLong())
 
-private fun previewOpening(day: Int, month: Int = 11): Long =
-    LocalDate.of(2026, month, day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+private fun previewOpening(day: Int, month: Int = 11): Long = LocalDate.of(2026, month, day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
 private fun previewDue(day: Int, month: Int = 12): Long = LocalDate.of(2026, month, day).toEpochDay()
 
@@ -67,7 +66,13 @@ private fun previewDebt(
     title = title,
     dueDate = dueDay?.let { previewDue(it) },
     note = "",
-    balanceMinor = if (closed) 0L else if (side == DebtSide.RECEIVABLE) previewMoney(units) else -previewMoney(units),
+    balanceMinor = if (closed) {
+        0L
+    } else if (side == DebtSide.RECEIVABLE) {
+        previewMoney(units)
+    } else {
+        -previewMoney(units)
+    },
     partial = partial && !closed,
     overdue = overdue && !closed,
     closed = closed,
@@ -118,8 +123,7 @@ private fun previewZeroNet(): Pair<List<PartySummary>, List<DebtSummary>> {
     return parties to debts
 }
 
-private fun previewNoDebts(): Pair<List<PartySummary>, List<DebtSummary>> =
-    listOf(previewMaria, previewIgor, previewOrg) to emptyList()
+private fun previewNoDebts(): Pair<List<PartySummary>, List<DebtSummary>> = listOf(previewMaria, previewIgor, previewOrg) to emptyList()
 
 private fun previewLargeSums(): Pair<List<PartySummary>, List<DebtSummary>> {
     val parties = listOf(previewLongName, previewLongOrg)

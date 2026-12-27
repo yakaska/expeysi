@@ -108,7 +108,7 @@ internal fun AnalysisDonut(
             fadeProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = ExpeysiMotion.FadeThroughMs,
+                    durationMillis = ExpeysiMotion.FADE_THROUGH_MS,
                     easing = LinearEasing,
                 ),
             )
@@ -124,7 +124,7 @@ internal fun AnalysisDonut(
             progress.snapTo(0f)
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+                animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
             )
         }
     }
@@ -203,7 +203,7 @@ internal fun AnalysisDonut(
                 val radius = min(size.width, size.height) / 2f
                 val innerRadius = radius - strokePx / 2f
                 if (fadeProgress.value < 1f) {
-                    val exitFraction = 90f / ExpeysiMotion.FadeThroughMs
+                    val exitFraction = 90f / ExpeysiMotion.FADE_THROUGH_MS
                     val p = fadeProgress.value
                     val outAlpha = (1f - p / exitFraction).coerceIn(0f, 1f)
                     val inAlpha = ((p - exitFraction) / (1f - exitFraction)).coerceIn(0f, 1f)
@@ -222,7 +222,7 @@ internal fun AnalysisDonut(
             }
             Crossfade(
                 targetState = centerLabel,
-                animationSpec = ExpeysiMotion.standard(ExpeysiMotion.ChartMs),
+                animationSpec = ExpeysiMotion.standard(ExpeysiMotion.CHART_MS),
                 label = "donutCenterLabel",
             ) { label ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

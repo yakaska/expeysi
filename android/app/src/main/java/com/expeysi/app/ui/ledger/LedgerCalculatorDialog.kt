@@ -60,7 +60,7 @@ internal class LedgerCalculator {
         }
         val dot = display.indexOf('.')
         if (dot >= 0) {
-            if (display.length - dot - 1 >= LedgerMoneyDigits) return
+            if (display.length - dot - 1 >= LEDGER_MONEY_DIGITS) return
             display += digit
         } else {
             val integerDigits = display.removePrefix("-").length
@@ -177,18 +177,18 @@ internal class LedgerCalculator {
                     display = ERROR
                     return false
                 }
-                left.divide(right, LedgerMoneyDigits, RoundingMode.HALF_EVEN)
+                left.divide(right, LEDGER_MONEY_DIGITS, RoundingMode.HALF_EVEN)
             }
             else -> return false
         }
-        val rounded = raw.setScale(LedgerMoneyDigits, RoundingMode.HALF_EVEN)
+        val rounded = raw.setScale(LEDGER_MONEY_DIGITS, RoundingMode.HALF_EVEN)
         accumulator = rounded
         display = format(rounded)
         return true
     }
 
     private fun format(value: BigDecimal): String = value
-        .setScale(LedgerMoneyDigits, RoundingMode.HALF_EVEN)
+        .setScale(LEDGER_MONEY_DIGITS, RoundingMode.HALF_EVEN)
         .stripTrailingZeros()
         .toPlainString()
 
@@ -196,7 +196,7 @@ internal class LedgerCalculator {
         const val ERROR = "error"
         private const val RESULT = "="
         private val OP_GLYPHS = setOf("+", "−", "×", "÷")
-        private const val LedgerMoneyDigits = 4
+        private const val LEDGER_MONEY_DIGITS = 4
 
         private fun opGlyph(op: Char): String = when (op) {
             '+' -> "+"

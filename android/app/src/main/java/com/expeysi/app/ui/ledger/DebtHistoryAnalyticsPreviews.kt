@@ -18,7 +18,6 @@ import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.EventType
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 import java.util.UUID
 
 /*
@@ -32,8 +31,7 @@ private val haToday: LocalDate = LocalDate.now(haZone)
 
 private fun haUuid(n: Int): UUID = UUID(0x48495354L, n.toLong())
 
-private fun haMillis(daysAgo: Long, hour: Int = 12): Long =
-    haToday.minusDays(daysAgo).atTime(hour, 0).atZone(haZone).toInstant().toEpochMilli()
+private fun haMillis(daysAgo: Long, hour: Int = 12): Long = haToday.minusDays(daysAgo).atTime(hour, 0).atZone(haZone).toInstant().toEpochMilli()
 
 private fun haDebt(
     id: UUID,
@@ -81,8 +79,7 @@ private fun haEvent(
     updatedAt = 0L,
 )
 
-private fun haMovement(debtId: UUID, amountMinor: Long, currency: String = "RUB") =
-    DebtMovementSummary(debtId = debtId, amountMinor = amountMinor, currency = currency)
+private fun haMovement(debtId: UUID, amountMinor: Long, currency: String = "RUB") = DebtMovementSummary(debtId = debtId, amountMinor = amountMinor, currency = currency)
 
 /**
  * Реалистичная книга: взаимные долги нескольких контрагентов в RUB, USD и EUR,
@@ -101,53 +98,112 @@ private fun haCatalog(): BookCatalog {
     )
 
     val rent = haDebt(
-        haUuid(101), anna.id, DebtSide.RECEIVABLE, 10_000_000L,
-        "Аренда квартиры", openedDaysAgo = 70, partial = true, dueInDays = 7,
+        haUuid(101),
+        anna.id,
+        DebtSide.RECEIVABLE,
+        10_000_000L,
+        "Аренда квартиры",
+        openedDaysAgo = 70,
+        partial = true,
+        dueInDays = 7,
     )
     val tickets = haDebt(
-        haUuid(102), anna.id, DebtSide.PAYABLE, -3_000_000L,
-        "Билеты на концерт", openedDaysAgo = 60,
+        haUuid(102),
+        anna.id,
+        DebtSide.PAYABLE,
+        -3_000_000L,
+        "Билеты на концерт",
+        openedDaysAgo = 60,
     )
     val taxi = haDebt(
-        haUuid(103), igor.id, DebtSide.RECEIVABLE, 1_500_000L,
-        "Такси", openedDaysAgo = 20,
+        haUuid(103),
+        igor.id,
+        DebtSide.RECEIVABLE,
+        1_500_000L,
+        "Такси",
+        openedDaysAgo = 20,
     )
     val office = haDebt(
-        haUuid(104), org.id, DebtSide.PAYABLE, -2_500_000L,
-        "Канцтовары", openedDaysAgo = 15,
+        haUuid(104),
+        org.id,
+        DebtSide.PAYABLE,
+        -2_500_000L,
+        "Канцтовары",
+        openedDaysAgo = 15,
     )
     val trip = haDebt(
-        haUuid(105), anna.id, DebtSide.RECEIVABLE, 40_000L,
-        "Поездка в Нью-Йорк", currency = "USD", openedDaysAgo = 50, partial = true,
+        haUuid(105),
+        anna.id,
+        DebtSide.RECEIVABLE,
+        40_000L,
+        "Поездка в Нью-Йорк",
+        currency = "USD",
+        openedDaysAgo = 50,
+        partial = true,
     )
     val hotel = haDebt(
-        haUuid(106), igor.id, DebtSide.PAYABLE, -12_000L,
-        "Отель", currency = "USD", openedDaysAgo = 35,
+        haUuid(106),
+        igor.id,
+        DebtSide.PAYABLE,
+        -12_000L,
+        "Отель",
+        currency = "USD",
+        openedDaysAgo = 35,
     )
     val souvenirs = haDebt(
-        haUuid(107), org.id, DebtSide.RECEIVABLE, 0L,
-        "Сувениры", currency = "EUR", openedDaysAgo = 45, closed = true,
+        haUuid(107),
+        org.id,
+        DebtSide.RECEIVABLE,
+        0L,
+        "Сувениры",
+        currency = "EUR",
+        openedDaysAgo = 45,
+        closed = true,
     )
     val oldLoan = haDebt(
-        haUuid(108), igor.id, DebtSide.PAYABLE, 0L,
-        "Старый заём", openedDaysAgo = 100, closed = true,
+        haUuid(108),
+        igor.id,
+        DebtSide.PAYABLE,
+        0L,
+        "Старый заём",
+        openedDaysAgo = 100,
+        closed = true,
     )
     val noEvents = haDebt(
-        haUuid(109), longName.id, DebtSide.RECEIVABLE, 0L,
-        "Без событий", openedDaysAgo = 110, closed = true,
+        haUuid(109),
+        longName.id,
+        DebtSide.RECEIVABLE,
+        0L,
+        "Без событий",
+        openedDaysAgo = 110,
+        closed = true,
     )
     val flat = haDebt(
-        haUuid(110), longName.id, DebtSide.RECEIVABLE, 1_234_567_890_123L,
+        haUuid(110),
+        longName.id,
+        DebtSide.RECEIVABLE,
+        1_234_567_890_123L,
         "Квартира у моря — годовая аренда с коммунальными платежами",
-        openedDaysAgo = 25, partial = true, dueInDays = 10,
+        openedDaysAgo = 25,
+        partial = true,
+        dueInDays = 10,
     )
     val repair = haDebt(
-        haUuid(111), longName.id, DebtSide.PAYABLE, -98_765_432_100L,
-        "Ремонт и мебель", openedDaysAgo = 20,
+        haUuid(111),
+        longName.id,
+        DebtSide.PAYABLE,
+        -98_765_432_100L,
+        "Ремонт и мебель",
+        openedDaysAgo = 20,
     )
     val dinner = haDebt(
-        haUuid(112), anna.id, DebtSide.RECEIVABLE, 7_000L,
-        "Ужин", currency = "EUR", openedDaysAgo = 8,
+        haUuid(112),
+        anna.id,
+        DebtSide.RECEIVABLE,
+        7_000L,
+        "Ужин",
+        currency = "EUR",
+        openedDaysAgo = 8,
     )
 
     val events = listOf(
@@ -155,7 +211,10 @@ private fun haCatalog(): BookCatalog {
         haEvent(haUuid(202), EventType.DEBT_REPAYMENT, 45, hour = 15, movements = listOf(haMovement(rent.id, -2_000_000L))),
         haEvent(haUuid(203), EventType.DEBT_OPENING, 60, movements = listOf(haMovement(tickets.id, -4_000_000L))),
         haEvent(
-            haUuid(204), EventType.DEBT_OFFSET, 30, note = "Взаимный зачёт",
+            haUuid(204),
+            EventType.DEBT_OFFSET,
+            30,
+            note = "Взаимный зачёт",
             movements = listOf(haMovement(rent.id, -1_000_000L), haMovement(tickets.id, 1_000_000L)),
         ),
         haEvent(haUuid(205), EventType.DEBT_OPENING, 20, movements = listOf(haMovement(taxi.id, 1_500_000L))),
@@ -184,12 +243,21 @@ private fun haCatalog(): BookCatalog {
 private fun haZeroBalanceCatalog(): BookCatalog {
     val maria = PartySummary(haUuid(21), "Мария Соколова", "PERSON", "", false)
     val trip = haDebt(
-        haUuid(31), maria.id, DebtSide.RECEIVABLE, 500_000L,
-        "Поездка", openedDaysAgo = 20, dueInDays = 14,
+        haUuid(31),
+        maria.id,
+        DebtSide.RECEIVABLE,
+        500_000L,
+        "Поездка",
+        openedDaysAgo = 20,
+        dueInDays = 14,
     )
     val groceries = haDebt(
-        haUuid(32), maria.id, DebtSide.PAYABLE, -500_000L,
-        "Продукты", openedDaysAgo = 15,
+        haUuid(32),
+        maria.id,
+        DebtSide.PAYABLE,
+        -500_000L,
+        "Продукты",
+        openedDaysAgo = 15,
     )
     return BookCatalog(
         parties = listOf(maria),
@@ -205,8 +273,12 @@ private fun haZeroBalanceCatalog(): BookCatalog {
 private fun haActiveWithoutEventsCatalog(): BookCatalog {
     val maria = PartySummary(haUuid(51), "Мария Соколова", "PERSON", "", false)
     val debt = haDebt(
-        haUuid(61), maria.id, DebtSide.RECEIVABLE, 500_000L,
-        "Поездка", openedDaysAgo = 3,
+        haUuid(61),
+        maria.id,
+        DebtSide.RECEIVABLE,
+        500_000L,
+        "Поездка",
+        openedDaysAgo = 3,
     )
     return BookCatalog(parties = listOf(maria), debts = listOf(debt), debtEvents = emptyList())
 }

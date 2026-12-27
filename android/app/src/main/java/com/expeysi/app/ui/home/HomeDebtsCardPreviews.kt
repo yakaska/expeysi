@@ -12,8 +12,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
-import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.ledger.debtCurrencyBalances
+import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.core.ledger.DebtSide
 import java.util.Locale
 import java.util.UUID

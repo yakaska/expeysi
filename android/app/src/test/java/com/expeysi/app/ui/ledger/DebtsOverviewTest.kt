@@ -23,8 +23,7 @@ class DebtsOverviewTest {
         archived = false,
     )
 
-    private fun millis(day: Int, month: Int = 12) =
-        LocalDate.of(2026, month, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    private fun millis(day: Int, month: Int = 12) = LocalDate.of(2026, month, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
     private fun debt(
         partyId: UUID,
@@ -43,7 +42,13 @@ class DebtsOverviewTest {
         title = "",
         dueDate = null,
         note = "",
-        balanceMinor = if (closed) 0L else if (side == DebtSide.RECEIVABLE) amountMinor else -amountMinor,
+        balanceMinor = if (closed) {
+            0L
+        } else if (side == DebtSide.RECEIVABLE) {
+            amountMinor
+        } else {
+            -amountMinor
+        },
         partial = partial,
         overdue = false,
         closed = closed,

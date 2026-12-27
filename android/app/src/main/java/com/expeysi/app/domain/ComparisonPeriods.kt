@@ -143,16 +143,16 @@ object ComparisonPeriods {
         return ComparisonPeriod(first.minusMonths(6), last.minusMonths(6))
     }
 
-    private fun isFullYear(first: LocalDate, last: LocalDate): Boolean =
-        first.year == last.year &&
-            first.monthValue == 1 && first.dayOfMonth == 1 &&
-            last.monthValue == 12 && last.dayOfMonth == 31
+    private fun isFullYear(first: LocalDate, last: LocalDate): Boolean = first.year == last.year &&
+        first.monthValue == 1 &&
+        first.dayOfMonth == 1 &&
+        last.monthValue == 12 &&
+        last.dayOfMonth == 31
 
-    private fun isFullMonth(first: LocalDate, last: LocalDate): Boolean =
-        first.year == last.year &&
-            first.month == last.month &&
-            first.dayOfMonth == 1 &&
-            last.dayOfMonth == YearMonth.from(first).lengthOfMonth()
+    private fun isFullMonth(first: LocalDate, last: LocalDate): Boolean = first.year == last.year &&
+        first.month == last.month &&
+        first.dayOfMonth == 1 &&
+        last.dayOfMonth == YearMonth.from(first).lengthOfMonth()
 
     private fun startOfQuarter(date: LocalDate): LocalDate {
         val month = ((date.monthValue - 1) / 3) * 3 + 1
