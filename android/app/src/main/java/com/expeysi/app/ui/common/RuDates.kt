@@ -27,6 +27,32 @@ object RuDates {
     /** Метка дня для центра диаграммы: «11 ноября». */
     fun dayLabel(date: LocalDate, locale: Locale = Locale.getDefault()): String = date.format(DateTimeFormatter.ofPattern("d MMMM", locale))
 
+    /** Короткая дата для строки долга: «12 дек» (без точки в конце). */
+    fun dayMonthShort(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+        date.format(DateTimeFormatter.ofPattern("d MMM", locale)).trimEnd('.')
+
+    /** Короткая дата для долга: «12 дек», а для другого года — «12 дек 2025». */
+    fun dayMonthYearShort(date: LocalDate, currentYear: Int, locale: Locale = Locale.getDefault()): String =
+        dayMonthShort(date, locale) + if (date.year == currentYear) "" else " ${date.year}"
+
+    /** Метка операции истории: «24 дек, 10:05»; полночь и год, совпадающий с текущим, опускаются. */
+    fun operationStamp(
+        millis: Long,
+        currentYear: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val moment = Instant.ofEpochMilli(millis).atZone(zone)
+        val date = dayMonthYearShort(moment.toLocalDate(), currentYear, locale)
+        val time = moment.toLocalTime()
+        val timePart = if (time.hour == 0 && time.minute == 0) {
+            ""
+        } else {
+            ", " + time.format(DateTimeFormatter.ofPattern("HH:mm", locale))
+        }
+        return date + timePart
+    }
+
     /** Короткий диапазон для центра диаграммы: «12.04–18.04». */
     fun shortRangeLabel(range: DateRangeFilter, zone: ZoneId, locale: Locale = Locale.getDefault()): String {
         val start = epochTo(range.startMillis, zone, locale)

@@ -48,7 +48,7 @@ jobs:
 
       - name: Run checks
         working-directory: android
-        run: ./gradlew ktlintCheck lint :app:testDebugUnitTest
+        run: ./gradlew ktlintCheck lint :core:test :sync:test :app:testDebugUnitTest
 
       - name: Build release APK
         working-directory: android
@@ -74,4 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_DIR: ${{ runner.temp }}/release
-        run: gh release create "$GITHUB_REF_NAME" "$RELEASE_DIR"/* --generate-notes --title "Expeysi $GITHUB_REF_NAME"
+        run: |
+          notes="docs/release-notes-${GITHUB_REF_NAME#v}.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then
+            args=(--notes-file "$notes")
+          fi
+          gh release create "$GITHUB_REF_NAME" "$RELEASE_DIR"/* "${args[@]}" --title "Expeysi $GITHUB_REF_NAME" --verify-tag

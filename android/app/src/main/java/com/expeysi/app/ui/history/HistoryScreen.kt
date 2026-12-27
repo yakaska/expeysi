@@ -11,12 +11,10 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -26,6 +24,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -37,7 +36,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -60,19 +64,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.domain.DebtWriteOffs
 import com.expeysi.app.domain.Money
 import com.expeysi.app.domain.TransferFees
+import com.expeysi.app.domain.Transfers
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.common.DayGroupHeader
-import com.expeysi.app.ui.common.FeedDebtBalance
-import com.expeysi.app.ui.common.FeedTransactionContent
-import com.expeysi.app.ui.common.SegmentedTabsRow
-import com.expeysi.app.ui.common.SubtitleTopBar
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.common.categoryDisplayName
-import com.expeysi.app.ui.debts.debtKindLabelRes
-import com.expeysi.app.ui.home.FeedEntries
 import com.expeysi.app.ui.home.TransactionItem
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.theme.LocalFinanceColors
@@ -90,13 +88,12 @@ private val dayHeaderFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(
 fun HistoryScreen(
     onBack: () -> Unit,
     onAddClick: (TxType?) -> Unit,
-    onItemClick: (id: String, isDebt: Boolean) -> Unit,
+    onItemClick: (String) -> Unit,
     /** Правка счёта в режиме истории счёта; тот же экран, что и через «Счета» в drawer. */
     onEditAccountClick: (String) -> Unit = {},
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val feedDebts by viewModel.feedDebts.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
     val customRange by viewModel.customRange.collectAsStateWithLifecycle()
     val selectedTypes by viewModel.selectedTypes.collectAsStateWithLifecycle()
@@ -187,12 +184,42 @@ fun HistoryScreen(
 
     Scaffold(
         topBar = {
-            SubtitleTopBar(
-                title = state.title.asString(),
-                subtitle = customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes()),
-                subtitleDescription = stringResource(R.string.period_pick_cd),
-                onSubtitleClick = { showPeriodSheet = true },
-                onBack = onBack,
+            TopAppBar(
+                title = {
+                    val periodLabel = customRange?.let { rangeLabel(it) } ?: stringResource(period.labelRes())
+                    Column {
+                        Text(
+                            text = state.title.asString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable { showPeriodSheet = true },
+                        ) {
+                            Text(
+                                text = periodLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Icon(
+                                Icons.Filled.ArrowDropDown,
+                                contentDescription = stringResource(R.string.period_pick_cd),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
+                    }
+                },
                 actions = {
                     state.accountId?.let { accountId ->
                         IconButton(onClick = { onEditAccountClick(accountId) }) {
@@ -248,14 +275,21 @@ fun HistoryScreen(
                 .nestedScroll(scrollConnection),
         ) {
             AnimatedVisibility(visible = showChips && state.detail == null && modes.size > 1) {
-                SegmentedTabsRow(
-                    labels = modes.map { stringResource(it.second) },
-                    selectedIndex = modes.indexOfFirst { it.first == selectedMode },
-                    onSelect = { viewModel.selectMode(modes[it].first) },
+                SingleChoiceSegmentedButtonRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+                ) {
+                    modes.forEachIndexed { index, (mode, labelRes) ->
+                        SegmentedButton(
+                            selected = mode == selectedMode,
+                            onClick = { viewModel.selectMode(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        ) {
+                            Text(stringResource(labelRes))
+                        }
+                    }
+                }
             }
             when {
                 state.detail != null -> {
@@ -278,7 +312,6 @@ fun HistoryScreen(
                         state.items,
                         onItemClick,
                         detailListState,
-                        feedDebts = feedDebts,
                         accountId = state.accountId,
                     )
                 }
@@ -303,7 +336,6 @@ fun HistoryScreen(
                             state.items,
                             onItemClick,
                             historyListState,
-                            feedDebts = feedDebts,
                             transferOnly = state.isTransferOnly,
                             accountId = state.accountId,
                         )
@@ -327,9 +359,8 @@ fun HistoryScreen(
 @Composable
 private fun TransactionList(
     items: List<TransactionItem>,
-    onItemClick: (id: String, isDebt: Boolean) -> Unit,
+    onItemClick: (String) -> Unit,
     listState: LazyListState,
-    feedDebts: Map<String, FeedDebtBalance>,
     /** Отчёт переводов: все операции — переводы, дата видна из стик-заголовка дня. */
     transferOnly: Boolean = false,
     /**
@@ -368,16 +399,17 @@ private fun TransactionList(
                     else -> date.format(dayHeaderFormatter)
                 }
                 if (!transferOnly) {
-                    // Шапка дня — тот же P&L по начислению, что и в сводке
-                    // и шапке главной ленты: доходы и расходы, комиссии
-                    // переводов и учтённые списания (псевдо-строки). Переводы
-                    // и долговые потоки денег нейтральны: это движение
-                    // наличных, не доход и не расход.
-                    val daySums = FeedEntries.daySums(dayItems)
+                    // Переводы нейтральны, но их комиссия — реальная потеря
+                    // денег: входит в расходы дня.
+                    val feeMinor = Transfers.feesMinor(dayItems.map { it.transaction })
                     DayGroupHeader(
                         dateLabel = dateLabel,
-                        incomeMinor = daySums.incomeMinor,
-                        expenseMinor = daySums.expenseMinor,
+                        incomeMinor = dayItems
+                            .filter { TxType.fromWire(it.transaction.type) == TxType.INCOME }
+                            .sumOf { it.transaction.amountMinor },
+                        expenseMinor = dayItems
+                            .filter { TxType.fromWire(it.transaction.type) == TxType.EXPENSE }
+                            .sumOf { it.transaction.amountMinor } + feeMinor,
                         currencySymbol = dayItems.first().currencySymbol,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
@@ -408,21 +440,8 @@ private fun TransactionList(
                             }
                             HistoryRow(
                                 item = entry.item,
-                                debt = feedDebts[entry.item.transaction.id],
                                 accountId = accountId,
-                                // Псевдо-строка учтённого списания не кликабельна:
-                                // записи в БД за ней нет, а маршрут правки
-                                // операции открыл бы несуществующую запись.
-                                onClick = if (entry.item.isWriteOffEntry) {
-                                    null
-                                } else {
-                                    {
-                                        onItemClick(
-                                            entry.item.transaction.id,
-                                            TxType.fromWire(entry.item.transaction.type).isDebt,
-                                        )
-                                    }
-                                },
+                                onClick = { onItemClick(entry.item.transaction.id) },
                             )
                         }
                     }
@@ -455,12 +474,8 @@ private fun TransactionList(
                                         TransferGroupChildRow {
                                             HistoryRow(
                                                 item = member,
-                                                debt = null,
                                                 accountId = accountId,
-                                                onClick = {
-                                                    // Члены серии — только переводы, долгом быть не может.
-                                                    onItemClick(member.transaction.id, false)
-                                                },
+                                                onClick = { onItemClick(member.transaction.id) },
                                             )
                                         }
                                     }
@@ -477,9 +492,8 @@ private fun TransactionList(
 @Composable
 private fun HistoryRow(
     item: TransactionItem,
-    debt: FeedDebtBalance?,
     accountId: String?,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
 ) {
     // Перевод рисуется карточкой с обеими сторонами и суммами ног; строка ниже —
     // обычные доходы и расходы и фолбэк для переводов без карточки (ноги без связки).
@@ -490,62 +504,49 @@ private fun HistoryRow(
             TransferCardRow(
                 card = card,
                 signed = accountId != null && !item.isTransferPair,
-                // Псевдо-строки списания в карточки переводов не попадают:
-                // у передачи всегда есть реальная запись в БД.
-                onClick = onClick ?: {},
+                onClick = onClick,
             )
             return
         }
     }
-    val txType = TxType.fromWire(item.transaction.type)
-    val debtLabel = debtKindLabelRes(txType)
+    val isIncome = TxType.fromWire(item.transaction.type) == TxType.INCOME
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Псевдо-строка списания не кликабельна: записи в БД за ней нет.
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier
-                },
-            )
+            .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FeedTransactionContent(item, txType, debt) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
-            ) {
-                Text(
-                    when {
-                        item.isWriteOffEntry -> stringResource(R.string.debts_write_off_category)
-                        debtLabel != null -> stringResource(debtLabel)
-                        else -> item.categoryName.ifBlank { stringResource(R.string.report_uncategorized) }
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    listOfNotNull(
-                        item.counterpartyName.ifBlank { null },
-                        // Долг закрыт списанием: денег в ленте за ним не
-                        // придёт, показываем это.
-                        if (item.isDebtWrittenOff) {
-                            stringResource(R.string.debts_feed_written_off)
-                        } else {
-                            null
-                        },
-                        item.accountName.ifBlank { null },
-                        dateTextOf(item.transaction.date),
-                        item.transaction.note.ifBlank { null },
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        CategoryIcon(item.categoryIconKey, item.categoryColorKey)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+        ) {
+            Text(
+                item.categoryName.ifBlank { stringResource(R.string.report_uncategorized) },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                listOfNotNull(
+                    item.accountName.ifBlank { null },
+                    dateTextOf(item.transaction.date),
+                    item.transaction.note.ifBlank { null },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        Text(
+            text = (if (isIncome) "+" else "−") +
+                "${Money.formatAuto(item.transaction.amountMinor)} ${item.currencySymbol}",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isIncome) {
+                LocalFinanceColors.current.income
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
     }
 }
 
@@ -592,30 +593,28 @@ private fun CategoriesView(
         }
         items(state.categoryTotals, key = { it.categoryId }) { total ->
             val category = categoryById[total.categoryId]
-            // Псевдо-категории комиссий и списаний никуда не ведут: за ними
-            // нет записей в БД.
-            val isFee = total.categoryId == TransferFees.CATEGORY_ID
-            val isWriteOff = total.categoryId == DebtWriteOffs.CATEGORY_ID
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
                     .clickable(
-                        enabled = !isFee && !isWriteOff,
+                        // Псевдо-категория комиссий никуда не ведёт: за ней
+                        // нет записи в БД.
+                        enabled = total.categoryId != TransferFees.CATEGORY_ID,
                     ) { onCategoryClick(total.categoryId) }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryIcon(
-                    when (total.categoryId) {
-                        TransferFees.CATEGORY_ID -> TransferFees.ICON_KEY
-                        DebtWriteOffs.CATEGORY_ID -> DebtWriteOffs.ICON_KEY
-                        else -> category?.iconKey ?: ""
+                    if (total.categoryId == TransferFees.CATEGORY_ID) {
+                        TransferFees.ICON_KEY
+                    } else {
+                        category?.iconKey ?: ""
                     },
-                    when (total.categoryId) {
-                        TransferFees.CATEGORY_ID -> TransferFees.COLOR_KEY
-                        DebtWriteOffs.CATEGORY_ID -> DebtWriteOffs.COLOR_KEY
-                        else -> category?.colorKey ?: "default"
+                    if (total.categoryId == TransferFees.CATEGORY_ID) {
+                        TransferFees.COLOR_KEY
+                    } else {
+                        category?.colorKey ?: "default"
                     },
                 )
                 Text(
@@ -625,15 +624,8 @@ private fun CategoriesView(
                         .weight(1f)
                         .padding(start = 16.dp),
                 )
-                // У списания в смешанном виде показываем непустую сторону
-                // (обычно у списания одна сторона), как у строк счетов.
-                val rowAmountMinor = when {
-                    !isWriteOff -> if (state.isIncomeOnly) total.incomeMinor else total.expenseMinor
-                    state.isIncomeOnly || total.expenseMinor == 0L -> total.incomeMinor
-                    else -> total.expenseMinor
-                }
                 Text(
-                    text = "${Money.formatAuto(rowAmountMinor)} ${state.currencySymbol}",
+                    text = "${Money.formatAuto(if (state.isIncomeOnly) total.incomeMinor else total.expenseMinor)} ${state.currencySymbol}",
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -661,16 +653,13 @@ private fun AccountsView(
     ) {
         items(state.accountTotals, key = { it.accountId }) { total ->
             val account = accountById[total.accountId]
-            // Псевдо-«счёт» списаний долга: у корректировки нет счёта,
-            // в разрезке счетов она своя строка без вложенной расшифровки.
-            val isWriteOff = total.accountId == DebtWriteOffs.CATEGORY_ID
-            val expanded = !isWriteOff && total.accountId in expandedAccounts
+            val expanded = total.accountId in expandedAccounts
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 64.dp)
-                        .clickable(enabled = !isWriteOff) {
+                        .clickable {
                             expandedAccounts = if (expanded) {
                                 expandedAccounts - total.accountId
                             } else {
@@ -680,39 +669,24 @@ private fun AccountsView(
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (isWriteOff) {
-                        CategoryIcon(DebtWriteOffs.ICON_KEY, DebtWriteOffs.COLOR_KEY)
-                        Text(
-                            text = categoryDisplayName(DebtWriteOffs.CATEGORY_ID, ""),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 16.dp),
-                        )
-                    } else {
-                        CategoryIcon(account?.iconKey ?: "", account?.colorKey ?: "default")
-                        Text(
-                            text = account?.name.orEmpty(),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 16.dp),
-                        )
-                    }
+                    CategoryIcon(account?.iconKey ?: "", account?.colorKey ?: "default")
+                    Text(
+                        text = account?.name.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp),
+                    )
                     Text(
                         text = "${Money.formatAuto(if (total.expenseMinor == 0L) total.incomeMinor else total.expenseMinor)} ${state.currencySymbol}",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    if (isWriteOff) {
-                        Spacer(modifier = Modifier.width(24.dp))
-                    } else {
-                        Icon(
-                            imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = stringResource(
-                                if (expanded) R.string.analysis_collapse else R.string.history_expand_cd,
-                            ),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = stringResource(
+                            if (expanded) R.string.analysis_collapse else R.string.history_expand_cd,
+                        ),
+                    )
                 }
                 if (expanded) {
                     total.categories.forEach { categoryTotal ->

@@ -19,8 +19,8 @@ android {
         applicationId = "com.expeysi.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -122,7 +122,17 @@ configurations.matching { it.name.contains("AndroidTest") && it.name.contains("R
     }
 }
 
+// Robolectric сам регистрирует JVM-провайдер Conscrypt при подготовке Android-окружения.
+// Android-артефакт без нативной библиотеки в этом окружении падает с UnsatisfiedLinkError,
+// поэтому в unit-тестах используем тот же JVM-артефакт, что и :core.
+configurations.matching { it.name.contains("UnitTest") && it.name.endsWith("Classpath") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
+}
+
 dependencies {
+    implementation(project(":core"))
+    implementation(libs.conscrypt.android)
+    implementation(project(":sync"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -138,7 +148,6 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    implementation("com.google.code.gson:gson:2.11.0")
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
@@ -164,6 +173,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
+    testImplementation(libs.conscrypt.jvm)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.room.testing)

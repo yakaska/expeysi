@@ -7,7 +7,6 @@ import androidx.work.Configuration
 import androidx.work.ExistingWorkPolicy
 import com.expeysi.app.data.ThemeStore
 import com.expeysi.app.data.reminder.ReminderScheduler
-import com.expeysi.app.data.sync.SyncEngine
 import com.expeysi.app.ui.theme.nightMode
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -17,8 +16,6 @@ class ExpeysiApp :
     Application(),
     Configuration.Provider {
     @Inject lateinit var appForeground: AppForeground
-
-    @Inject lateinit var syncEngine: SyncEngine
 
     @Inject lateinit var themeStore: ThemeStore
 
@@ -41,6 +38,7 @@ class ExpeysiApp :
         // (KEEP — только восполняет пропавшую работу).
         reminderScheduler.sync(ExistingWorkPolicy.KEEP)
         appForeground.start()
-        syncEngine.start()
+        // Старый SyncEngine 0.2.0 не запускаем: новая семья работает только через
+        // LedgerSessionManager, чтобы два протокола не писали одновременно.
     }
 }

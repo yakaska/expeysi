@@ -43,18 +43,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.analysis.Operation
-import com.expeysi.app.domain.TxType
 import com.expeysi.app.ui.analysis.ErrorState
 import com.expeysi.app.ui.analysis.SkeletonBar
 import com.expeysi.app.ui.common.AmountFormat
 import com.expeysi.app.ui.common.DayGroupHeader
 import com.expeysi.app.ui.common.RuDates
-import com.expeysi.app.ui.common.cashFlow
-import com.expeysi.app.ui.common.categoryDisplayName
-import com.expeysi.app.ui.common.signedAmountText
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.theme.ExpeysiTheme
-import com.expeysi.app.ui.theme.toColors
+import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -80,9 +76,9 @@ internal fun CategoryOperationsContent(
                 title = {
                     Column {
                         Text(
-                            // Псевдо-категории (комиссии, списания) подписаны
-                            // своими строками: у них нет имени в БД.
-                            text = categoryDisplayName(state.categoryId, state.categoryName),
+                            text = state.categoryName.ifBlank {
+                                stringResource(R.string.report_uncategorized)
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -226,15 +222,15 @@ private fun OperationRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val flow = when {
-            operation.isWriteOff -> null
-            operation.isIncome -> TxType.INCOME.cashFlow()
-            else -> TxType.EXPENSE.cashFlow()
-        }
         Text(
-            text = signedAmountText(flow, AmountFormat.withCurrency(operation.amountMinor, currencySymbol)),
+            text = (if (operation.isIncome) "+" else "") +
+                AmountFormat.withCurrency(operation.amountMinor, currencySymbol),
             style = MaterialTheme.typography.titleMedium,
-            color = flow?.toColors()?.amount ?: MaterialTheme.colorScheme.onSurface,
+            color = if (operation.isIncome) {
+                LocalFinanceColors.current.income
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             softWrap = false,
         )
     }

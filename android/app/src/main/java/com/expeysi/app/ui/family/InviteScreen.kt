@@ -1,6 +1,5 @@
 package com.expeysi.app.ui.family
 
-import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,13 +34,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.generateQrBitmap
 import com.expeysi.app.ui.common.rememberClipboardCopy
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-
-/** Сторона растрового QR-кода в пикселях: с запасом плотности для 240dp на любом экране. */
-private const val QR_SIZE_PX = 512
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,29 +124,4 @@ fun InviteScreen(
             }
         }
     }
-}
-
-/** Чёрно-белый QR-битмап по deep link-у; сбой кодирования даёт null. */
-private fun generateQrBitmap(payload: String): Bitmap? = runCatching {
-    val matrix = QRCodeWriter().encode(
-        payload,
-        BarcodeFormat.QR_CODE,
-        QR_SIZE_PX,
-        QR_SIZE_PX,
-        // Белая рамка вокруг QR в две модуля — тихая зона для считывания.
-        mapOf(EncodeHintType.MARGIN to 2),
-    )
-    val pixels = IntArray(QR_SIZE_PX * QR_SIZE_PX) { index ->
-        if (matrix[index % QR_SIZE_PX, index / QR_SIZE_PX]) {
-            QrColors.MODULE
-        } else {
-            QrColors.BACKGROUND
-        }
-    }
-    Bitmap.createBitmap(pixels, QR_SIZE_PX, QR_SIZE_PX, Bitmap.Config.ARGB_8888)
-}.getOrNull()
-
-private object QrColors {
-    const val MODULE = 0xFF000000.toInt()
-    const val BACKGROUND = 0xFFFFFFFF.toInt()
 }

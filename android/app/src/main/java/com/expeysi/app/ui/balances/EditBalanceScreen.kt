@@ -372,8 +372,4 @@ private fun CurrencyRow(
     )
 }
 
-/**
- * Подпись валюты в списках выбора: «RUB · ₽»; если символ неотличим от кода,
- * остаётся только код.
- */
-internal fun currencySubtitle(symbol: String, code: String): String = if (symbol.equals(code, ignoreCase = true)) code else "$code · $symbol"
+private fun currencySubtitle(symbol: String, code: String): String = if (symbol.equals(code, ignoreCase = true)) code else "$code · $symbol"

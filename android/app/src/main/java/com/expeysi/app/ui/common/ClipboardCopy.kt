@@ -10,12 +10,18 @@ import kotlinx.coroutines.launch
 
 /** Копирование в буфер обмена: (метка, текст). Метку видно в менеджерах буфера. */
 @Composable
-fun rememberClipboardCopy(): (String, String) -> Unit {
+fun rememberClipboardCopy(sensitive: Boolean = false): (String, String) -> Unit {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    return remember(clipboard, scope) {
+    return remember(clipboard, scope, sensitive) {
         { label: String, text: String ->
-            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) }
+            val clip = ClipData.newPlainText(label, text)
+            if (sensitive) {
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+            }
+            scope.launch { clipboard.setClipEntry(ClipEntry(clip)) }
         }
     }
 }

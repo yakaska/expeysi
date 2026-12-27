@@ -19,11 +19,7 @@ private fun dayNetTotal(incomeMinor: Long, expenseMinor: Long, currencySymbol: S
     }
 }
 
-/**
- * Стик-заголовок дня в списках операций: «9 ноября · − 1 200 ₽».
- * Без [totalText] итог считается из доходов и расходов дня; пустая строка
- * оставляет в заголовке только дату — итога нет вовсе.
- */
+/** Стик-заголовок дня в списках операций: «9 ноября · − 1 200 ₽». */
 @Composable
 fun DayGroupHeader(
     dateLabel: String,
@@ -31,17 +27,21 @@ fun DayGroupHeader(
     expenseMinor: Long,
     currencySymbol: String,
     modifier: Modifier = Modifier,
-    totalText: String? = null,
 ) {
-    val total = when {
-        totalText == null -> dayNetTotal(incomeMinor, expenseMinor, currencySymbol)
-        totalText.isEmpty() -> null
-        else -> totalText
-    }
+    DayGroupHeader(
+        stringResource(
+            R.string.common_day_header_total,
+            dateLabel,
+            dayNetTotal(incomeMinor, expenseMinor, currencySymbol),
+        ),
+        modifier,
+    )
+}
+
+@Composable
+fun DayGroupHeader(label: String, modifier: Modifier = Modifier) {
     Text(
-        text = total
-            ?.let { stringResource(R.string.common_day_header_total, dateLabel, it) }
-            ?: dateLabel,
+        text = label,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         // Отступы (modifier) применяются после фона: плашка закрывает их,

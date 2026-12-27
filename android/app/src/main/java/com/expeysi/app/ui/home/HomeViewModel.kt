@@ -14,10 +14,7 @@ import com.expeysi.app.data.db.AccountEntity
 import com.expeysi.app.data.db.BalanceDao
 import com.expeysi.app.data.db.BalanceEntity
 import com.expeysi.app.data.db.CategoryDao
-import com.expeysi.app.data.db.CounterpartyDao
 import com.expeysi.app.data.db.CurrencyDao
-import com.expeysi.app.data.db.DebtAdjustmentDao
-import com.expeysi.app.data.db.DebtAdjustmentEntity
 import com.expeysi.app.data.db.TransactionDao
 import com.expeysi.app.data.db.TransactionEntity
 import com.expeysi.app.data.importer.AccountKey
@@ -28,16 +25,14 @@ import com.expeysi.app.data.importer.BudgetTransaction
 import com.expeysi.app.data.importer.accountNets
 import com.expeysi.app.data.importer.openingFromCurrent
 import com.expeysi.app.domain.BalanceCalculator
-import com.expeysi.app.domain.DebtCalculator
 import com.expeysi.app.domain.Periods
-import com.expeysi.app.domain.ProfitAndLoss
 import com.expeysi.app.domain.Transfers
+import com.expeysi.app.domain.TxDayAmount
 import com.expeysi.app.domain.TxSum
 import com.expeysi.app.domain.TxType
 import com.expeysi.app.domain.WindowSums
+import com.expeysi.app.domain.Windows
 import com.expeysi.app.ui.common.UiText
-import com.expeysi.app.ui.common.observeFeedDebts
-import com.expeysi.app.ui.debts.currencyCodeOfAccount
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,6 +51,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -73,8 +69,6 @@ data class TransactionItem(
     val categoryColorKey: String,
     val accountName: String,
     val currencySymbol: String,
-    /** У долговой операции — имя контрагента для подписи строки; у остальных пусто. */
-    val counterpartyName: String = "",
     /** Нога перевода: рисуется иконкой перевода со подписью «откуда → куда». */
     val isTransfer: Boolean = false,
     val counterpartAccountName: String = "",
@@ -85,19 +79,6 @@ data class TransactionItem(
     val isTransferPair: Boolean = false,
     /** Развёрнутые данные перевода для карточек истории; null у доходов и расходов. */
     val transferCard: TransferCard? = null,
-    /**
-     * Долговая операция, чей долг «контрагент × валюта» закрыт списанием:
-     * в подписи строки ставится пометка «долг списан», иначе заём выглядит
-     * как открытый долг. У не-долговых строк всегда false.
-     */
-    val isDebtWrittenOff: Boolean = false,
-    /**
-     * Псевдо-строка учтённого списания долга (FeedEntries.writeOffItem):
-     * записи в БД за ней нет, строка некликабельна и открывается подписью
-     * псевдо-категории [com.expeysi.app.domain.DebtWriteOffs]. У остальных
-     * строк всегда false.
-     */
-    val isWriteOffEntry: Boolean = false,
 )
 
 /** Счёт на стороне развёрнутой карточки перевода: имя, иконка и цвет аватара. */
@@ -196,9 +177,7 @@ class HomeViewModel @Inject constructor(
     accountDao: AccountDao,
     transactionDao: TransactionDao,
     categoryDao: CategoryDao,
-    counterpartyDao: CounterpartyDao,
     currencyDao: CurrencyDao,
-    debtAdjustmentDao: DebtAdjustmentDao,
     private val selectedBalanceStore: SelectedBalanceStore,
     private val familyStore: FamilyStore,
     private val familyRepository: FamilyRepository,
@@ -206,8 +185,6 @@ class HomeViewModel @Inject constructor(
     private val analysisRepository: AnalysisRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    internal val feedDebts = observeFeedDebts(transactionDao, debtAdjustmentDao, accountDao, balanceDao)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val zone: ZoneId = ZoneId.systemDefault()
     private val _importState = MutableStateFlow(ImportUiState())
@@ -243,71 +220,20 @@ class HomeViewModel @Inject constructor(
         transactionLimit.value = TRANSACTION_PAGE_SIZE
     }
 
-    /**
-     * Пары «контрагент × валюта», чей долг закрыт списанием: пометка «долг
-     * списан» в ленте. Считается по всем долговым операциям и корректировкам
-     * хранилища — расчёт долга глобален, а не по скоупу ленты.
-     */
-    private val debtsClosedByWriteOff: StateFlow<Set<Pair<String, String>>> = combine(
-        transactionDao.observeActive(),
-        debtAdjustmentDao.observeAll(),
-        accountDao.observeActive(),
-        balanceDao.observeAll(),
-    ) { transactions, adjustments, accounts, balances ->
-        val balancesById = balances.associateBy { it.id }
-        val currencyByAccount = accounts.associate { it.id to currencyCodeOfAccount(it, balancesById) }
-        DebtCalculator.pairsClosedByWriteOff(
-            DebtCalculator.transactionDeltas(transactions, { currencyByAccount[it].orEmpty() }) +
-                DebtCalculator.adjustmentDeltas(adjustments),
-            adjustments,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
-
-    /**
-     * Списания «в отчётах» (countInStats) в валюте выбранного баланса:
-     * их строки FeedEntries.writeOffItem встраиваются в ленту, чтобы итоги
-     * сводок и шапок дней были объяснимы — числа из отчётов видят свои строки.
-     */
-    private val feedWriteOffs: StateFlow<List<DebtAdjustmentEntity>> = combine(
-        debtAdjustmentDao.observeAll(),
-        selection,
-    ) { adjustments, (balances, selected) ->
-        val currencyCode = selected?.currencyCode
-        adjustments.filter { !it.deleted && it.countInStats && it.currencyCode == currencyCode }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     private val transactionFeed = feedAccountIds.flatMapLatest { accountIds ->
         combine(
             transactionLimit.flatMapLatest { limit ->
-                transactionDao.observeActiveForAccounts(accountIds, limit)
-                    // Долговые операции идут в общую ленту со всеми: их место
-                    // и в разделе «Долгов», но это реальные движения денег.
-                    .map { transactions -> transactions to limit }
+                transactionDao.observeActiveForAccounts(accountIds, limit).map { it to limit }
             },
             accountDao.observeAll(),
             categoryDao.observeAll(),
-            // Символы валют, имена контрагентов, помеченные списания и строки
-            // учтённых списаний — один слот: у combine лимит в пять потоков.
-            combine(
-                currencyDao.observeAll(),
-                counterpartyDao.observeActive(),
-                debtsClosedByWriteOff,
-                feedWriteOffs,
-            ) { currencies, counterparties, closedByWriteOff, writeOffs ->
-                FeedRefs(
-                    symbolsByName = currencies.associate { it.code to it.symbol },
-                    counterpartyNames = counterparties.associate { it.id to it.name },
-                    closedByWriteOff = closedByWriteOff,
-                    writeOffs = writeOffs,
-                )
-            },
+            currencyDao.observeAll(),
             selection,
-        ) { (transactions, limit), accounts, categories, refs, (balances, selected) ->
-            val symbol = selected?.let { refs.symbolsByName[it.currencyCode] ?: it.currencyCode } ?: ""
+        ) { (transactions, limit), accounts, categories, currencies, (_, selected) ->
+            val symbolByCode = currencies.associate { it.code to it.symbol }
+            val symbol = selected?.let { symbolByCode[it.currencyCode] ?: it.currencyCode } ?: ""
             val categoryById = categories.associateBy { it.id }
             val accountById = accounts.associateBy { it.id }
-            val balancesById = balances.associateBy { it.id }
-            fun currencyOf(accountId: String): String = accountById[accountId]?.let { currencyCodeOfAccount(it, balancesById) }.orEmpty()
             // Пары переводов внутри одного баланса показываются одной строкой.
             // Нога, чей партнёр отрезан границей страницы, подтягивает его по
             // связке: на стыке страниц пара не разваливается на две строки.
@@ -319,12 +245,6 @@ class HomeViewModel @Inject constructor(
             val collapsedTransactions = Transfers.collapse(page)
             val items = collapsedTransactions.map { tx ->
                 val category = categoryById[tx.categoryId]
-                val txType = TxType.fromWire(tx.type)
-                val counterpartyName = if (txType.isDebt) {
-                    refs.counterpartyNames[tx.counterpartyId].orEmpty()
-                } else {
-                    ""
-                }
                 TransactionItem(
                     transaction = tx,
                     categoryName = category?.name ?: "",
@@ -332,43 +252,23 @@ class HomeViewModel @Inject constructor(
                     categoryColorKey = category?.colorKey ?: "default",
                     accountName = accountById[tx.accountId]?.name ?: "",
                     currencySymbol = symbol,
-                    counterpartyName = counterpartyName,
-                    isTransfer = txType.isTransfer,
+                    isTransfer = TxType.fromWire(tx.type).isTransfer,
                     counterpartAccountName = accountById[tx.counterpartyAccountId]?.name ?: "",
                     isTransferPair = Transfers.isCollapsedPair(tx, page),
-                    isDebtWrittenOff = txType.isDebt &&
-                        tx.counterpartyId.isNotEmpty() &&
-                        (tx.counterpartyId to currencyOf(tx.accountId)) in refs.closedByWriteOff,
                 )
-            } +
-                // Списания «в отчётах» видят свои строки в ленте: сводка и
-                // шапки дней учитывают их — число должно быть объяснимо.
-                refs.writeOffs.map { FeedEntries.writeOffItem(it, symbol) }
-            // Единая хронология по убыванию даты: операции и строки списаний
-            // смешиваются в один поток ленты. При равной дате порядок задаёт
-            // updatedAt — не полагаемся на порядок DAO у добранных строк.
-            items.sortedWith(
-                compareByDescending<TransactionItem> { it.transaction.date }
-                    .thenByDescending { it.transaction.updatedAt },
-            ) to (transactions.size >= limit)
+            }
+            // Признак следующей страницы считается по сырой странице: добранный
+            // партнёр в лимит не входит и новую страницу не открывает.
+            items to (transactions.size >= limit)
         }
     }
-
-    /** Справочники для сборки строк ленты: передаются одним слотом combine. */
-    private data class FeedRefs(
-        val symbolsByName: Map<String, String>,
-        val counterpartyNames: Map<String, String>,
-        val closedByWriteOff: Set<Pair<String, String>>,
-        val writeOffs: List<DebtAdjustmentEntity>,
-    )
 
     private val summaryState = combine(
         selection,
         accountDao.observeAll(),
         transactionDao.observeActive(),
         currencyDao.observeAll(),
-        debtAdjustmentDao.observeAll(),
-    ) { (balances, selected), accounts, transactions, currencies, adjustments ->
+    ) { (balances, selected), accounts, transactions, currencies ->
         val symbolByCode = currencies.associate { it.code to it.symbol }
         val symbol = selected?.let { symbolByCode[it.currencyCode] ?: it.currencyCode } ?: ""
 
@@ -383,17 +283,28 @@ class HomeViewModel @Inject constructor(
             AccountBalance(account, BalanceCalculator.balanceMinor(account.openingBalanceMinor, sums), symbol)
         }
 
-        // Доходы и расходы сводки — P&L по начислению (ProfitAndLoss):
-        // обычные операции, комиссии переводов и учтённые списания; долги и
-        // переводы не доход и не расход. Тот же расчёт применяют шапки дней
-        // лент (FeedEntries.daySums): «сегодня» в шапке = «сегодня» в сводке.
-        val pnl = ProfitAndLoss.windowSums(
-            transactions = transactions,
-            adjustments = adjustments,
-            accountIds = accountIds,
-            balanceCurrencyCode = selected?.currencyCode,
-            todayStartMillis = ProfitAndLoss.todayStartMillis(zone),
-            zone = zone,
+        val todayStart = Periods.day(LocalDate.now(zone), zone).startMillis
+        fun txDayAmount(tx: TransactionEntity, amountMinor: Long) = TxDayAmount(
+            amountMinor,
+            Periods.day(Instant.ofEpochMilli(tx.date).atZone(zone).toLocalDate(), zone).startMillis,
+        )
+        fun windowSums(type: TxType) = Windows.sums(
+            balanceTxs
+                .filter { TxType.fromWire(it.type) == type }
+                .map { txDayAmount(it, it.amountMinor) } +
+                // Комиссия перевода — реальный расход дня: с ног-списаний
+                // комиссия входит в окно расходов сверх обычных расходов;
+                // у ноги зачисления комиссии нет.
+                (
+                    if (type == TxType.EXPENSE) {
+                        balanceTxs
+                            .filter { TxType.fromWire(it.type) == TxType.TRANSFER_OUT }
+                            .map { txDayAmount(it, it.feeMinor) }
+                    } else {
+                        emptyList()
+                    }
+                    ),
+            todayStart,
         )
 
         HomeUiState(
@@ -404,8 +315,8 @@ class HomeViewModel @Inject constructor(
             totalBalanceMinor = accountBalances.sumOf { it.balanceMinor },
             balanceTotals = balanceTotals(balances, accounts, transactions),
             balanceSymbols = balances.associate { it.id to (symbolByCode[it.currencyCode] ?: it.currencyCode) },
-            expense = pnl.expense,
-            income = pnl.income,
+            expense = windowSums(TxType.EXPENSE),
+            income = windowSums(TxType.INCOME),
             familyId = familyStore.familyId.value,
         )
     }
