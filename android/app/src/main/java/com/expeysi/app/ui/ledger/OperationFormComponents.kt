@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,8 +74,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -163,6 +167,7 @@ internal fun SelectorRow(
     valueTextStyle: TextStyle? = null,
     minRowHeight: Dp = 64.dp,
     trailingContent: (@Composable () -> Unit)? = null,
+    subtitleContent: (@Composable () -> Unit)? = null,
 ) {
     val valueColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     val secondaryColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
@@ -186,7 +191,7 @@ internal fun SelectorRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-            .padding(start = if (icon != null) 12.dp else 0.dp),
+                .padding(start = if (icon != null) 12.dp else 0.dp),
         ) {
             if (value == null) {
                 Text(
@@ -220,7 +225,9 @@ internal fun SelectorRow(
                     maxLines = valueMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (subtitle != null) {
+                if (subtitleContent != null) {
+                    subtitleContent()
+                } else if (subtitle != null) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -453,34 +460,59 @@ internal fun FormSaveBar(
     busy: Boolean,
     onClick: () -> Unit,
     onDisabledClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: (@Composable () -> Unit)? = null,
+    buttonText: String? = null,
+    showBusyIndicator: Boolean = false,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Box(
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Button(
-                onClick = onClick,
-                enabled = enabled && !busy,
-                colors = ButtonDefaults.buttonColors(
-                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.common_save))
+            if (summary != null) {
+                summary()
+                Spacer(Modifier.height(8.dp))
             }
-            if (!enabled || busy) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { if (!busy) onDisabledClick() },
-                )
+            Box(Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onClick,
+                    enabled = enabled && !busy,
+                    colors = if (busy && showBusyIndicator) {
+                        ButtonDefaults.buttonColors(
+                            disabledContainerColor = MaterialTheme.colorScheme.primary,
+                            disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        ButtonDefaults.buttonColors(
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (busy && showBusyIndicator) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(buttonText ?: stringResource(R.string.common_save))
+                }
+                if (!enabled || busy) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { if (!busy) onDisabledClick() },
+                    )
+                }
             }
         }
     }

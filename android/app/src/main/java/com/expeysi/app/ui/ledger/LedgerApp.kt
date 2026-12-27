@@ -866,11 +866,14 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             accountId,
                             paymentAmount,
                             date,
-                        ) {
+                        ) { created ->
+                            viewModel.rememberDebtFormSelection(family.familyId, book.id, created.partyId, accountId)
                             navController.popBackStack()
                         }
                     },
                     onUpdate = { _, _, _, _ -> },
+                    preselectedPartyId = viewModel.lastDebtPartyId(family.familyId, book.id),
+                    preselectedAccountId = viewModel.lastDebtAccountId(family.familyId, book.id),
                     onCreateParty = {
                         navController.navigate("book/${book.id}/party/new?returnTo=$PARTY_CREATE_RETURN_DEBT")
                     },
@@ -928,12 +931,14 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             accountId,
                             paymentAmount,
                             date,
-                        ) {
+                        ) { created ->
+                            viewModel.rememberDebtFormSelection(family.familyId, book.id, created.partyId, accountId)
                             navController.popBackStack()
                         }
                     },
                     onUpdate = { _, _, _, _ -> },
                     preselectedPartyId = partyId,
+                    preselectedAccountId = viewModel.lastDebtAccountId(family.familyId, book.id),
                     preselectedCurrency = family.catalog.currency,
                     onCreateParty = {
                         navController.navigate("book/${book.id}/party/new?returnTo=$PARTY_CREATE_RETURN_DEBT")

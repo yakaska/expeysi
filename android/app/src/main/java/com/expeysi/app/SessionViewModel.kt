@@ -2,6 +2,8 @@ package com.expeysi.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expeysi.app.data.AuthRepository
+import com.expeysi.app.data.DebtFormSelectionStore
 import com.expeysi.app.data.ledger.CreatedDebt
 import com.expeysi.app.data.ledger.LedgerFailure
 import com.expeysi.app.data.ledger.LedgerFailureException
@@ -31,6 +33,8 @@ import javax.inject.Inject
 @HiltViewModel
 class SessionViewModel @Inject constructor(
     private val manager: LedgerSessionManager,
+    private val debtFormSelectionStore: DebtFormSelectionStore,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
     val state: StateFlow<SessionState> = manager.state
 
@@ -281,6 +285,32 @@ class SessionViewModel @Inject constructor(
         )
     }
 
+    /** Последний контрагент, выбранный при создании долга в этой книге, или null. */
+    fun lastDebtPartyId(familyId: String, bookId: UUID): UUID? = parseUuid(
+        debtFormSelectionStore.partyId(currentUserId(), familyId, bookId.toString()),
+    )
+
+    /** Последний счёт, выбранный при создании долга в этой книге, или null. */
+    fun lastDebtAccountId(familyId: String, bookId: UUID): UUID? = parseUuid(
+        debtFormSelectionStore.accountId(currentUserId(), familyId, bookId.toString()),
+    )
+
+    /** Запоминает фактические контрагента и счёт успешно созданного долга. */
+    fun rememberDebtFormSelection(
+        familyId: String,
+        bookId: UUID,
+        partyId: UUID,
+        accountId: UUID?,
+    ) {
+        debtFormSelectionStore.select(
+            userId = currentUserId(),
+            familyId = familyId,
+            bookId = bookId.toString(),
+            partyId = partyId.toString(),
+            accountId = accountId?.toString(),
+        )
+    }
+
     fun updateDebt(
         bookId: UUID,
         debtId: UUID,
@@ -368,6 +398,10 @@ class SessionViewModel @Inject constructor(
     fun showBook(id: UUID) = manager.showBook(id)
 
     fun closeBook() = manager.closeBook()
+
+    private fun currentUserId(): String = authRepository.userId ?: "local"
+
+    private fun parseUuid(value: String?): UUID? = value?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
     private fun launchOperation(block: suspend () -> Unit) {
         if (_busy.value) return

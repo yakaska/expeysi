@@ -107,10 +107,23 @@ internal fun FinancialFilterChip(
     labelMaxWidth: Dp = 160.dp,
     expanded: Boolean = false,
     animateSelection: Boolean = false,
+    enabled: Boolean = true,
+    accentUnselected: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val background = if (selected) scheme.inverseSurface else scheme.surfaceContainerHigh
-    val foreground = if (selected) scheme.inverseOnSurface else scheme.onSurfaceVariant
+    val background = when {
+        selected -> scheme.inverseSurface
+        accentUnselected -> scheme.primary.copy(alpha = 0.10f)
+        else -> scheme.surfaceContainerHigh
+    }
+    val foreground = when {
+        selected -> scheme.inverseOnSurface
+        accentUnselected -> scheme.primary
+        else -> scheme.onSurfaceVariant
+    }
+    val iconColor = if (!selected && accentUnselected) scheme.primary else scheme.onSurfaceVariant
+    val disabledContainer = scheme.onSurface.copy(alpha = 0.12f)
+    val disabledContent = scheme.onSurface.copy(alpha = 0.38f)
     val container = if (animateSelection) {
         animateColorAsState(background, ExpeysiMotion.standard(ExpeysiMotion.ChipMs), label = "ChipContainer").value
     } else {
@@ -124,6 +137,7 @@ internal fun FinancialFilterChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
+        enabled = enabled,
         label = {
             MotionChipLabel(text = label, modifier = Modifier.widthIn(max = labelMaxWidth)) { currentLabel ->
                 Text(
@@ -159,8 +173,13 @@ internal fun FinancialFilterChip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = container,
             labelColor = labelColor,
-            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconColor = iconColor,
+            disabledContainerColor = disabledContainer,
+            disabledLabelColor = disabledContent,
+            disabledLeadingIconColor = disabledContent,
+            disabledTrailingIconColor = disabledContent,
             selectedContainerColor = container,
+            disabledSelectedContainerColor = disabledContainer,
             selectedLabelColor = labelColor,
             selectedLeadingIconColor = MaterialTheme.colorScheme.inverseOnSurface,
             selectedTrailingIconColor = MaterialTheme.colorScheme.inverseOnSurface,
