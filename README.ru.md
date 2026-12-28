@@ -11,12 +11,12 @@ Expeysi — бесплатное приложение с открытым исх
 Android 8.0 и новее · Вход через Google · Русский и английский интерфейс
 
 <p align="center">
-  <img src="docs/media/ru-0.png" width="32%" alt="Общий баланс и долги">
+  <img src="docs/media/ru-0.png" width="32%" alt="Общий баланс и движение средств">
   <img src="docs/media/ru-1.png" width="32%" alt="История операций">
   <img src="docs/media/ru-2.png" width="32%" alt="Расходы по категориям">
 </p>
 
-*Макеты экранов с вымышленными данными.*
+*Снимки экранов Expeysi 0.3.2 с вымышленными данными.*
 
 ## Возможности
 

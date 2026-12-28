@@ -11,12 +11,12 @@ Expeysi is a free, open-source app for couples and families to track income and 
 Android 8.0 or later · Google sign-in · English and Russian
 
 <p align="center">
-  <img src="docs/media/en-0.png" width="32%" alt="Family balance and debts">
+  <img src="docs/media/en-0.png" width="32%" alt="Family balance and cash flow">
   <img src="docs/media/en-1.png" width="32%" alt="Transaction history">
   <img src="docs/media/en-2.png" width="32%" alt="Spending by category">
 </p>
 
-*Illustrative mockups with sample data.*
+*Screenshots from Expeysi 0.3.2 with sample data.*
 
 ## Features
 
