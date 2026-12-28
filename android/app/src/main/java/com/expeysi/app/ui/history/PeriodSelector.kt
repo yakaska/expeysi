@@ -367,6 +367,9 @@ internal fun PeriodFilterChip(
 ) {
     val pickLabel = stringResource(R.string.period_pick_cd)
     val periodPress = remember { MutableInteractionSource() }
+    val containerHeight = with(LocalDensity.current) {
+        maxOf(32.dp, MaterialTheme.typography.labelLarge.lineHeight.toDp())
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -376,7 +379,7 @@ internal fun PeriodFilterChip(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp)
+                .height(containerHeight)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )

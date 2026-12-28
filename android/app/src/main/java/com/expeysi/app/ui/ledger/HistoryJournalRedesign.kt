@@ -68,6 +68,7 @@ import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.ui.common.ContentLoadingIndicator
+import com.expeysi.app.ui.common.DayGroupHeader
 import com.expeysi.app.ui.home.DashboardCardShape
 import com.expeysi.app.ui.home.HomeCard
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -112,6 +113,7 @@ internal fun HistoryOperationRow(
     ui: HistoryOperationUi,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    debtEntry: DebtEventSummary? = null,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -188,17 +190,36 @@ internal fun HistoryOperationRow(
                 }
                 if (!stacked) {
                     Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp))
+                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp), debtEntry)
                 }
             }
-            if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp))
+            if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp), debtEntry)
         }
     }
 }
 
 @Composable
-private fun HistoryAmounts(ui: HistoryOperationUi, modifier: Modifier) {
+private fun HistoryAmounts(ui: HistoryOperationUi, modifier: Modifier, debtEntry: DebtEventSummary?) {
     Column(modifier, horizontalAlignment = Alignment.End) {
+        if (debtEntry != null) {
+            debtEntry.debtMovements.forEach { move ->
+                val direction = debtEventDirection(debtEntry.type, move.amountMinor)
+                Text(
+                    text = stringResource(historicalDebtLabel(direction)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FinanceAutoSizeMoneyText(
+                    text = debtAmount(move.amountMinor, move.currency),
+                    color = debtBalanceColor(direction),
+                    maxFontSize = 16.sp,
+                    minFontSize = 11.sp,
+                    textAlign = TextAlign.End,
+                    fillWidth = false,
+                )
+            }
+            return@Column
+        }
         ui.primaryAmount?.let { amount ->
             FinanceAutoSizeMoneyText(
                 text = amount,
@@ -246,35 +267,11 @@ internal fun HistoryDayHeader(
     totalText: String?,
     modifier: Modifier = Modifier,
 ) {
-    val label = ledgerDayLabel(date, LocalDate.now())
-    val scale = LocalDensity.current.fontScale
-    val amount: @Composable () -> Unit = {
-        if (totalText != null) {
-            FinanceAutoSizeMoneyText(
-                text = totalText,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 16.sp,
-                minFontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.End,
-                fillWidth = false,
-                lineHeightRatio = 20f / 16f,
-            )
-        }
-    }
-    val style = MaterialTheme.typography.titleMedium
-    if (scale > 1.3f || totalText.orEmpty().length * scale > 15) {
-        Column(modifier.fillMaxWidth()) {
-            Text(label, style = style)
-            Box(Modifier.align(Alignment.End)) { amount() }
-        }
-    } else {
-        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-            amount()
-        }
-    }
+    DayGroupHeader(
+        dateLabel = ledgerDayLabel(date, LocalDate.now()),
+        amountLabel = totalText,
+        modifier = modifier,
+    )
 }
 
 /** Одна общая карточка для операций календарного дня. */
@@ -305,6 +302,9 @@ internal fun HistoryDayCard(
                             categoryDrilldown = categoryDrilldown,
                         ),
                         onClick = { onOpen(entry.id) },
+                        debtEntry = entry.takeIf {
+                            !categoryOnly && it.accountMovements.isEmpty() && it.debtMovements.isNotEmpty()
+                        },
                     )
                 }
                 if (index != entries.lastIndex) {
@@ -404,7 +404,7 @@ private fun historyOperationUi(
             primary = amounts.firstOrNull()
             secondary = amounts.drop(1).takeIf { it.isNotEmpty() }?.joinToString(" · ")
         } else {
-            val amounts = entry.debtMovements.map { homeMoney(it.amountMinor, it.currency) }
+            val amounts = entry.debtMovements.map { debtAmount(it.amountMinor, it.currency) }
             primary = amounts.firstOrNull()
             secondary = amounts.drop(1).takeIf { it.isNotEmpty() }?.joinToString(" · ")
         }
@@ -728,7 +728,7 @@ internal fun HistoryCategoriesContent(
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ExpeysiSpacing.CompactGap, bottom = 24.dp),
+        contentPadding = ledgerListPadding(),
     ) {
         if (rows.isEmpty()) {
             item(key = "empty") {
@@ -824,7 +824,7 @@ internal fun HistoryAccountsContent(
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ExpeysiSpacing.CompactGap, bottom = 24.dp),
+        contentPadding = ledgerListPadding(),
     ) {
         if (rows.isEmpty()) {
             item(key = "empty") {

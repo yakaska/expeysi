@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,7 +86,6 @@ import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
-import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.LedgerMoney
 import kotlinx.coroutines.launch
@@ -96,13 +94,6 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
-
-/** Знак суммы: плюс для положительной, минус даёт сам форматтер. */
-private fun signedMoneyText(amountMinor: Long, currency: String, locale: Locale): String = if (amountMinor > 0L) {
-    "+" + MoneyText.money(amountMinor, currency, locale)
-} else {
-    MoneyText.money(amountMinor, currency, locale)
-}
 
 /** Ключи раскрытых агрегатов храним строкой: Set не переживает сохранение состояния. */
 private fun parseExpandedAggregates(text: String): Set<String> = if (text.isEmpty()) emptySet() else text.split('\u001F').toSet()
@@ -328,8 +319,8 @@ internal fun CounterpartyDebtsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ledgerListPadding(),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
         ) {
             item(key = "counterparty_profile") {
                 CounterpartyProfileHeader(party = party, summary = summary, locale = locale)
@@ -657,7 +648,6 @@ private fun CounterpartyBalanceRow(
     balance: DebtCurrencyBalance,
     locale: Locale,
 ) {
-    val financeColors = LocalFinanceColors.current
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CompactGap),
@@ -669,7 +659,11 @@ private fun CounterpartyBalanceRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = balance.currency,
+                text = stringResource(
+                    R.string.common_day_header_total,
+                    balance.currency,
+                    stringResource(debtDirectionLabel(balance.netMinor)),
+                ),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
@@ -681,12 +675,12 @@ private fun CounterpartyBalanceRow(
             )
             Spacer(Modifier.width(12.dp))
             AnimatedFinancialAmount(
-                text = signedMoneyText(balance.netMinor, balance.currency, locale),
+                text = MoneyText.money(abs(balance.netMinor), balance.currency, locale),
                 modifier = Modifier.weight(0.9f),
             ) { value ->
                 FinanceAutoSizeMoneyText(
                     text = value,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = debtBalanceColor(balance.netMinor),
                     maxFontSize = 18.sp,
                     minFontSize = 10.sp,
                     textAlign = TextAlign.End,
@@ -699,13 +693,13 @@ private fun CounterpartyBalanceRow(
                 label = stringResource(R.string.debt_direction_receivable),
                 amountText = MoneyText.money(balance.receivableMinor, balance.currency, locale),
                 icon = Icons.Filled.SouthWest,
-                accent = financeColors.income.copy(alpha = 0.82f),
+                accent = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             CounterpartyDirectionAmount(
                 label = stringResource(R.string.debt_direction_payable),
                 amountText = MoneyText.money(balance.payableMinor, balance.currency, locale),
                 icon = Icons.Filled.NorthEast,
-                accent = financeColors.expense.copy(alpha = 0.82f),
+                accent = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -865,12 +859,7 @@ private fun CounterpartyAggregateRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val financeColors = LocalFinanceColors.current
-    val accent = if (side == DebtSide.RECEIVABLE) {
-        financeColors.income.copy(alpha = 0.82f)
-    } else {
-        financeColors.expense.copy(alpha = 0.82f)
-    }
+    val accent = MaterialTheme.colorScheme.onSurfaceVariant
     val totalMinor = items.sumOf { abs(it.debt.balanceMinor) }
     val currency = items.first().debt.currency
     val locale = Locale.getDefault()
@@ -1121,7 +1110,7 @@ private fun CounterpartyObligationRow(
         ) {
             FinanceAutoSizeMoneyText(
                 text = MoneyText.money(abs(debt.balanceMinor), debt.currency, locale),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = debtBalanceColor(debt.balanceMinor),
                 maxFontSize = 16.sp,
                 minFontSize = 8.sp,
                 textAlign = TextAlign.End,
@@ -1304,7 +1293,7 @@ internal fun CounterpartyRepaySheetContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = ExpeysiSpacing.ScreenHorizontal)
             .padding(bottom = 24.dp),
     ) {
         Text(
@@ -1363,7 +1352,7 @@ internal fun CounterpartyRepaySheetContent(
                     Spacer(Modifier.width(8.dp))
                     FinanceAutoSizeMoneyText(
                         text = MoneyText.money(abs(debt.balanceMinor), debt.currency, locale),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = debtBalanceColor(debt.balanceMinor),
                         maxFontSize = 15.sp,
                         minFontSize = 8.sp,
                         fillWidth = false,

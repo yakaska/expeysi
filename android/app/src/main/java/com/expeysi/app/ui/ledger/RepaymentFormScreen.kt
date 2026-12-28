@@ -89,7 +89,6 @@ import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
-import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.DebtShare
 import com.expeysi.core.ledger.DebtSide
@@ -654,11 +653,7 @@ fun RepaymentFormScreen(
                 contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
             ) {
                 val directionIncoming = side == DebtSide.RECEIVABLE
-                val directionColor = if (directionIncoming) {
-                    LocalFinanceColors.current.income
-                } else {
-                    LocalFinanceColors.current.expense
-                }
+                val directionColor = MaterialTheme.colorScheme.onSurfaceVariant
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1006,11 +1001,7 @@ fun RepaymentFormScreen(
                     RepaymentSummaryAmountRow(
                         label = stringResource(R.string.repayment_remaining_after),
                         amountText = MoneyText.money(remainingAfterMinor, debt.currency, locale),
-                        amountColor = if (remainingAfterMinor == 0L) {
-                            LocalFinanceColors.current.income
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
+                        amountColor = MaterialTheme.colorScheme.onSurface,
                     )
                 } else {
                     Row(
@@ -1217,11 +1208,7 @@ fun RepaymentFormScreen(
                         Text(
                             text = MoneyText.money(remainingAfterMinor, debt.currency, locale),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (remainingAfterMinor == 0L) {
-                                LocalFinanceColors.current.income
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -1452,7 +1439,7 @@ private fun RepaymentOverpayContent(
     }
 }
 
-/** Прогресс погашения без стоп-точки: плавно меняет заполнение, 100% — зелёный. */
+/** Прогресс погашения без стоп-точки: плавно меняет заполнение нейтральным акцентом. */
 @Composable
 private fun RepaymentProgressIndicator(
     targetProgress: Float,
@@ -1466,11 +1453,7 @@ private fun RepaymentProgressIndicator(
     LinearProgressIndicator(
         progress = { animatedProgress },
         modifier = modifier.height(4.dp),
-        color = if (targetProgress >= 1f) {
-            LocalFinanceColors.current.income
-        } else {
-            MaterialTheme.colorScheme.primary
-        },
+        color = MaterialTheme.colorScheme.primary,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         strokeCap = StrokeCap.Round,
         gapSize = 0.dp,

@@ -6,22 +6,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -39,6 +34,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.icons.CategoryIcon
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.Direction
 import java.util.Locale
 import java.util.UUID
@@ -157,7 +153,7 @@ private fun HistoryMultiSelectSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                    .padding(start = ExpeysiSpacing.ScreenHorizontal, end = 8.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -170,15 +166,14 @@ private fun HistoryMultiSelectSheet(
                 }
             }
             if (total > 7) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.common_search)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                FinancialSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = stringResource(R.string.common_search),
+                    modifier = Modifier.padding(
+                        horizontal = ExpeysiSpacing.ScreenHorizontal,
+                        vertical = ExpeysiSpacing.InnerGap,
+                    ),
                 )
             }
             LazyColumn(
@@ -243,9 +238,8 @@ private fun HistoryFilterOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .height(56.dp)
             .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = ExpeysiSpacing.ScreenHorizontal, vertical = ExpeysiSpacing.InnerGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CategoryIcon(option.iconKey, option.colorKey, size = 40.dp)
@@ -254,7 +248,7 @@ private fun HistoryFilterOptionRow(
             Text(
                 text = option.title,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (option.supporting != null) {

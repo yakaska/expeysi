@@ -6,6 +6,15 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class HomeVisibility(
+    val balance: Boolean = true,
+    val debts: Boolean = true,
+    val summary: Boolean = true,
+    val transactions: Boolean = true,
+) {
+    val anyVisible: Boolean get() = balance || debts || summary || transactions
+}
+
 /**
  * Локальный выбор новой семьи и активной книги. Ключи привязаны к UID, поэтому
  * смена аккаунта не переносит чужой выбор; старый family_id из 0.2.0 не читается.
@@ -44,6 +53,29 @@ class LedgerSelectionStore @Inject constructor(
 
     fun saveCurrency(uid: String, family: String, book: UUID, code: String) {
         prefs.edit().putString("currency.$uid.$family.$book", code).apply()
+    }
+
+    fun homeVisibility(uid: String, family: String, book: UUID): HomeVisibility {
+        val hidden = prefs.getStringSet("home.$uid.$family.$book", null).orEmpty()
+        return HomeVisibility(
+            balance = "balance" !in hidden,
+            debts = "debts" !in hidden,
+            summary = "summary" !in hidden,
+            transactions = "transactions" !in hidden,
+        )
+    }
+
+    fun saveHomeVisibility(uid: String, family: String, book: UUID, visibility: HomeVisibility) {
+        val hidden = buildSet {
+            if (!visibility.balance) add("balance")
+            if (!visibility.debts) add("debts")
+            if (!visibility.summary) add("summary")
+            if (!visibility.transactions) add("transactions")
+        }
+        val key = "home.$uid.$family.$book"
+        val edit = prefs.edit()
+        if (hidden.isEmpty()) edit.remove(key) else edit.putStringSet(key, hidden)
+        edit.apply()
     }
 
     fun activeBook(uid: String, familyId: String): UUID? = prefs.getString("active.$uid.$familyId", null)

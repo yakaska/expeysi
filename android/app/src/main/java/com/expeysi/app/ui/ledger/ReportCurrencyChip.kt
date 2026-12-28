@@ -27,11 +27,9 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +59,7 @@ import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
 import com.expeysi.app.ui.motion.MotionChipLabel
 import com.expeysi.app.ui.motion.motionChevron
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 
 /**
  * Сумма отчёта с переключателем валюты внутри неё: «420,00 ₽ ▾». При одной
@@ -132,11 +131,13 @@ internal fun ReportCurrencyChip(
     currency: String,
     currencies: List<String>,
     onCurrency: (String) -> Unit,
+    containerColor: Color? = null,
 ) {
     if (currencies.size <= 1) return
     var open by remember { mutableStateOf(false) }
     val chipPress = remember { MutableInteractionSource() }
     val description = stringResource(R.string.report_currency_cd, currency)
+    val container = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHighest
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -148,8 +149,8 @@ internal fun ReportCurrencyChip(
             modifier = Modifier
                 .heightIn(min = 32.dp)
                 .widthIn(max = 140.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clip(CircleShape)
+                .background(container)
                 .indication(chipPress, LocalIndication.current)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -161,6 +162,7 @@ internal fun ReportCurrencyChip(
                 Text(
                     text = currentCurrency,
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -313,18 +315,14 @@ internal fun LedgerCurrencyPickerDialog(
                         }
                     }
                     if (showSearch) {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            label = { Text(stringResource(R.string.common_search)) },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Search, contentDescription = null)
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                        FinancialSearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            placeholder = stringResource(R.string.common_search),
+                            modifier = Modifier.padding(
+                                horizontal = ExpeysiSpacing.ScreenHorizontal,
+                                vertical = ExpeysiSpacing.InnerGap,
+                            ),
                         )
                     }
                     Box(

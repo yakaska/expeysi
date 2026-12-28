@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -177,31 +176,17 @@ internal fun LedgerCategoryOperationsScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 48.dp),
                     )
                     else -> {
-                        val days = entries.groupBy { millisToLocalDate(it.date) }
                         LazyColumn(
                             state = list,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         ) {
-                            days.forEach { (date, rows) ->
-                                stickyHeader(key = date.toEpochDay()) {
-                                    LedgerDayHeader(date, pages.firstNotNullOfOrNull { it.daily[date] }.orEmpty())
-                                }
-                                rows.forEach { entry ->
-                                    item(key = entry.id) {
-                                        HomeEntryRow(
-                                            entry = entry,
-                                            catalog = catalog,
-                                            onClick = onEdit?.let { edit -> { edit(entry.id) } },
-                                            categoryOnly = true,
-                                        )
-                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    }
-                                }
-                            }
-                            if (pages.lastOrNull()?.next != null) {
-                                item(key = "more") { ContentLoadingIndicator(Modifier.fillMaxWidth()) }
-                            }
+                            ledgerOperationsFeed(
+                                pages = pages,
+                                entries = entries,
+                                catalog = catalog,
+                                onEntryClick = onEdit,
+                            )
                         }
                     }
                 }

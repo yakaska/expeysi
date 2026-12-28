@@ -3,7 +3,6 @@ package com.expeysi.app.ui.ledger
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,6 +68,7 @@ import com.expeysi.app.ui.fab.rememberExpeysiFabState
 import com.expeysi.app.ui.home.HomeDestination
 import com.expeysi.app.ui.home.HomeNavigationDrawer
 import com.expeysi.app.ui.icons.BalanceIcon
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -338,7 +338,7 @@ private fun BooksCatalog(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        contentPadding = ledgerListPadding(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         // «Активные»: секция видна всегда, даже когда все книги в архиве или корзине.
@@ -412,7 +412,7 @@ private fun BooksCatalog(
         }
         // «Архив»: секция появляется только при наличии архивных книг.
         if (catalog.archived.isNotEmpty()) {
-            item(key = "gap-archive") { Spacer(modifier = Modifier.height(24.dp)) }
+            item(key = "gap-archive") { Spacer(modifier = Modifier.height(ExpeysiSpacing.CardGap)) }
             item(key = "header-archive") {
                 GroupHeaderRow(
                     label = stringResource(R.string.books_tab_archive),
@@ -441,7 +441,7 @@ private fun BooksCatalog(
         }
         // «Корзина»: секция появляется только при наличии удалённых книг.
         if (catalog.trash.isNotEmpty()) {
-            item(key = "gap-trash") { Spacer(modifier = Modifier.height(24.dp)) }
+            item(key = "gap-trash") { Spacer(modifier = Modifier.height(ExpeysiSpacing.CardGap)) }
             item(key = "header-trash") {
                 GroupHeaderRow(
                     label = stringResource(R.string.books_tab_trash),

@@ -2,6 +2,8 @@ package com.expeysi.app.data.ledger
 
 import android.app.Application
 import androidx.room.Room
+import com.expeysi.app.ui.ledger.SelectedCategoriesScenario
+import com.expeysi.app.ui.ledger.selectedCategoriesResult
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.CategoryRole
 import com.expeysi.core.ledger.DebtShare
@@ -180,5 +182,137 @@ class LedgerJournalTest {
         assertTrue(noMatch.entries.isEmpty())
         assertTrue(noMatch.totals.isEmpty())
         assertTrue(noMatch.counts.isEmpty())
+    }
+
+    @Test fun j06SelectedCategoriesControlExampleCountsAndDistinctEvents() = runBlocking {
+        val vndAccount = UUID.randomUUID()
+        val usdAccount = UUID.randomUUID()
+        store.createAccount(vndAccount, "VND wallet", "VND", "wallet", "green", "a", stamp)
+        store.createAccount(usdAccount, "USD wallet", "USD", "wallet", "green", "a", stamp)
+        fun vnd(n: Long) = LedgerMoney(n * 10000, "VND")
+        fun usd(n: Long) = LedgerMoney(n * 10000, "USD")
+        val salary = UUID.randomUUID()
+        val rent = UUID.randomUUID()
+        val groceries = UUID.randomUUID()
+        val entertainment = UUID.randomUUID()
+        val created = listOf(
+            Triple(salary, "Salary", Direction.INCOME),
+            Triple(rent, "Rent", Direction.EXPENSE),
+            Triple(groceries, "Groceries", Direction.EXPENSE),
+            Triple(entertainment, "Entertainment", Direction.EXPENSE),
+        )
+        created.forEach { (id, name, direction) ->
+            assertTrue(store.createCategory(id, name, direction, "work", "green", "a", stamp))
+        }
+        store.saveIncome(null, vndAccount, vnd(30_000_000), salary, day, "", "a", stamp)
+        store.saveExpense(
+            null,
+            vndAccount,
+            vnd(12_000_000),
+            listOf(AllocationPart(rent, vnd(12_000_000))),
+            day,
+            "",
+            "a",
+            stamp,
+        )
+        store.saveExpense(
+            null,
+            vndAccount,
+            vnd(5_500_000),
+            listOf(AllocationPart(groceries, vnd(5_500_000))),
+            day,
+            "",
+            "a",
+            stamp,
+        )
+        store.saveExpense(
+            null,
+            vndAccount,
+            vnd(2_000_000),
+            listOf(AllocationPart(entertainment, vnd(2_000_000))),
+            day,
+            "",
+            "a",
+            stamp,
+        )
+        store.saveExpense(
+            null,
+            usdAccount,
+            usd(100),
+            listOf(AllocationPart(groceries, usd(100))),
+            day,
+            "",
+            "a",
+            stamp,
+        )
+
+        val selected = setOf(salary, rent, groceries)
+        val categorySummaries = created.map { (id, name, direction) ->
+            CategorySummary(
+                id = id,
+                name = name,
+                direction = direction,
+                role = CategoryRole.NONE,
+                iconKey = "work",
+                colorKey = "green",
+                archived = false,
+                used = true,
+            )
+        }
+        val vndFilter = JournalFilter(
+            book = book,
+            first = day,
+            last = day,
+            currency = "VND",
+            categories = selected,
+            countOperations = true,
+        )
+        val vndPage = db.journal(vndFilter)
+        val vndResult = selectedCategoriesResult(vndPage.totals, selected, categorySummaries, "VND")
+        assertEquals(vnd(30_000_000).amountMinor, vndResult.incomeMinor)
+        assertEquals(vnd(17_500_000).amountMinor, vndResult.expenseMinor)
+        assertEquals(vnd(12_500_000).amountMinor, vndResult.netMinor)
+        assertEquals(SelectedCategoriesScenario.BOTH, vndResult.scenario)
+        assertEquals(3, vndPage.operationCount)
+        assertEquals(3, vndPage.entries.size)
+        assertTrue(vndPage.totals.none { it.categoryId == entertainment || it.currency == "USD" })
+
+        val usdFilter = vndFilter.copy(currency = "USD")
+        val usdPage = db.journal(usdFilter)
+        val usdResult = selectedCategoriesResult(usdPage.totals, selected, categorySummaries, "USD")
+        assertEquals(0L, usdResult.incomeMinor)
+        assertEquals(usd(100).amountMinor, usdResult.expenseMinor)
+        assertEquals(-usd(100).amountMinor, usdResult.netMinor)
+        assertEquals(1, usdPage.operationCount)
+        assertEquals(1, usdPage.entries.size)
+        assertEquals(selected, usdFilter.categories)
+        assertTrue(usdPage.entries.single().categoryAllocations.all { it.currency == "USD" })
+
+        val splitId = store.saveExpense(
+            null,
+            vndAccount,
+            vnd(300),
+            listOf(AllocationPart(rent, vnd(200)), AllocationPart(groceries, vnd(100))),
+            day,
+            "",
+            "a",
+            stamp + 1,
+        )
+        val withSplit = db.journal(vndFilter)
+        assertEquals(4, withSplit.operationCount)
+        assertEquals(4, withSplit.entries.size)
+        assertEquals(1, withSplit.entries.count { it.id == splitId })
+        assertEquals(2, withSplit.entries.first { it.id == splitId }.categoryAllocations.size)
+        assertEquals(
+            vnd(17_500_300).amountMinor,
+            withSplit.totals.filter { it.direction == Direction.EXPENSE }.sumOf { it.total },
+        )
+
+        val summary = db.journal(vndFilter.copy(summaryOnly = true))
+        assertEquals(
+            vnd(17_500_300).amountMinor,
+            summary.totals.filter { it.direction == Direction.EXPENSE }.sumOf { it.total },
+        )
+        assertEquals(4, summary.operationCount)
     }
 }

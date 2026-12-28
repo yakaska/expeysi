@@ -79,6 +79,7 @@ internal fun AnalysisDonut(
     /** Стрелки навигации периода; финансовый анализ оставляет их видимыми по умолчанию. */
     showNavigation: Boolean = true,
     ids: List<String>? = null,
+    centerColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val strokePx = with(LocalDensity.current) { donutStroke.toPx() }
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -229,7 +230,7 @@ internal fun AnalysisDonut(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = centerColor,
                         textAlign = TextAlign.Center,
                     )
                 }

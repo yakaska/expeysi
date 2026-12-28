@@ -48,11 +48,13 @@ import com.expeysi.app.ui.ledger.DebtCurrencyBalance
 import com.expeysi.app.ui.ledger.FinanceAutoSizeMoneyText
 import com.expeysi.app.ui.ledger.ReportCurrencyChip
 import com.expeysi.app.ui.ledger.SegmentedAmountIndicator
+import com.expeysi.app.ui.ledger.debtAmount
+import com.expeysi.app.ui.ledger.debtBalanceColor
+import com.expeysi.app.ui.ledger.debtBalanceLabel
+import com.expeysi.app.ui.ledger.debtDirectionLabel
 import com.expeysi.app.ui.ledger.homeMoney
-import com.expeysi.app.ui.ledger.signedHomeMoney
-import com.expeysi.app.ui.motion.AnimatedFinancialAmount
+import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
 import com.expeysi.app.ui.theme.ExpeysiSpacing
-import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
 
 /**
@@ -115,7 +117,7 @@ internal fun HomeDebtsCard(
                 onClick = onOpenDebts,
             )
         }
-        if (selected == null) {
+        if (selected == null || (!selected.hasReceivable && !selected.hasPayable)) {
             Text(
                 text = stringResource(R.string.debts_summary_no_debts),
                 fontSize = 13.sp,
@@ -127,17 +129,18 @@ internal fun HomeDebtsCard(
         }
         Column {
             Text(
-                text = stringResource(R.string.debt_analytics_net_balance),
+                text = stringResource(debtBalanceLabel(selected.receivableMinor, selected.payableMinor)),
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
                 letterSpacing = 0.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-            AnimatedFinancialAmount(text = signedHomeMoney(selected.netMinor, selected.currency)) { value ->
+            val amount = debtAmount(selected.netMinor, selected.currency)
+            AnimatedFinancialAmountState(state = amount to debtBalanceColor(selected.netMinor)) { (value, color) ->
                 FinanceAutoSizeMoneyText(
                     text = value,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = color,
                     maxFontSize = 26.sp,
                     minFontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
@@ -146,14 +149,13 @@ internal fun HomeDebtsCard(
             }
         }
         Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
-        val financeColors = LocalFinanceColors.current
-        val incomeAccent = financeColors.income.copy(alpha = 0.82f)
-        val expenseAccent = financeColors.expense.copy(alpha = 0.82f)
+        val receivableIndicator = MaterialTheme.colorScheme.primary
+        val payableIndicator = MaterialTheme.colorScheme.outline
         SegmentedAmountIndicator(
             leadingFraction = selected.receivableRatio,
             trailingFraction = selected.payableRatio,
-            leadingColor = incomeAccent,
-            trailingColor = expenseAccent,
+            leadingColor = receivableIndicator,
+            trailingColor = payableIndicator,
             height = 6.dp,
             minTrailingWidth = 0.dp,
             gap = 0.dp,
@@ -175,13 +177,13 @@ internal fun HomeDebtsCard(
                     label = stringResource(R.string.debt_direction_receivable),
                     amountText = homeMoney(selected.receivableMinor, selected.currency),
                     icon = Icons.Filled.SouthWest,
-                    accent = incomeAccent,
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HomeDebtDirection(
                     label = stringResource(R.string.debt_direction_payable),
                     amountText = homeMoney(selected.payableMinor, selected.currency),
                     icon = Icons.Filled.NorthEast,
-                    accent = expenseAccent,
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
@@ -193,14 +195,14 @@ internal fun HomeDebtsCard(
                     label = stringResource(R.string.debt_direction_receivable),
                     amountText = homeMoney(selected.receivableMinor, selected.currency),
                     icon = Icons.Filled.SouthWest,
-                    accent = incomeAccent,
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 HomeDebtDirection(
                     label = stringResource(R.string.debt_direction_payable),
                     amountText = homeMoney(selected.payableMinor, selected.currency),
                     icon = Icons.Filled.NorthEast,
-                    accent = expenseAccent,
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -274,7 +276,9 @@ private fun HomeOtherCurrenciesRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.debts_other_currencies),
+            text = stringResource(
+                balances.singleOrNull()?.let { debtDirectionLabel(it.netMinor) } ?: R.string.debts_other_currencies,
+            ),
             fontSize = 13.sp,
             lineHeight = 18.sp,
             letterSpacing = 0.sp,
@@ -287,8 +291,8 @@ private fun HomeOtherCurrenciesRow(
         if (balances.size == 1) {
             val other = balances.first()
             FinanceAutoSizeMoneyText(
-                text = signedHomeMoney(other.netMinor, other.currency),
-                color = MaterialTheme.colorScheme.onSurface,
+                text = debtAmount(other.netMinor, other.currency),
+                color = debtBalanceColor(other.netMinor),
                 maxFontSize = 14.sp,
                 minFontSize = 10.sp,
                 fontWeight = FontWeight.Medium,

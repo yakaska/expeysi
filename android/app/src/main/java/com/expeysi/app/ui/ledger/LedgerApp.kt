@@ -229,6 +229,8 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 )
             } else {
                 BookReaderScreen(
+                    readHomeVisibility = viewModel::homeVisibility,
+                    saveHomeVisibility = viewModel::setHomeVisibility,
                     onInvite = { navController.navigate("invite") },
                     onLeaveFamily = viewModel::leaveFamily,
                     onSignOut = viewModel::signOut,

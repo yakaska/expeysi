@@ -1053,6 +1053,16 @@ internal fun TransferAnalyticsCard(
     selectedBucket: TransferDynamicsBucket?,
     onBucket: (TransferDynamicsBucket) -> Unit,
 ) {
+    // Общая высота учитывает узлы, подписи столбцов и строку раскрытия списка счетов.
+    val sankeyHeight = remember(chartFlows) {
+        val sources = chartFlows.map { it.sourceAccountId }.distinct().size
+        val targets = chartFlows.map { it.targetAccountId }.distinct().size
+        val nodes = max(sources, targets).coerceAtLeast(1)
+        maxOf((nodes * 44).dp, (chartFlows.size * 22).dp + SankeyNodeGap * (nodes - 1))
+    }
+    val labelHeight = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+    val chartHeight = maxOf(sankeyHeight, 128.dp + labelHeight)
+    val dynamicsHeight = chartHeight + if (hiddenNodeCount > 0) 48.dp else 0.dp
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1117,10 +1127,11 @@ internal fun TransferAnalyticsCard(
                                     text = stringResource(R.string.report_empty),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = ExpeysiSpacing.ScreenBottom),
+                                    modifier = Modifier.heightIn(min = chartHeight).padding(vertical = ExpeysiSpacing.ScreenBottom),
                                 )
                             } else {
                                 TransferSankeyChart(
+                                    chartHeight = chartHeight,
                                     flows = chartFlows,
                                     catalog = catalog,
                                     selection = selection,
@@ -1166,6 +1177,7 @@ internal fun TransferAnalyticsCard(
                             TransferDynamicsLegend()
                             Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
                             TransferDynamicsChart(
+                                chartHeight = dynamicsHeight,
                                 buckets = dynamics,
                                 bucketSize = bucketSize,
                                 selectedBucket = selectedBucket,
@@ -1282,8 +1294,11 @@ private fun TransferDetailLine(label: String, value: String) {
     }
 }
 
+private val SankeyNodeGap = 24.dp
+
 @Composable
 private fun TransferSankeyChart(
+    chartHeight: Dp,
     flows: List<TransferDirectionAggregate>,
     catalog: BookCatalog,
     selection: TransferChartSelection?,
@@ -1306,15 +1321,6 @@ private fun TransferSankeyChart(
     val flowsById = remember(flows) {
         flows.associateBy { transferFlowId(it.sourceAccountId, it.targetAccountId) }
     }
-    val sourceCount = remember(flows) { flows.map { it.sourceAccountId }.distinct().size }
-    val targetCount = remember(flows) { flows.map { it.targetAccountId }.distinct().size }
-    val maxNodes = max(sourceCount, targetCount).coerceAtLeast(1)
-    val nodeGapDp = 24.dp
-    val chartHeight = maxOf(
-        128.dp,
-        (maxNodes * 44).dp,
-        (flows.size * 22).dp + nodeGapDp * (maxNodes - 1).coerceAtLeast(0),
-    )
     val chartDescription = stringResource(R.string.transfers_chart_cd)
     BoxWithConstraints(
         modifier = Modifier
@@ -1333,7 +1339,7 @@ private fun TransferSankeyChart(
         val flowLabelHeightPx = with(density) { 22.dp.toPx() }
         val labelHorizontalPaddingPx = with(density) { 2.dp.toPx() }
         val flowLabelGapPx = with(density) { 2.dp.toPx() }
-        val gapPx = with(density) { nodeGapDp.toPx() }
+        val gapPx = with(density) { SankeyNodeGap.toPx() }
         val targetLayout = remember(
             flowInputs,
             widthPx,
@@ -1819,7 +1825,7 @@ private fun DynamicsLegendItem(color: Color, label: String) {
         Spacer(Modifier.width(ExpeysiSpacing.CompactGap))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -1827,6 +1833,7 @@ private fun DynamicsLegendItem(color: Color, label: String) {
 
 @Composable
 private fun TransferDynamicsChart(
+    chartHeight: Dp,
     buckets: List<TransferDynamicsBucket>,
     bucketSize: TransferBucketSize,
     selectedBucket: TransferDynamicsBucket?,
@@ -1837,7 +1844,7 @@ private fun TransferDynamicsChart(
             text = stringResource(R.string.report_empty),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = ExpeysiSpacing.ScreenBottom),
+            modifier = Modifier.heightIn(min = chartHeight).padding(vertical = ExpeysiSpacing.ScreenBottom),
         )
         return
     }
@@ -1861,7 +1868,7 @@ private fun TransferDynamicsChart(
                 key(bucket.start, bucketSize, bucket.currency) {
                     TransferDynamicsBucketColumn(
                         bucket = bucket,
-                        modifier = Modifier.width(64.dp),
+                        modifier = Modifier.width(64.dp).height(chartHeight),
                         maxAmount = maxAmount,
                         selected = selectedBucket?.start == bucket.start,
                         bucketSize = bucketSize,
@@ -1884,7 +1891,7 @@ private fun TransferDynamicsChart(
                 key(bucket.start, bucketSize, bucket.currency) {
                     TransferDynamicsBucketColumn(
                         bucket = bucket,
-                        modifier = Modifier.width(56.dp),
+                        modifier = Modifier.width(56.dp).height(chartHeight),
                         maxAmount = maxAmount,
                         selected = selectedBucket?.start == bucket.start,
                         bucketSize = bucketSize,
@@ -1940,7 +1947,7 @@ private fun TransferDynamicsBucketColumn(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(104.dp)
+                .weight(1f)
                 .padding(horizontal = ExpeysiSpacing.CompactGap),
         ) {
             val centerY = size.height / 2f

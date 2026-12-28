@@ -77,7 +77,7 @@ import com.expeysi.app.ui.home.DebtRowAmount
 import com.expeysi.app.ui.home.HomeCard
 import com.expeysi.app.ui.home.HomeCardDivider
 import com.expeysi.app.ui.home.HomeListRow
-import com.expeysi.app.ui.theme.LocalFinanceColors
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.DebtSide
 import java.time.LocalDate
 import java.util.Locale
@@ -188,8 +188,8 @@ fun DebtCardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ledgerListPadding(),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
         ) {
             if (busy) {
                 item(key = "busy") {
@@ -253,11 +253,7 @@ private fun DebtSummaryCard(
 ) {
     var noteExpanded by rememberSaveable(debt.id, initiallyNoteExpanded) { mutableStateOf(initiallyNoteExpanded) }
     var noteOverflows by remember(debt.id, debt.note) { mutableStateOf(false) }
-    val directionColor = if (model.currentSide == DebtSide.PAYABLE) {
-        MaterialTheme.colorScheme.error
-    } else {
-        LocalFinanceColors.current.income
-    }
+    val directionColor = debtBalanceColor(debt.balanceMinor)
     val amountColor = if (model.closed) MaterialTheme.colorScheme.onSurfaceVariant else directionColor
     val progressColor = if (model.closed) MaterialTheme.colorScheme.onSurfaceVariant else directionColor
 
@@ -294,7 +290,7 @@ private fun DebtSummaryCard(
     val hasMeta = openingLine != null || dueLine != null || note != null || model.originalDirectionDiffers
 
     HomeCard(
-        contentPadding = PaddingValues(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
     ) {
         HomeListRow(
             onClick = if (party != null) onOpenCounterparty else null,
@@ -503,7 +499,7 @@ private fun DebtHeroAmount(
     color: Color,
     locale: Locale,
 ) {
-    val text = MoneyText.money(amountMinor, currency, locale)
+    val text = MoneyText.money(kotlin.math.abs(amountMinor), currency, locale)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val baseStyle = MaterialTheme.typography.headlineLarge.copy(
@@ -652,7 +648,7 @@ private fun DebtHistoryCard(
         return
     }
     HomeCard(
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
+        contentPadding = PaddingValues(start = ExpeysiSpacing.CardPadding, end = ExpeysiSpacing.CardPadding, top = 2.dp, bottom = 2.dp),
     ) {
         entries.forEachIndexed { index, entry ->
             if (index > 0) HomeCardDivider()
@@ -694,15 +690,7 @@ private fun DebtHistoryRow(
             stringResource(R.string.debt_history_stamp_no_movement, stamp)
         else -> stamp
     }
-    val amountColor = if (entry.kind == DebtHistoryKind.Repayment) {
-        if (repaymentSide == DebtSide.RECEIVABLE) {
-            LocalFinanceColors.current.income
-        } else {
-            MaterialTheme.colorScheme.error
-        }
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val amountColor = MaterialTheme.colorScheme.onSurface
     val rowModifier = if (canDelete) {
         Modifier.semantics {
             customActions = listOf(
@@ -741,7 +729,7 @@ private fun DebtHistoryRow(
                     )
                     Spacer(Modifier.width(8.dp))
                     DebtRowAmount(
-                        text = MoneyText.money(entry.amountMinor, entry.currency, locale),
+                        text = MoneyText.money(kotlin.math.abs(entry.amountMinor), entry.currency, locale),
                         color = amountColor,
                         maxWidth = 100.dp,
                     )

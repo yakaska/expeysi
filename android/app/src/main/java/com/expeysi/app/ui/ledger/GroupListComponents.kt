@@ -31,10 +31,12 @@ import com.expeysi.app.ui.icons.CategoryIcon
 
 // Общие компоненты списков-справочников (счета, категории): карточка группы вне и внутри LazyColumn.
 
-// Цвета заданы макетом списка: аналогов в палитре темы нет.
-internal val GroupCardContentColor = Color(0xFF2E2E2E)
-internal val GroupCardDividerColor = Color(0xFF444444)
-internal val GroupListHeaderColor = Color(0xFFA8A8A8)
+internal val GroupCardContentColor: Color
+    @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+private val GroupCardDividerColor: Color
+    @Composable get() = MaterialTheme.colorScheme.outlineVariant
+private val GroupListHeaderColor: Color
+    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 internal val GroupCardCornerSize = 16.dp
 
 /** Скругление элемента карточки: первая строка — верхние углы, последняя — нижние, одиночная — все. */

@@ -812,7 +812,19 @@ class LedgerSessionManager @Inject constructor(
         store.removeDebt(debtId, uid, now)
     }
 
-    /** Открыть книгу: активная становится локально выбранной, архивная — только чтение. */
+    fun homeVisibility(bookId: UUID): HomeVisibility {
+        val uid = currentUid ?: return HomeVisibility()
+        val family = _state.value as? SessionState.Family ?: return HomeVisibility()
+        return selection.homeVisibility(uid, family.familyId, bookId)
+    }
+
+    fun setHomeVisibility(bookId: UUID, visibility: HomeVisibility) {
+        val uid = currentUid ?: return
+        val family = _state.value as? SessionState.Family ?: return
+        if (uid != accounts.currentUserId.value || family.catalog.readingBookId != bookId) return
+        selection.saveHomeVisibility(uid, family.familyId, bookId, visibility)
+    }
+
     fun chooseCurrency(book: UUID, code: String) {
         val uid = currentUid ?: return
         val family = _state.value as? SessionState.Family ?: return
@@ -821,6 +833,7 @@ class LedgerSessionManager @Inject constructor(
         updateCatalog { if (it.dataBook == book && code in it.currencies) it.copy(currency = code) else it }
     }
 
+    /** Открыть книгу: активная становится локально выбранной, архивная — только чтение. */
     fun showBook(id: UUID) {
         val current = _state.value as? SessionState.Family ?: return
         val uid = currentUid ?: return

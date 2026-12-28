@@ -53,6 +53,20 @@ internal interface LedgerDao {
         currency: String? = null,
     ): List<EventRow>
 
+    @Query("SELECT COUNT(*) " + JOURNAL_FILTER)
+    fun journalCount(
+        book: UUID,
+        start: Long,
+        end: Long,
+        accounts: List<UUID>,
+        accountFilter: Int,
+        categories: List<UUID>,
+        categoryFilter: Int,
+        transfers: Boolean,
+        direction: Direction?,
+        currency: String? = null,
+    ): Int
+
     @Query("SELECT a.categoryId,a.currency,a.direction,SUM(a.amount) AS total FROM AllocationRow a JOIN EventRow e ON e.book=a.book AND e.id=a.eventId " + REPORT_FILTER + " AND (:currency IS NULL OR a.currency=:currency) AND (:categoryFilter=0 OR a.categoryId IN (:categories)) AND (:direction IS NULL OR a.direction=:direction) AND " + SIDE + " GROUP BY a.categoryId,a.currency,a.direction ORDER BY total DESC")
     fun reportTotals(
         book: UUID,

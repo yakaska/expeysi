@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.expeysi.app.data.AuthRepository
 import com.expeysi.app.data.DebtFormSelectionStore
 import com.expeysi.app.data.ledger.CreatedDebt
+import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.LedgerFailure
 import com.expeysi.app.data.ledger.LedgerFailureException
 import com.expeysi.app.data.ledger.LedgerSessionManager
@@ -394,6 +395,10 @@ class SessionViewModel @Inject constructor(
     fun journal(filter: com.expeysi.app.data.ledger.JournalFilter, cursor: com.expeysi.app.data.ledger.JournalCursor?) = manager.journal(filter, cursor)
 
     fun chooseCurrency(book: UUID, code: String) = manager.chooseCurrency(book, code)
+
+    fun homeVisibility(book: UUID) = manager.homeVisibility(book)
+
+    fun setHomeVisibility(book: UUID, visibility: HomeVisibility) = manager.setHomeVisibility(book, visibility)
 
     fun showBook(id: UUID) = manager.showBook(id)
 

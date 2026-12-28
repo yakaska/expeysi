@@ -198,13 +198,25 @@ internal fun RemovableFilterChip(
     label: String,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    removeContentDescription: String? = null,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
+    trailingIconTint: Color? = null,
+    labelMaxWidth: Dp = 160.dp,
+    trailingIconEndPadding: Dp = 0.dp,
 ) {
-    val removeDescription = stringResource(R.string.common_remove_filter_cd, label)
+    val scheme = MaterialTheme.colorScheme
+    val selectedContainer = containerColor ?: scheme.inverseSurface
+    val labelColor = contentColor ?: scheme.inverseOnSurface
+    val trailingTint = trailingIconTint ?: scheme.inverseOnSurface
+    val removeDescription = removeContentDescription ?: stringResource(R.string.common_remove_filter_cd, label)
     FilterChip(
         selected = true,
         onClick = onRemove,
+        leadingIcon = leadingIcon,
         label = {
-            MotionChipLabel(text = label, modifier = Modifier.widthIn(max = 160.dp)) { currentLabel ->
+            MotionChipLabel(text = label, modifier = Modifier.widthIn(max = labelMaxWidth)) { currentLabel ->
                 Text(
                     text = currentLabel,
                     style = MaterialTheme.typography.labelLarge,
@@ -217,19 +229,23 @@ internal fun RemovableFilterChip(
             Icon(
                 imageVector = Icons.Filled.Close,
                 contentDescription = removeDescription,
-                modifier = Modifier.size(18.dp),
+                tint = trailingTint,
+                modifier = Modifier
+                    .padding(end = trailingIconEndPadding)
+                    .size(18.dp),
             )
         },
         shape = CircleShape,
         border = null,
+        elevation = FilterChipDefaults.filterChipElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.inverseSurface,
-            selectedLabelColor = MaterialTheme.colorScheme.inverseOnSurface,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.inverseOnSurface,
-            selectedTrailingIconColor = MaterialTheme.colorScheme.inverseOnSurface,
+            containerColor = containerColor ?: scheme.surfaceContainerHigh,
+            labelColor = labelColor,
+            iconColor = labelColor,
+            selectedContainerColor = selectedContainer,
+            selectedLabelColor = labelColor,
+            selectedLeadingIconColor = labelColor,
+            selectedTrailingIconColor = trailingTint,
         ),
         modifier = modifier.heightIn(min = 32.dp),
     )
