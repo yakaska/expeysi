@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
 import com.expeysi.app.ui.common.UiText
@@ -89,6 +90,8 @@ private const val TAB_HISTORY_SEPARATOR = "|"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookReaderScreen(
+    readHomeVisibility: (UUID) -> HomeVisibility,
+    saveHomeVisibility: (UUID, HomeVisibility) -> Unit,
     onInvite: () -> Unit,
     onLeaveFamily: () -> Unit,
     onSignOut: () -> Unit,
@@ -187,6 +190,18 @@ internal fun BookReaderScreen(
     var moreOpen by remember { mutableStateOf(false) }
     if (books) BookPicker(catalog.active, bookId, { books = false }, onOpenBook, onNewBook, onManage)
     val home = tab == HomeDestination.HOME
+    var visibility by remember(family.familyId, bookId) { mutableStateOf(readHomeVisibility(bookId)) }
+    var customizing by rememberSaveable(family.familyId, bookId) { mutableStateOf(false) }
+    if (home && customizing && book != null) {
+        HomeCustomizationSheet(
+            visibility = visibility,
+            onChange = {
+                visibility = it
+                saveHomeVisibility(bookId, it)
+            },
+            onDismiss = { customizing = false },
+        )
+    }
     val dataReady = catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId
     val scope = rememberCoroutineScope()
     fun navigate(
@@ -462,6 +477,7 @@ internal fun BookReaderScreen(
                             onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
                             onBooks = { books = true },
                             onHistory = { navigate(HomeDestination.HISTORY) },
+                            onCustomize = if (home && book != null) ({ customizing = true }) else null,
                             onMore = if (historyRoot || (!home && tab == HomeDestination.DEBTS)) ({ moreOpen = true }) else null,
                             moreContent = moreContent,
                             searchActive = tab == HomeDestination.HISTORY && historySearchActive,
@@ -591,6 +607,8 @@ internal fun BookReaderScreen(
                                         HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
                                             BookHome(
                                                 book, catalog, journal, list, days,
+                                                visibility = visibility,
+                                                onCustomize = { customizing = true },
                                                 onPeriod = { days = it },
                                                 onCurrency = { code ->
                                                     account = null

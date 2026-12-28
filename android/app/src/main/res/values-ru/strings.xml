@@ -34,6 +34,11 @@
     <string name="home_expenses">Расходы</string>
     <string name="home_income">Доходы</string>
     <string name="home_transactions">Операции</string>
+    <string name="home_cards_customize">Настроить главный экран</string>
+    <string name="home_cards_title">Настройка главного экрана</string>
+    <string name="home_cards_recent">Последние операции</string>
+    <string name="home_cards_reset">Восстановить по умолчанию</string>
+    <string name="home_cards_empty">Нет карточек для отображения</string>
     <string name="home_empty_hint">Пока пусто. Нажми «+», чтобы добавить первую операцию.</string>
 <string name="home_today">Сегодня</string>
     <string name="home_yesterday">Вчера</string>

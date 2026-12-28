@@ -3,6 +3,7 @@ package com.expeysi.app.ui.ledger
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.BookSummary
 import com.expeysi.app.data.ledger.CategoryKey
+import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.data.ledger.amounts
@@ -47,6 +49,7 @@ import com.expeysi.app.ui.home.HomeExpense
 import com.expeysi.app.ui.home.HomeSummaryCard
 import com.expeysi.app.ui.home.HomeTotal
 import com.expeysi.app.ui.motion.LocalMotionContentActive
+import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
@@ -78,18 +81,22 @@ internal fun BookHome(
     onAdd: (() -> Unit)?,
     onOperation: (UUID) -> Unit,
     onDebt: (UUID) -> Unit,
+    visibility: HomeVisibility,
+    onCustomize: () -> Unit,
 ) {
     val today = LocalDate.now()
     val code = catalog.currency
     val contentActive = LocalMotionContentActive.current
     val filter = JournalFilter(book.id, currency = code, feedOnly = true)
-    val pages = rememberJournalPages(filter, list, load, active = contentActive)
+    val pages = rememberJournalPages(filter, list, load, active = contentActive && visibility.transactions)
     val next = pages.lastOrNull()?.next
     val range = JournalFilter(book.id, today.minusDays(days - 1L), today, currency = code, summaryOnly = true)
     // При смене периода сохраняем последний результат только в пределах этой книги, валюты и дня.
+    val showSummary = visibility.summary && code != null
+    val summaryActive = contentActive && showSummary
     val summary = key(book.id, code, today, range.zone) {
-        remember(range, contentActive) {
-            if (contentActive) load(range, null).filterNotNull() else emptyFlow<JournalPage>()
+        remember(range, summaryActive) {
+            if (summaryActive) load(range, null).filterNotNull() else emptyFlow<JournalPage>()
         }.collectAsStateWithLifecycle(initialValue = null).value
     }
     val debtBalances = remember(catalog.debts) { debtCurrencyBalances(catalog.debts) }
@@ -137,49 +144,76 @@ internal fun BookHome(
             contentPadding = ledgerListPadding(bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
         ) {
-            item("balances") {
-                BalanceHero(
-                    name = null,
-                    totals = balances,
-                    accounts = accounts,
-                    onAccountClick = { onAccount(UUID.fromString(it)) },
-                    onAddAccountClick = onAddAccount,
-                    onBalanceSwitcherClick = {},
-                    switchLabel = stringResource(R.string.book_currency_title),
-                    currencyCode = code,
-                    currencies = catalog.currencies,
-                    onCurrencySelect = onCurrency,
-                )
-            }
-            item("debts") {
-                HomeDebtsCard(
-                    balances = debtBalances,
-                    selectedCurrency = effectiveDebtCurrency,
-                    onSelectCurrency = onDebtCurrency,
-                    onOpenDebts = onDebts,
-                )
-            }
-            if (code != null) {
-                item("summary") {
-                    val page = summary
-                    if (page == null) {
-                        ContentLoadingIndicator(Modifier.fillMaxWidth())
-                    } else {
-                        HomeStatistics(
-                            page = page,
-                            updating = page.filter != range,
-                            catalog = catalog,
-                            days = days,
-                            onPeriod = onPeriod,
-                            onSummary = onSummary,
-                            onAnalysis = onAnalysis,
+            // Зазоры сворачиваются вместе с карточками. Лента ниже остаётся ленивой.
+            item("home-cards") {
+                Column {
+                    val card = Modifier.padding(bottom = ExpeysiSpacing.CardGap)
+                    MotionExpandable(visible = visibility.balance) {
+                        BalanceHero(
+                            name = null,
+                            totals = balances,
+                            accounts = accounts,
+                            onAccountClick = { onAccount(UUID.fromString(it)) },
+                            onAddAccountClick = onAddAccount,
+                            onBalanceSwitcherClick = {},
+                            switchLabel = stringResource(R.string.book_currency_title),
+                            currencyCode = code,
+                            currencies = catalog.currencies,
+                            onCurrencySelect = onCurrency,
+                            modifier = card,
                         )
+                    }
+                    if (code != null && catalog.currencies.size > 1) {
+                        MotionExpandable(visible = !visibility.balance && (showSummary || visibility.transactions)) {
+                            Box(card.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                ReportCurrencyChip(code, catalog.currencies, onCurrency)
+                            }
+                        }
+                    }
+                    MotionExpandable(visible = visibility.debts) {
+                        HomeDebtsCard(
+                            balances = debtBalances,
+                            selectedCurrency = effectiveDebtCurrency,
+                            onSelectCurrency = onDebtCurrency,
+                            onOpenDebts = onDebts,
+                            modifier = card,
+                        )
+                    }
+                    MotionExpandable(visible = showSummary) {
+                        if (summary == null) {
+                            ContentLoadingIndicator(card.fillMaxWidth())
+                        } else {
+                            HomeStatistics(
+                                page = summary,
+                                updating = summary.filter != range,
+                                catalog = catalog,
+                                days = days,
+                                onPeriod = onPeriod,
+                                onSummary = onSummary,
+                                onAnalysis = onAnalysis,
+                                modifier = card,
+                            )
+                        }
+                    }
+                    MotionExpandable(visible = visibility.transactions) {
+                        Text(
+                            stringResource(R.string.home_transactions),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = ExpeysiSpacing.CardGap),
+                        )
+                    }
+                    MotionExpandable(visible = !visibility.balance && !visibility.debts && !showSummary && !visibility.transactions) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = ExpeysiSpacing.EmptyVertical),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(stringResource(R.string.home_cards_empty), style = MaterialTheme.typography.bodyLarge)
+                            TextButton(onClick = onCustomize) { Text(stringResource(R.string.home_cards_customize)) }
+                        }
                     }
                 }
             }
-            item("transactions") {
-                Text(stringResource(R.string.home_transactions), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-            }
+            if (!visibility.transactions) return@LazyColumn
             if (feed == null) {
                 item { ContentLoadingIndicator(Modifier.fillMaxWidth()) }
             } else if (feed.entries.isEmpty()) {
@@ -293,8 +327,8 @@ internal fun rememberJournalPages(
         pages.add(page)
     }
     val next = pages.lastOrNull()?.next
-    LaunchedEffect(filter, next, requested, pages.size, loadAll) {
-        if (next != null && pages.size == requested) {
+    LaunchedEffect(filter, next, requested, pages.size, loadAll, active) {
+        if (active && next != null && pages.size == requested) {
             if (!loadAll) {
                 snapshotFlow {
                     val layout = list.layoutInfo

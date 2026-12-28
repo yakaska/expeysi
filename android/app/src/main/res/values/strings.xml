@@ -36,6 +36,11 @@
     <string name="home_expenses">Expenses</string>
     <string name="home_income">Income</string>
     <string name="home_transactions">Transactions</string>
+    <string name="home_cards_customize">Customize home screen</string>
+    <string name="home_cards_title">Home screen settings</string>
+    <string name="home_cards_recent">Recent transactions</string>
+    <string name="home_cards_reset">Restore defaults</string>
+    <string name="home_cards_empty">No cards to display</string>
     <string name="home_empty_hint">Nothing here yet. Tap “+” to add your first transaction.</string>
 <string name="home_today">Today</string>
     <string name="home_yesterday">Yesterday</string>

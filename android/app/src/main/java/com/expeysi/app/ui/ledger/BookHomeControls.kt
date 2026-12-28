@@ -57,6 +57,7 @@ internal fun BookTopBar(
     onBack: () -> Unit,
     onBooks: () -> Unit,
     onHistory: () -> Unit,
+    onCustomize: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     moreContent: (@Composable () -> Unit)? = null,
     searchActive: Boolean = false,
@@ -160,6 +161,11 @@ internal fun BookTopBar(
                 if (home) {
                     IconButton(onClick = onHistory) {
                         Icon(Icons.Filled.History, stringResource(R.string.home_transaction_history))
+                    }
+                    if (onCustomize != null) {
+                        IconButton(onClick = onCustomize) {
+                            Icon(Icons.Filled.Tune, stringResource(R.string.home_cards_customize))
+                        }
                     }
                 }
                 if (onCounterparties != null) {
