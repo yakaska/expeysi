@@ -350,14 +350,13 @@ internal fun HistoryJournalScreen(
     Column(Modifier.fillMaxSize().imePadding().collapseHistoryFilters(expanded, onCollapse)) {
         if (group != null) {
             Text(
-                text = stringResource(R.string.history_detail_title_parts, periodLabel, currency),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
+    text = stringResource(R.string.history_detail_title_parts, periodLabel, currency),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            )
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         MotionExpandable(visible = expanded) {
             val options = buildList {

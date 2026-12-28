@@ -96,6 +96,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.ImportPreview
 import com.expeysi.app.ui.theme.ExpeysiMotion
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.text.DateFormat
 import java.time.Instant
@@ -426,17 +427,13 @@ private fun BackupSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 18.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
+                    style = MaterialTheme.typography.titleMedium,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     modifier = Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                        style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -509,15 +506,11 @@ private fun BackupBookCount(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = count.toString(),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
+                    style = MaterialTheme.typography.titleLarge,
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -526,7 +519,7 @@ private fun BackupBookCount(
 
 @Composable
 private fun BackupSyncStatus(state: BackupSyncState?, modifier: Modifier = Modifier) {
-    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp)
+                val style = MaterialTheme.typography.bodySmall
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -597,7 +590,7 @@ private fun BackupPasswordToggle(
         Text(
             text = stringResource(R.string.backup_protect),
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                style = ExpeysiTextStyles.operationTitle,
         )
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
@@ -752,7 +745,7 @@ private fun BackupHeading(icon: ImageVector, title: String) {
 private fun Caption(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

@@ -144,16 +144,15 @@ internal fun CounterpartiesScreen(
         if (visibleItems.isNotEmpty()) {
             item(key = "counterparties_count") {
                 Text(
-                    text = pluralStringResource(
+    text = pluralStringResource(
                         R.plurals.counterparties_count,
                         visibleItems.size,
                         visibleItems.size,
                     ),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
             }
             itemsIndexed(
                 items = visibleItems,
@@ -236,26 +235,21 @@ private fun CounterpartyListRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.name,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = item.name,
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.titleMedium,
+)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = statusLine,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = statusLine,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
             }
             Spacer(Modifier.width(8.dp))
             if (item.hasActiveDebts && item.balances.isNotEmpty()) {
@@ -338,7 +332,6 @@ private fun CounterpartiesEmptyState(
             Text(
                 text = stringResource(R.string.counterparties_archived_only_title),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
@@ -349,7 +342,6 @@ private fun CounterpartiesEmptyState(
             Text(
                 text = stringResource(R.string.parties_empty_title),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
@@ -363,7 +355,6 @@ private fun CounterpartiesEmptyState(
             Text(
                 text = stringResource(R.string.history_search_empty),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
             if (canReset) {

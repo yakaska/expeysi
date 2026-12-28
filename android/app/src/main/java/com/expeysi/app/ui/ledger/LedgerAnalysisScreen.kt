@@ -510,11 +510,7 @@ internal fun AnalysisTypePill(
         label = "analysisPillContent",
     )
     val labelStyle = if (dense) {
-        MaterialTheme.typography.labelLarge.copy(
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.sp,
-        )
+        MaterialTheme.typography.labelMedium
     } else {
         MaterialTheme.typography.labelLarge
     }

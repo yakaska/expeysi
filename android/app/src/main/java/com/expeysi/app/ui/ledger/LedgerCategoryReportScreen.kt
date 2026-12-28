@@ -84,6 +84,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 private val fullMonthFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault())
 private val fullMonthNoYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())
@@ -464,15 +465,14 @@ private fun PeriodSelectorBlock(
                 )
             }
             Text(
-                text = stringResource(R.string.categoryreport_vs, previousText),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+    text = stringResource(R.string.categoryreport_vs, previousText),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.padding(top = 2.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         if (showArrows) {
             IconButton(
@@ -622,22 +622,20 @@ private fun ComparisonSummary(
             if (previousHasOperations) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(
+    text = stringResource(
                         R.string.categoryreport_was_balance,
                         signedMoney(previous.balance, currency),
                     ),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
             } else {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.categoryreport_no_comparison),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    text = stringResource(R.string.categoryreport_no_comparison),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
             }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(
@@ -726,16 +724,14 @@ private fun ComparisonTable(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(row.labelRes),
-                    modifier = Modifier.weight(TABLE_LABEL_WEIGHT),
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = stringResource(row.labelRes),
+    modifier = Modifier.weight(TABLE_LABEL_WEIGHT),
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.labelLarge,
+)
                 Text(
                     text = reportMoney(row.current, currency),
                     modifier = Modifier.weight(TABLE_NUMBER_WEIGHT),
@@ -845,14 +841,13 @@ private fun CurrentTotalColumn(
 ) {
     Column(modifier = modifier) {
         Text(
-            text = stringResource(labelRes),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+    text = stringResource(labelRes),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
         Spacer(Modifier.height(4.dp))
         AnimatedFinancialAmountState(
             state = CurrentAmountUi(amountText, amountSize),
@@ -960,14 +955,12 @@ private fun ComparisonCategoryRow(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = reportMoney(row.current, currency),
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    color = if (row.current > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    text = reportMoney(row.current, currency),
+    maxLines = 1,
+    softWrap = false,
+    color = if (row.current > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+    style = ExpeysiTextStyles.operationTitle,
+)
             }
             Row(
                 modifier = Modifier
@@ -982,15 +975,14 @@ private fun ComparisonCategoryRow(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = shareText,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.width(64.dp),
-                )
+    text = shareText,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.End,
+    maxLines = 1,
+    softWrap = false,
+    modifier = Modifier.width(64.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
             }
             if (showPrevious) {
                 Row(
@@ -1001,38 +993,34 @@ private fun ComparisonCategoryRow(
                 ) {
                     if (row.hadPrevious) {
                         Text(
-                            text = stringResource(
+    text = stringResource(
                                 R.string.categoryreport_was_balance,
                                 reportMoney(row.previous, currency),
                             ),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodySmall,
+)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = signedMoney(difference, currency),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = differenceColor(row.direction, difference),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+    text = signedMoney(difference, currency),
+    color = differenceColor(row.direction, difference),
+    maxLines = 1,
+    softWrap = false,
+    style = MaterialTheme.typography.labelMedium,
+)
                     } else {
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = stringResource(R.string.categoryreport_new_category),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+    text = stringResource(R.string.categoryreport_new_category),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    softWrap = false,
+    style = MaterialTheme.typography.bodySmall,
+)
                     }
                 }
             }

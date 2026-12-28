@@ -503,11 +503,10 @@ fun OffsetFormScreen(
             verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             Text(
-                text = stringResource(R.string.offset_hint),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    text = stringResource(R.string.offset_hint),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             if (receivables.isEmpty() || payables.isEmpty()) {
                 Text(

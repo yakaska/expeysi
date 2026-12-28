@@ -193,6 +193,10 @@
     <string name="language_english" translatable="false">English</string>
     <string name="language_russian" translatable="false">Русский</string>
     <string name="drawer_theme">Тема</string>
+    <string name="drawer_font">Шрифт</string>
+    <string name="drawer_font_manrope">Manrope</string>
+    <string name="drawer_font_inter">Inter</string>
+    <string name="drawer_font_golos">Golos Text</string>
     <string name="theme_system">Как в системе</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>

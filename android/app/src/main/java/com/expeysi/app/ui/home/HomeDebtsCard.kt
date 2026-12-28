@@ -55,6 +55,7 @@ import com.expeysi.app.ui.ledger.debtDirectionLabel
 import com.expeysi.app.ui.ledger.homeMoney
 import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
 
@@ -87,12 +88,7 @@ internal fun HomeDebtsCard(
     val stacked = windowWidth < 360.dp || LocalDensity.current.fontScale > 1.15f
     val active = selected?.takeIf { it.hasReceivable || it.hasPayable }
     val financeColors = LocalFinanceColors.current
-    val titleStyle = MaterialTheme.typography.titleMedium.copy(
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.sp,
-    )
+    val titleStyle = MaterialTheme.typography.titleMedium
     HomeExpandableCard(
         title = stringResource(R.string.debts_section_debts),
         titleStyle = titleStyle,
@@ -121,12 +117,10 @@ internal fun HomeDebtsCard(
         collapsedContent = {
             if (active == null) {
                 Text(
-                    text = stringResource(R.string.debts_summary_no_debts),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    text = stringResource(R.string.debts_summary_no_debts),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
                 Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
             } else {
                 Column(Modifier.fillMaxWidth()) {
@@ -149,23 +143,19 @@ internal fun HomeDebtsCard(
         expandedContent = {
             if (active == null) {
                 Text(
-                    text = stringResource(R.string.debts_summary_no_debts),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    text = stringResource(R.string.debts_summary_no_debts),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
                 Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
             } else {
                 Column(Modifier.fillMaxWidth()) {
                     Column {
                         Text(
-                            text = stringResource(debtBalanceLabel(active.receivableMinor, active.payableMinor)),
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            letterSpacing = 0.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    text = stringResource(debtBalanceLabel(active.receivableMinor, active.payableMinor)),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
                         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
                         val amount = debtAmount(active.netMinor, active.currency)
                         AnimatedFinancialAmountState(state = amount to debtBalanceColor(active.netMinor)) { (value, color) ->
@@ -276,14 +266,12 @@ private fun HomeDebtDirection(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = label,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.sp,
-                color = accent,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+    text = label,
+    color = accent,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
         FinanceAutoSizeMoneyText(
@@ -291,7 +279,7 @@ private fun HomeDebtDirection(
             color = MaterialTheme.colorScheme.onSurface,
             maxFontSize = 20.sp,
             minFontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             lineHeightRatio = 26f / 20f,
             fillWidth = true,
         )
@@ -313,17 +301,15 @@ private fun HomeOtherCurrenciesRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(
+    text = stringResource(
                 balances.singleOrNull()?.let { debtDirectionLabel(it.netMinor) } ?: R.string.debts_other_currencies,
             ),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodySmall,
+)
         Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
         if (balances.size == 1) {
             val other = balances.first()
@@ -339,18 +325,15 @@ private fun HomeOtherCurrenciesRow(
             )
         } else {
             Text(
-                text = pluralStringResource(
+    text = pluralStringResource(
                     R.plurals.debts_other_currencies_count,
                     balances.size,
                     balances.size,
                 ),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    style = MaterialTheme.typography.labelLarge,
+)
         }
         Spacer(Modifier.width(4.dp))
         Icon(
@@ -398,18 +381,14 @@ internal fun DebtRowAmount(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val baseStyle = MaterialTheme.typography.titleMedium.copy(
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Medium,
-    )
+    val baseStyle = ExpeysiFinanceTypography.amountSmall
     BoxWithConstraints(
         modifier = Modifier.widthIn(max = maxWidth),
         contentAlignment = Alignment.CenterEnd,
     ) {
         val availablePx = with(density) { this@BoxWithConstraints.maxWidth.toPx() }
         val fontSize = remember(text, availablePx, baseStyle, minFontSize) {
-            var probeSize = 15f
+            var probeSize = 14f
             while (probeSize > minFontSize) {
                 val probe = baseStyle.copy(
                     fontSize = probeSize.sp,

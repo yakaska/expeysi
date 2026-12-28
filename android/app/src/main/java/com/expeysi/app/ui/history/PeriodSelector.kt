@@ -148,8 +148,6 @@ internal fun PeriodPickerSheet(
             Text(
                 stringResource(R.string.period_title),
                 style = MaterialTheme.typography.titleLarge,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             val presets = quickPeriods.filter { it in availablePeriods }
@@ -202,7 +200,7 @@ private fun PeriodGrid(
     onSelect: (HistoryPeriod) -> Unit,
 ) {
     val labels = periods.map { stringResource(it.labelRes()) }
-    val style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        val style = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val widest = remember(labels, style, measurer, density) {
@@ -288,7 +286,6 @@ private fun PeriodAction(
             Text(
                 label,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
                 color = if (selected) colors.primary else colors.onSurface,
             )
             if (subtitle != null) {

@@ -91,6 +91,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 /** Готовое представление строки операции; собирается один раз из DebtEventSummary. */
 internal data class HistoryOperationUi(
@@ -133,37 +134,30 @@ internal fun HistoryOperationRow(
                 Spacer(Modifier.width(ExpeysiSpacing.TextGap))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = ui.title,
-                        fontSize = 16.sp,
-                        lineHeight = 22.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    text = ui.title,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.titleMedium,
+)
                     ui.subtitle?.let { subtitle ->
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = subtitle,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            letterSpacing = 0.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+    text = subtitle,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                     }
                     ui.note?.let { note ->
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = note,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            letterSpacing = 0.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+    text = note,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                     }
                     ui.fees?.let { fees ->
                         Spacer(Modifier.height(4.dp))
@@ -177,20 +171,24 @@ internal fun HistoryOperationRow(
                                     .background(LocalFinanceColors.current.fee, CircleShape),
                             )
                             Text(
-                                text = fees,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                letterSpacing = 0.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+    text = fees,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                         }
                     }
                 }
                 if (!stacked) {
                     Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp), debtEntry)
+                    HistoryAmounts(
+                        ui,
+                        Modifier
+                            .align(Alignment.CenterVertically)
+                            .widthIn(max = 132.dp),
+                        debtEntry,
+                    )
                 }
             }
             if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp), debtEntry)
@@ -248,14 +246,13 @@ private fun HistoryAmounts(ui: HistoryOperationUi, modifier: Modifier, debtEntry
         ui.secondaryNote?.let { note ->
             Spacer(Modifier.height(2.dp))
             Text(
-                text = note,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-            )
+    text = note,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    textAlign = TextAlign.End,
+    style = MaterialTheme.typography.bodySmall,
+)
         }
     }
 }
@@ -481,12 +478,10 @@ internal fun HistorySummaryBlock(
 ) {
     Column(modifier) {
         Text(
-            text = label,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    text = label,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
         Spacer(Modifier.height(4.dp))
         AnimatedFinancialAmount(text = amountText) { value ->
             FinanceAutoSizeMoneyText(
@@ -502,14 +497,12 @@ internal fun HistorySummaryBlock(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = meta,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+    text = meta,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
     }
 }
 
@@ -626,15 +619,12 @@ internal fun HistoryCategoryRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = item.name,
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+    text = item.name,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = ExpeysiTextStyles.operationTitle,
+)
                 Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
                 FinanceAutoSizeMoneyText(
                     text = homeMoney(item.amountMinor, currency),
@@ -654,25 +644,21 @@ internal fun HistoryCategoryRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = pluralStringResource(R.plurals.common_operations, item.operations, item.operations),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+    text = pluralStringResource(R.plurals.common_operations, item.operations, item.operations),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodySmall,
+)
                 Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
                 Text(
-                    text = percent,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+    text = percent,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    softWrap = false,
+    style = MaterialTheme.typography.bodySmall,
+)
             }
             ShareBar(
                 fraction = fraction.coerceIn(0f, 1f),
@@ -920,15 +906,12 @@ internal fun HistoryAccountRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = item.name,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+    text = item.name,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.titleMedium,
+)
                 Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
                 FinanceAutoSizeMoneyText(
                     text = homeMoney(item.netMinor, item.currency),
@@ -1029,12 +1012,10 @@ private fun HistoryLegendItem(color: Color, label: String) {
                 .background(color, CircleShape),
         )
         Text(
-            text = label,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    text = label,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
     }
 }
 
@@ -1067,14 +1048,11 @@ internal fun HistoryEmptyState(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = title,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+    text = title,
+    textAlign = TextAlign.Center,
+    color = MaterialTheme.colorScheme.onSurface,
+    style = MaterialTheme.typography.labelLarge,
+)
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(8.dp))
             TextButton(
@@ -1083,11 +1061,9 @@ internal fun HistoryEmptyState(
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(
-                    text = actionLabel,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+    text = actionLabel,
+    style = MaterialTheme.typography.labelLarge,
+)
             }
         }
     }

@@ -55,6 +55,7 @@ import com.expeysi.app.R
 import com.expeysi.app.ui.ledger.FinanceAutoSizeMoneyText
 import com.expeysi.app.ui.motion.AnimatedFinancialAmount
 import com.expeysi.app.ui.theme.ExpeysiMotion
+import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 
 /**
@@ -250,17 +251,10 @@ internal fun HomeTwoColumnMetrics(
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Normal,
-        letterSpacing = 0.sp,
-    )
-    val amountProbeStyle = MaterialTheme.typography.bodyLarge.copy(
+    val labelStyle = MaterialTheme.typography.bodySmall
+    val amountProbeStyle = ExpeysiFinanceTypography.amountSmall.copy(
         fontSize = 10.sp,
-        lineHeight = (10f * 26f / 20f).sp,
-        fontWeight = FontWeight.Medium,
-        fontFeatureSettings = "tnum",
+        lineHeight = (10f * 20f / 14f).sp,
     )
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val gapPx = with(density) { ExpeysiSpacing.BlockGap.toPx() }
@@ -340,10 +334,10 @@ private fun HomeMetricColumn(
             FinanceAutoSizeMoneyText(
                 text = value,
                 color = metric.amountColor,
-                maxFontSize = 20.sp,
+                maxFontSize = 14.sp,
                 minFontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
-                lineHeightRatio = 26f / 20f,
+                lineHeightRatio = 20f / 14f,
                 fillWidth = true,
             )
         }

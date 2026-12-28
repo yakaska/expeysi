@@ -48,6 +48,7 @@ import com.expeysi.app.ui.home.TransferSide
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.ExpeysiTheme
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.time.Instant
 import java.time.LocalDateTime
@@ -145,7 +146,6 @@ internal fun TransferCardRow(
                         Text(
                             text = singleAmountLine(card, signed, incoming),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                             color = amountColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -241,8 +241,7 @@ internal fun TransferAccountLine(
         AccountAvatar(account = account, size = TRANSFER_AVATAR_SIZE)
         Text(
             text = account.name.ifBlank { stringResource(R.string.common_account) },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
+            style = ExpeysiTextStyles.operationTitle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

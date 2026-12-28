@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
 
 /** Итог дня в стик-заголовке: нетто (доходы − расходы) со знаком; ноль — без знака. */
 private fun dayNetTotal(incomeMinor: Long, expenseMinor: Long, currencySymbol: String): String {
@@ -76,11 +77,8 @@ fun DayGroupHeader(
     amountLabel: String?,
     modifier: Modifier = Modifier,
 ) {
-    val dateStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
-    val amountStyle = MaterialTheme.typography.labelLarge.copy(
-        fontWeight = FontWeight.Medium,
-        fontFeatureSettings = "tnum",
-    )
+    val dateStyle = MaterialTheme.typography.labelLarge
+    val amountStyle = ExpeysiFinanceTypography.amountSmall
     Box(
         modifier = Modifier
             .fillMaxWidth()
