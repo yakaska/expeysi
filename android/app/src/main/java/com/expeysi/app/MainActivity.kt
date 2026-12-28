@@ -8,8 +8,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.ui.ledger.LedgerRoot
 import com.expeysi.app.ui.theme.ExpeysiTheme
+import com.expeysi.app.ui.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -22,7 +25,9 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         pendingInvite = inviteLink(intent)
         setContent {
-            ExpeysiTheme {
+            val themeViewModel: ThemeViewModel = hiltViewModel()
+            val fontChoice by themeViewModel.font.collectAsStateWithLifecycle()
+            ExpeysiTheme(fontChoice = fontChoice) {
                 LedgerRoot(initialInvite = pendingInvite)
             }
         }

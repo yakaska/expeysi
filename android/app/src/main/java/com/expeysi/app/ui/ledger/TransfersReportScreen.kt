@@ -105,6 +105,7 @@ import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
@@ -442,7 +443,7 @@ internal fun TransfersReportScreen(
                             label = {
                                 Text(
                                     accountChipLabel,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = ExpeysiTextStyles.chipLabel,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -1057,7 +1058,7 @@ internal fun TransferAnalyticsCard(
                     label = {
                         Text(
                             text = selectionLabel,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = ExpeysiTextStyles.chipLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

@@ -183,15 +183,17 @@ internal fun BalanceHero(
             }
         },
         stableContent = {
+            val balanceStyle = ExpeysiFinanceTypography.balanceLarge
             totals.forEach { total ->
                 AnimatedFinancialAmount(text = total.text) { value ->
                     FinanceAutoSizeMoneyText(
                         text = value,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxFontSize = 36.sp,
+                        maxFontSize = balanceStyle.fontSize,
                         minFontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeightRatio = 44f / 36f,
+                        fontWeight = balanceStyle.fontWeight ?: FontWeight.SemiBold,
+                        lineHeightRatio = balanceStyle.lineHeight.value / balanceStyle.fontSize.value,
+                        letterSpacing = balanceStyle.letterSpacing,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -235,7 +237,7 @@ private fun SwitcherChip(
         label = {
             Text(
                 text = chipText,
-                style = MaterialTheme.typography.labelLarge,
+                style = ExpeysiTextStyles.chipLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -968,10 +970,11 @@ private fun HomeSummaryCollapsedContent(
     val periodLabel = stringResource(homePeriodLabels[periodIndex])
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val chipLabelStyle = MaterialTheme.typography.labelLarge
+    val chipLabelStyle = ExpeysiTextStyles.chipLabel
+    val netStyle = ExpeysiFinanceTypography.balanceMedium
     val netProbeStyle = ExpeysiFinanceTypography.balanceMedium.copy(
         fontSize = 10.sp,
-        lineHeight = (10f * 32f / 24f).sp,
+        lineHeight = (10f * netStyle.lineHeight.value / netStyle.fontSize.value).sp,
     )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gapPx = with(density) { ExpeysiSpacing.InnerGap.toPx() }
@@ -1044,10 +1047,13 @@ private fun HomeSummaryNetAmount(
         FinanceAutoSizeMoneyText(
             text = value,
             color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 24.sp,
+            maxFontSize = ExpeysiFinanceTypography.balanceMedium.fontSize,
             minFontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeightRatio = 32f / 24f,
+            fontWeight = ExpeysiFinanceTypography.balanceMedium.fontWeight ?: FontWeight.SemiBold,
+            lineHeightRatio = ExpeysiFinanceTypography.balanceMedium.run {
+                lineHeight.value / fontSize.value
+            },
+            letterSpacing = ExpeysiFinanceTypography.balanceMedium.letterSpacing,
         )
     }
 }

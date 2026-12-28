@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.common.EntityPreview
 import com.expeysi.app.ui.common.SaveButton
@@ -164,7 +165,7 @@ fun EditAccountScreen(
                         FilterChip(
                             selected = balanceId == balance.id,
                             onClick = { viewModel.onBalanceSelect(balance.id) },
-                            label = { Text(balance.name) },
+                        label = { Text(balance.name, style = ExpeysiTextStyles.chipLabel) },
                         )
                     }
                 }

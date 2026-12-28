@@ -85,6 +85,7 @@ import com.expeysi.app.ui.motion.MotionChipLabel
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
@@ -143,7 +144,7 @@ internal fun FinancialFilterChip(
             MotionChipLabel(text = label, modifier = Modifier.widthIn(max = labelMaxWidth)) { currentLabel ->
                 Text(
                     text = currentLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = ExpeysiTextStyles.chipLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -220,7 +221,7 @@ internal fun RemovableFilterChip(
             MotionChipLabel(text = label, modifier = Modifier.widthIn(max = labelMaxWidth)) { currentLabel ->
                 Text(
                     text = currentLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = ExpeysiTextStyles.chipLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -744,10 +745,14 @@ internal fun FinanceAutoSizeMoneyText(
     fillWidth: Boolean = true,
     maxWidth: Dp? = null,
     lineHeightRatio: Float = 1.18f,
+    letterSpacing: TextUnit = 0.sp,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val baseStyle = ExpeysiFinanceTypography.amountMedium.copy(fontWeight = fontWeight)
+    val baseStyle = ExpeysiFinanceTypography.amountMedium.copy(
+        fontWeight = fontWeight,
+        letterSpacing = letterSpacing,
+    )
     val containerModifier = when {
         maxWidth != null -> modifier.widthIn(max = maxWidth)
         fillWidth -> modifier.fillMaxWidth()

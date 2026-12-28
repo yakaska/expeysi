@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.common.DateRangePickerDialog
 import com.expeysi.app.ui.common.asString
 import java.time.LocalDate
@@ -274,7 +275,7 @@ private fun AdvancedCard(state: ExportUiState, viewModel: ExportViewModel) {
                         FilterChip(
                             selected = account.id in state.selectedAccountIds,
                             onClick = { viewModel.onAccountToggle(account.id, account.id !in state.selectedAccountIds) },
-                            label = { Text(account.name, style = MaterialTheme.typography.labelLarge) },
+                            label = { Text(account.name, style = ExpeysiTextStyles.chipLabel) },
                         )
                     }
                 }

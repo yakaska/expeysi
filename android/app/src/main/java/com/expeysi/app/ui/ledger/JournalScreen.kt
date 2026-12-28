@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.JournalCursor
 import com.expeysi.app.data.ledger.JournalFilter
@@ -169,11 +170,15 @@ internal fun JournalScreen(
                         )
                         else -> selected.name
                     },
+                    style = ExpeysiTextStyles.chipLabel,
                 )
             })
             if (!transfers) {
                 AssistChip(onClick = { dialog = "category" }, label = {
-                    Text(detail?.name ?: stringResource(R.string.journal_all_categories))
+                    Text(
+                        detail?.name ?: stringResource(R.string.journal_all_categories),
+                        style = ExpeysiTextStyles.chipLabel,
+                    )
                 })
             }
         }

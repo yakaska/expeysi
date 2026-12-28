@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.ui.common.CurrencyLabels
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 /** До 6 валют включительно — выпадающее меню, больше — шторка с поиском. */
 internal const val CURRENCY_MENU_LIMIT = 6
@@ -89,7 +90,7 @@ internal fun HeroCurrencyButton(
     text = currencyButtonLabel(currency),
     color = MaterialTheme.colorScheme.onSurface,
     maxLines = 1,
-    style = MaterialTheme.typography.labelLarge,
+    style = ExpeysiTextStyles.chipLabel,
 )
             Spacer(Modifier.width(4.dp))
             Icon(

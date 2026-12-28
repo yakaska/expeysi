@@ -7,7 +7,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import com.expeysi.app.data.FontChoice
 
 private val LightColors = lightColorScheme(
     primary = LightPrimary,
@@ -75,14 +77,18 @@ val TopCardShape = RoundedCornerShape(28.dp)
 @Composable
 fun ExpeysiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    fontChoice: FontChoice = FontChoice.MANROPE,
     content: @Composable () -> Unit,
 ) {
+    val typography = remember(fontChoice) { expeysiTypography(fontChoice) }
+    val textStyleTokens = remember(fontChoice) { expeysiTextStyleTokens(fontChoice) }
     CompositionLocalProvider(
         LocalFinanceColors provides if (darkTheme) DarkFinanceColors else LightFinanceColors,
+        LocalExpeysiTextStyleTokens provides textStyleTokens,
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = ExpeysiTypography,
+            typography = typography,
             content = content,
         )
     }

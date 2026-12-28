@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.StackedBarChart
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
@@ -96,6 +97,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.data.FontChoice
 import com.expeysi.app.data.ThemeMode
 import com.expeysi.app.ui.ledger.ConfirmDialog
 import com.expeysi.app.ui.motion.MotionExpandable
@@ -163,6 +165,7 @@ internal fun HomeNavigationDrawer(
 ) {
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
+    var showFontPicker by remember { mutableStateOf(false) }
     var showReminderPicker by remember { mutableStateOf(false) }
     var familyActionsExpanded by remember { mutableStateOf(false) }
     var showLeaveFamilyConfirm by remember { mutableStateOf(false) }
@@ -187,6 +190,7 @@ internal fun HomeNavigationDrawer(
     val appVersionName = remember(context) { context.readAppVersionName() }
     val themeViewModel: ThemeViewModel = hiltViewModel()
     val themeMode by themeViewModel.mode.collectAsStateWithLifecycle()
+    val fontChoice by themeViewModel.font.collectAsStateWithLifecycle()
     val reminderViewModel: ReminderViewModel = hiltViewModel()
     val reminderState by reminderViewModel.state.collectAsStateWithLifecycle()
     val permissionDeniedMessage = stringResource(R.string.reminder_permission_denied)
@@ -214,6 +218,12 @@ internal fun HomeNavigationDrawer(
             ThemeMode.SYSTEM -> R.string.drawer_system_value
             ThemeMode.LIGHT -> R.string.theme_light
             ThemeMode.DARK -> R.string.theme_dark
+        },
+    )
+    val currentFontLabel = stringResource(
+        when (fontChoice) {
+            FontChoice.MANROPE -> R.string.drawer_font_manrope
+            FontChoice.INTER -> R.string.drawer_font_inter
         },
     )
     // Разрешение на уведомления спрашиваем при включении тоглера на Android 13+;
@@ -317,6 +327,12 @@ internal fun HomeNavigationDrawer(
                             trailing = { DrawerValueText(currentThemeLabel) },
                         )
                         DrawerItem(
+                            icon = Icons.Outlined.TextFormat,
+                            title = stringResource(R.string.drawer_font),
+                            onClick = { closeDrawerThen { showFontPicker = true } },
+                            trailing = { DrawerValueText(currentFontLabel) },
+                        )
+                        DrawerItem(
                             icon = Icons.Outlined.Alarm,
                             title = stringResource(R.string.drawer_reminder),
                             subtitle = reminderTimeLabel,
@@ -369,6 +385,16 @@ internal fun HomeNavigationDrawer(
             onSelect = { selected ->
                 showThemePicker = false
                 themeViewModel.setMode(selected)
+            },
+        )
+    }
+    if (showFontPicker) {
+        FontPickerDialog(
+            selectedFont = fontChoice,
+            onDismiss = { showFontPicker = false },
+            onSelect = { selected ->
+                showFontPicker = false
+                themeViewModel.setFont(selected)
             },
         )
     }
@@ -484,6 +510,34 @@ private fun ThemePickerDialog(
                     label = stringResource(R.string.theme_dark),
                     selected = selectedMode == ThemeMode.DARK,
                     onClick = { onSelect(ThemeMode.DARK) },
+                )
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+/** Диалог выбора гарнитуры: шрифт применяется сразу ко всему интерфейсу. */
+@Composable
+private fun FontPickerDialog(
+    selectedFont: FontChoice,
+    onDismiss: () -> Unit,
+    onSelect: (FontChoice) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.drawer_font)) },
+        text = {
+            Column {
+                RadioOption(
+                    label = stringResource(R.string.drawer_font_manrope),
+                    selected = selectedFont == FontChoice.MANROPE,
+                    onClick = { onSelect(FontChoice.MANROPE) },
+                )
+                RadioOption(
+                    label = stringResource(R.string.drawer_font_inter),
+                    selected = selectedFont == FontChoice.INTER,
+                    onClick = { onSelect(FontChoice.INTER) },
                 )
             }
         },

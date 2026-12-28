@@ -2,6 +2,8 @@ package com.expeysi.app.ui.theme
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.ViewModel
+import com.expeysi.app.data.FontChoice
+import com.expeysi.app.data.FontStore
 import com.expeysi.app.data.ThemeMode
 import com.expeysi.app.data.ThemeStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,12 +14,18 @@ import javax.inject.Inject
 @HiltViewModel
 class ThemeViewModel @Inject constructor(
     private val store: ThemeStore,
+    private val fontStore: FontStore,
 ) : ViewModel() {
     val mode: StateFlow<ThemeMode> = store.mode
+    val font: StateFlow<FontChoice> = fontStore.choice
 
     fun setMode(mode: ThemeMode) {
         store.set(mode)
         AppCompatDelegate.setDefaultNightMode(mode.nightMode())
+    }
+
+    fun setFont(font: FontChoice) {
+        fontStore.set(font)
     }
 }
 
