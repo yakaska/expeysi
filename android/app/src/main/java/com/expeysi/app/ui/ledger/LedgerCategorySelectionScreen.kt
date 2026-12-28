@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryTotal
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -189,13 +190,11 @@ internal fun CategoryReportSelectionContent(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = stringResource(
+                AppEmptyState(
+                    illustration = if (flow.query.isNotBlank()) R.drawable.empty_search else R.drawable.empty_categories,
+                    title = stringResource(
                         if (flow.query.isNotBlank()) R.string.history_search_empty else R.string.categoryreport_no_categories,
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal),
                 )
             }
         } else {

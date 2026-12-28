@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.common.CurrencyLabels
@@ -117,6 +118,7 @@ internal fun DebtsScreen(
     modifier: Modifier = Modifier,
     errorText: String? = null,
     listState: LazyListState = rememberLazyListState(),
+    onCreate: (() -> Unit)? = null,
 ) {
     // Фильтр списка храним примитивами: data class не переживает back stack
     // сам по себе, а возврат с карточки не должен терять выбранные фильтры.
@@ -386,7 +388,13 @@ internal fun DebtsScreen(
             if (dashboard.groups.isEmpty()) {
                 item(key = "debt_list_filtered_empty") {
                     androidx.compose.foundation.layout.Box(resultsMotion) {
-                        FilteredDebtsEmptyState(onReset = { resetFilters() })
+                        AppEmptyState(
+                            illustration = if (queryText.isNotBlank()) R.drawable.empty_search else R.drawable.empty_filters,
+                            title = stringResource(R.string.history_search_empty),
+                            actionLabel = stringResource(R.string.history_filter_reset),
+                            onAction = { resetFilters() },
+                            compact = true,
+                        )
                     }
                 }
             } else {
@@ -413,7 +421,17 @@ internal fun DebtsScreen(
                 }
             }
         } else {
-            item(key = "debt_list_empty") { DebtsEmptyState() }
+            item(key = "debt_list_empty") {
+                AppEmptyState(
+                    illustration = R.drawable.empty_debts,
+                    title = stringResource(R.string.debts_empty_title),
+                    body = if (readOnly) null else stringResource(R.string.debts_empty_body),
+                    actionLabel = stringResource(R.string.debts_add),
+                    onAction = if (debts.isEmpty() && !busy && !readOnly) onCreate else null,
+                    addAction = true,
+                    compact = true,
+                )
+            }
         }
         item(key = "debt_history_navigation") {
             DebtHistoryNavigation(
@@ -1219,50 +1237,6 @@ private fun DebtSectionAmountRow(
     }
 }
 
-@Composable
-private fun DebtsEmptyState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.debts_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.debts_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun FilteredDebtsEmptyState(onReset: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.history_search_empty),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onReset) {
-            Text(stringResource(R.string.history_filter_reset))
-        }
-    }
-}
 
 /** Компактный переход к истории закрытых долгов внизу списка. */
 @Composable
@@ -1432,11 +1406,10 @@ internal fun DebtSelectionSheetContent(
             style = MaterialTheme.typography.bodySmall,
         )
         if (debts.isEmpty()) {
-            Text(
-                text = stringResource(R.string.debts_select_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
-                style = MaterialTheme.typography.bodyMedium,
+            AppEmptyState(
+                illustration = R.drawable.empty_debts,
+                title = stringResource(R.string.debts_select_empty),
+                compact = true,
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1578,11 +1551,10 @@ internal fun DebtOffsetOptionsSheetContent(
             style = MaterialTheme.typography.bodySmall,
         )
         if (options.isEmpty()) {
-            Text(
-                text = stringResource(R.string.debts_offset_choose_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
+            AppEmptyState(
+                illustration = R.drawable.empty_debts,
+                title = stringResource(R.string.debts_offset_choose_empty),
+                compact = true,
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.CompactDropdownSelector
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
@@ -289,11 +290,10 @@ internal fun LedgerCurrencyPickerDialog(
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                         ) {
                             if (visible.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.currency_picker_no_results),
-                                    fontSize = 14.sp,
-                                    color = secondaryColor,
-                                    modifier = Modifier.padding(vertical = 16.dp),
+                                AppEmptyState(
+                                    illustration = R.drawable.empty_search,
+                                    title = stringResource(R.string.currency_picker_no_results),
+                                    compact = true,
                                 )
                             } else {
                                 visible.forEach { code ->

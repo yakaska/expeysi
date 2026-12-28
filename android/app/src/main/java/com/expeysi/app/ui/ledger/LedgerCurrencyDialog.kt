@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.db.CurrencyEntity
 import com.expeysi.app.data.seed.CurrencySeed
 import com.expeysi.app.data.seed.CurrencyTier
@@ -92,6 +93,11 @@ fun LedgerCurrencyDialog(
                         .height(400.dp)
                         .padding(top = 8.dp),
                 ) {
+                    if (sections.all { it.items.isEmpty() }) {
+                        item {
+                            AppEmptyState(R.drawable.empty_search, stringResource(R.string.currency_picker_no_results), compact = true)
+                        }
+                    }
                     sections.forEach { section ->
                         if (section.kind != SectionKind.SEARCH) {
                             item(key = "header-${section.kind}") {

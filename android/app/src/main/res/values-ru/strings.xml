@@ -1048,4 +1048,7 @@
     <string name="account_choice_amber">Янтарный</string>
     <string name="account_choice_graphite">Графитовый</string>
     <string name="account_choice_default">Серо-голубой</string>
+    <string name="home_operations_empty">Операций пока нет</string>
+    <string name="home_operations_hint">Добавьте первый доход или расход.</string>
+    <string name="books_empty_hint">Создайте книгу для учёта финансов.</string>
 </resources>

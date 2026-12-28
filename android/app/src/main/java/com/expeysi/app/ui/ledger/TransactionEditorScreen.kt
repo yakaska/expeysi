@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.OperationSummary
@@ -1318,13 +1319,14 @@ fun TransactionEditorScreen(
                         onTimeClick = { showTimePicker = true },
                     )
                     if (activeAccounts.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.operation_need_account),
-                            style = MaterialTheme.typography.bodyMedium,
+                        AppEmptyState(
+                            illustration = R.drawable.empty_accounts,
+                            title = stringResource(R.string.operation_need_account),
+                            actionLabel = stringResource(R.string.home_add_account),
+                            onAction = onCreateAccount,
+                            addAction = true,
+                            compact = true,
                         )
-                        TextButton(onClick = onCreateAccount) {
-                            Text(stringResource(R.string.home_add_account))
-                        }
                     } else {
                         SelectorRow(
                             modifier = Modifier
@@ -1785,13 +1787,14 @@ fun TransactionEditorScreen(
                         onTimeClick = { showTimePicker = true },
                     )
                     if (activeAccounts.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.operation_need_account),
-                            style = MaterialTheme.typography.bodyMedium,
+                        AppEmptyState(
+                            illustration = R.drawable.empty_accounts,
+                            title = stringResource(R.string.operation_need_account),
+                            actionLabel = stringResource(R.string.home_add_account),
+                            onAction = onCreateAccount,
+                            addAction = true,
+                            compact = true,
                         )
-                        TextButton(onClick = onCreateAccount) {
-                            Text(stringResource(R.string.home_add_account))
-                        }
                     } else {
                         SelectorRow(
                             label = stringResource(R.string.common_account),
@@ -1823,13 +1826,14 @@ fun TransactionEditorScreen(
                     }
 
                     if (regularCategories.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.operation_need_category),
-                            style = MaterialTheme.typography.bodyMedium,
+                        AppEmptyState(
+                            illustration = R.drawable.empty_categories,
+                            title = stringResource(R.string.operation_need_category),
+                            actionLabel = stringResource(R.string.add_add_category_row),
+                            onAction = { onCreateCategory(if (isIncome) Direction.INCOME else Direction.EXPENSE) },
+                            addAction = true,
+                            compact = true,
                         )
-                        TextButton(onClick = { onCreateCategory(if (isIncome) Direction.INCOME else Direction.EXPENSE) }) {
-                            Text(stringResource(R.string.add_add_category_row))
-                        }
                     } else if (isSplitExpense) {
                         TextButton(onClick = ::toggleSplitMode) {
                             Text(stringResource(R.string.operation_single_category))

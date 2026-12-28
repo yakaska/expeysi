@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
@@ -108,6 +107,7 @@ internal fun HistoryJournalScreen(
     onCurrency: (String) -> Unit,
     currency: String,
     onGroupTitleChange: (String?) -> Unit,
+    onCreate: (() -> Unit)? = null,
 ) = key(book, initialAccountId, initialPeriodDays, initialCategoryId, initialDirection) {
     val today = LocalDate.now()
     val zone = ZoneId.systemDefault()
@@ -449,6 +449,8 @@ internal fun HistoryJournalScreen(
                             resetAction = reset,
                             onOpen = { focused = it },
                             snapshotHolder = operationsFeedSnapshot,
+                            onCreate = onCreate,
+                            clearSearch = { onSearchQueryChange("") },
                         )
                         HistoryView.CATEGORIES -> HistoryCategoriesTab(
                             filter = categoriesFilter,
@@ -514,6 +516,8 @@ private fun HistoryOperationsFeed(
     resetAction: (() -> Unit)? = null,
     onOpen: (UUID) -> Unit,
     snapshotHolder: MutableState<HistoryFeedSnapshot?>,
+    onCreate: (() -> Unit)? = null,
+    clearSearch: (() -> Unit)? = null,
 ) = key(filter) {
     val list = rememberLazyListState()
     val screenActive = LocalMotionContentActive.current
@@ -562,18 +566,43 @@ private fun HistoryOperationsFeed(
         ) {
             if (entries.isEmpty()) {
                 item(key = "empty") {
+                    val first = !searching && resetAction == null && onCreate != null &&
+                        catalog.operations.isEmpty() && catalog.debtEvents.isEmpty()
+                    val needsAccount = first && catalog.accounts.isEmpty()
                     val emptyRes = when {
+                        needsAccount -> R.string.accounts_empty_title
+                        first -> R.string.home_operations_empty
                         searching -> R.string.history_search_empty
                         resetAction != null -> R.string.history_empty_filtered
                         displayFilter.direction == Direction.EXPENSE -> R.string.history_no_expenses
                         displayFilter.direction == Direction.INCOME -> R.string.history_no_income
                         else -> R.string.report_empty
                     }
-                    HistoryEmptyState(
-                        icon = if (searching) Icons.Outlined.Search else Icons.Outlined.Receipt,
+                    AppEmptyState(
+                        illustration = when {
+                            needsAccount -> R.drawable.empty_accounts
+                            searching -> R.drawable.empty_search
+                            resetAction != null -> R.drawable.empty_filters
+                            else -> R.drawable.empty_operations
+                        },
                         title = stringResource(emptyRes),
-                        actionLabel = if (resetAction != null && !searching) stringResource(R.string.history_filter_reset) else null,
-                        onAction = resetAction,
+                        body = when {
+                            needsAccount -> stringResource(R.string.accounts_empty_body)
+                            first -> stringResource(R.string.home_operations_hint)
+                            else -> null
+                        },
+                        actionLabel = when {
+                            searching -> stringResource(R.string.common_search_clear)
+                            needsAccount -> stringResource(R.string.account_create_action)
+                            first -> stringResource(R.string.home_add_transaction)
+                            else -> stringResource(R.string.history_filter_reset)
+                        },
+                        onAction = when {
+                            searching -> clearSearch
+                            first -> onCreate
+                            else -> resetAction
+                        },
+                        addAction = first,
                     )
                 }
             }

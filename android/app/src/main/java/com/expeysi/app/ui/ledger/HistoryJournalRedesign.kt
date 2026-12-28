@@ -27,13 +27,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -61,6 +58,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryKey
 import com.expeysi.app.data.ledger.DebtEventSummary
@@ -718,8 +716,8 @@ internal fun HistoryCategoriesContent(
     ) {
         if (rows.isEmpty()) {
             item(key = "empty") {
-                HistoryEmptyState(
-                    icon = Icons.Outlined.Category,
+                AppEmptyState(
+                    illustration = if (resetAction != null) R.drawable.empty_filters else R.drawable.empty_categories,
                     title = stringResource(
                         if (direction == Direction.EXPENSE) R.string.history_no_expenses else R.string.history_no_income,
                     ),
@@ -814,8 +812,8 @@ internal fun HistoryAccountsContent(
     ) {
         if (rows.isEmpty()) {
             item(key = "empty") {
-                HistoryEmptyState(
-                    icon = Icons.Outlined.AccountBalanceWallet,
+                AppEmptyState(
+                    illustration = if (resetAction != null) R.drawable.empty_filters else R.drawable.empty_accounts,
                     title = stringResource(R.string.history_no_account_changes),
                     actionLabel = if (resetAction != null) stringResource(R.string.history_filter_reset) else null,
                     onAction = resetAction,
@@ -1019,55 +1017,6 @@ private fun HistoryLegendItem(color: Color, label: String) {
     }
 }
 
-@Composable
-internal fun HistoryEmptyState(
-    icon: ImageVector,
-    title: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(ExpeysiSpacing.BlockGap),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = title,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge,
-        )
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(8.dp))
-            TextButton(
-                onClick = onAction,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-    }
-}
 
 @Composable
 internal fun HistoryTabLoading() {

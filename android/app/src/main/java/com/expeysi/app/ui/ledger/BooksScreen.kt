@@ -1,6 +1,5 @@
 package com.expeysi.app.ui.ledger
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,20 +13,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.BookSummary
 import com.expeysi.app.data.ledger.LoadIssue
@@ -217,7 +214,7 @@ fun BooksScreen(
     val booksListState = rememberLazyListState()
     val fabScrollState = rememberExpeysiFabScrollState(booksListState)
     val fabState = rememberExpeysiFabState()
-    val fabActions = if (catalog.catalogLoaded) {
+    val fabActions = if (catalog.catalogLoaded && catalog.active.isNotEmpty()) {
         listOf(
             ExpeysiFabAction(
                 id = "new_book",
@@ -284,7 +281,7 @@ fun BooksScreen(
                         }
                         BooksCatalog(
                             catalog = catalog,
-                            onCreateBook = onCreateBook,
+                            onCreateBook = { if (!busy) onCreateBook() },
                             onNavigateBackup = onNavigateBackup,
                             onOpenBook = onOpenBook,
                             onShowActions = { actionsTarget = it },
@@ -351,19 +348,15 @@ private fun BooksCatalog(
         if (catalog.active.isEmpty()) {
             // Активных нет, но архив или корзина заняты: подсказка вместо пустого места.
             item(key = "empty-active") {
-                Column {
-                    Text(
-                        text = stringResource(R.string.books_empty_active_title),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.books_empty_active_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                AppEmptyState(
+                    illustration = if (catalog.archived.isNotEmpty()) R.drawable.empty_archive else R.drawable.empty_trash,
+                    title = stringResource(R.string.books_empty_active_title),
+                    body = stringResource(R.string.books_empty_active_body),
+                    actionLabel = stringResource(R.string.book_create_action),
+                    onAction = onCreateBook,
+                    addAction = true,
+                    compact = true,
+                )
             }
         } else {
             // Активных книг может быть много — строятся построчно, лениво.
@@ -567,80 +560,18 @@ private fun FirstLaunchContent(
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = Icons.Outlined.AutoStories,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
+        AppEmptyState(
+            illustration = R.drawable.empty_books,
+            title = stringResource(R.string.books_empty_title),
+            body = stringResource(R.string.books_empty_hint),
+            actionLabel = stringResource(R.string.book_create_action),
+            onAction = onCreateBook,
+            addAction = true,
         )
-        Text(
-            text = stringResource(R.string.books_empty_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.books_first_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        ChoiceCard(
-            icon = Icons.Filled.Add,
-            title = stringResource(R.string.books_first_start_title),
-            body = stringResource(R.string.books_first_start_body),
-            onClick = onCreateBook,
-            primary = true,
-        )
-        ChoiceCard(
-            icon = Icons.Outlined.ImportExport,
-            title = stringResource(R.string.books_first_migrate_title),
-            body = stringResource(R.string.books_first_migrate_body),
-            onClick = onNavigateBackup,
-            primary = false,
-        )
-    }
-}
-
-@Composable
-private fun ChoiceCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    body: String,
-    onClick: () -> Unit,
-    primary: Boolean,
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (primary) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
+        TextButton(onClick = onNavigateBackup) {
+            Text(stringResource(R.string.books_first_migrate_title))
         }
     }
 }

@@ -1025,4 +1025,7 @@
     <string name="account_choice_amber">Amber</string>
     <string name="account_choice_graphite">Graphite</string>
     <string name="account_choice_default">Blue grey</string>
+    <string name="home_operations_empty">No transactions yet</string>
+    <string name="home_operations_hint">Add your first income or expense.</string>
+    <string name="books_empty_hint">Create a book to track your finances.</string>
 </resources>

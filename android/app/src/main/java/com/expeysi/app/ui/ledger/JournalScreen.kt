@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.JournalCursor
 import com.expeysi.app.data.ledger.JournalFilter
@@ -222,7 +223,7 @@ private fun HistoryFeed(
             } else {
                 item { JournalTotals(page.totals) }
             }
-            if (entries.isEmpty()) item { Text(stringResource(R.string.report_empty)) }
+            if (entries.isEmpty()) item { AppEmptyState(R.drawable.empty_operations, stringResource(R.string.report_empty)) }
             days.forEach { (date, rows) ->
                 stickyHeader(key = date.toEpochDay()) {
                     LedgerDayHeader(date, pages.firstNotNullOfOrNull { it.daily[date] }.orEmpty())
@@ -255,7 +256,7 @@ internal fun HistoryGroups(
             contentPadding = PaddingValues(top = contentTopPadding),
         ) {
             if (filter.groupAccounts) {
-                if (page.activity.isEmpty()) item { Text(stringResource(R.string.report_empty), Modifier.padding(16.dp)) }
+                if (page.activity.isEmpty()) item { AppEmptyState(R.drawable.empty_reports, stringResource(R.string.report_empty), compact = true) }
                 items(page.activity, key = { it.accountId }) { row ->
                     val account = catalog.accounts.find { it.id == row.accountId }
                     ListItem(
@@ -270,7 +271,7 @@ internal fun HistoryGroups(
                     HorizontalDivider()
                 }
             } else {
-                if (page.totals.isEmpty()) item { Text(stringResource(R.string.report_empty), Modifier.padding(16.dp)) }
+                if (page.totals.isEmpty()) item { AppEmptyState(R.drawable.empty_reports, stringResource(R.string.report_empty), compact = true) }
                 items(page.totals, key = { it.categoryId }) { row ->
                     val category = catalog.categories.find { it.id == row.categoryId }
                     ListItem(

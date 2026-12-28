@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.ui.common.CompactDropdownSelector
 import com.expeysi.app.ui.common.categoriesLabel
@@ -900,10 +901,10 @@ internal fun HomeSummaryCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (shown.rows.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.analysis_empty_expense),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodySmall,
+                                    AppEmptyState(
+                                        illustration = R.drawable.empty_reports,
+                                        title = stringResource(R.string.analysis_empty_expense),
+                                        compact = true,
                                     )
                                 } else {
                                     Column(Modifier.fillMaxWidth()) {

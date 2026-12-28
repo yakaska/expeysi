@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryKey
@@ -420,15 +421,11 @@ internal fun LedgerAnalysisScreen(
                         ids = stats.map { it.categoryId.toString() },
                     )
                     if (stats.isEmpty()) {
-                        Text(
-                            text = stringResource(
+                        AppEmptyState(
+                            illustration = R.drawable.empty_reports,
+                            title = stringResource(
                                 if (displayedType == Direction.EXPENSE) R.string.analysis_empty_expense else R.string.analysis_empty_income,
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 48.dp, horizontal = 16.dp),
                         )
                     } else {
                         AnalysisCategoriesCard(
@@ -766,39 +763,11 @@ private fun AnalysisCategoryRow(
 
 @Composable
 private fun AnalysisNoAccounts() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 64.dp, horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Filled.AccountBalanceWallet,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.analysis_no_balances),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(R.string.analysis_no_balances_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
+    AppEmptyState(
+        R.drawable.empty_accounts,
+        stringResource(R.string.accounts_empty_title),
+        body = stringResource(R.string.accounts_empty_body),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

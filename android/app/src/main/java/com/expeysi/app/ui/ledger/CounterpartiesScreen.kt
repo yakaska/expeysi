@@ -26,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.motion.motionAnimateItem
@@ -74,6 +74,7 @@ internal fun CounterpartiesScreen(
     initialFilter: CounterpartyListFilter = CounterpartyListFilter.ALL,
     initialQuery: String = "",
     listState: LazyListState = rememberLazyListState(),
+    onCreate: (() -> Unit)? = null,
 ) {
     var filterName by rememberSaveable { mutableStateOf(initialFilter.name) }
     var query by rememberSaveable { mutableStateOf(initialQuery) }
@@ -171,6 +172,8 @@ internal fun CounterpartiesScreen(
             item(key = "counterparties_empty") {
                 CounterpartiesEmptyState(
                     noParties = parties.isEmpty(),
+                    searching = query.isNotBlank(),
+                    onCreate = if (readOnly) null else onCreate,
                     canReset = canReset,
                     onlyArchived = onlyArchived,
                     onShowArchive = { filterName = CounterpartyListFilter.ARCHIVED.name },
@@ -317,52 +320,33 @@ private fun counterpartyStatusLabel(status: CounterpartyDebtStatus): String = wh
 @Composable
 private fun CounterpartiesEmptyState(
     noParties: Boolean,
+    searching: Boolean,
+    onCreate: (() -> Unit)?,
     canReset: Boolean,
     onlyArchived: Boolean,
     onShowArchive: () -> Unit,
     onReset: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (onlyArchived) {
-            Text(
-                text = stringResource(R.string.counterparties_archived_only_title),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onShowArchive) {
-                Text(stringResource(R.string.counterparties_filter_archived))
-            }
-        } else if (noParties) {
-            Text(
-                text = stringResource(R.string.parties_empty_title),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.counterparties_empty_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.history_search_empty),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            if (canReset) {
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onReset) {
-                    Text(stringResource(R.string.history_filter_reset))
-                }
-            }
-        }
+    when {
+        onlyArchived -> AppEmptyState(
+            R.drawable.empty_archive,
+            stringResource(R.string.counterparties_archived_only_title),
+            actionLabel = stringResource(R.string.counterparties_filter_archived),
+            onAction = onShowArchive,
+        )
+        noParties -> AppEmptyState(
+            R.drawable.empty_parties,
+            stringResource(R.string.parties_empty_title),
+            body = if (onCreate == null) null else stringResource(R.string.counterparties_empty_hint),
+            actionLabel = stringResource(R.string.parties_add),
+            onAction = onCreate,
+            addAction = true,
+        )
+        else -> AppEmptyState(
+            if (searching) R.drawable.empty_search else R.drawable.empty_filters,
+            stringResource(R.string.history_search_empty),
+            actionLabel = stringResource(R.string.history_filter_reset),
+            onAction = if (canReset) onReset else null,
+        )
     }
 }

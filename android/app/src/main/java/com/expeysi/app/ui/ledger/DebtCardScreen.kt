@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.DebtSummary
@@ -634,10 +635,10 @@ private fun DebtHistoryCard(
 ) {
     if (entries.isEmpty()) {
         HomeCard(contentPadding = PaddingValues(16.dp)) {
-            Text(
-                text = stringResource(R.string.debt_history_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
+            AppEmptyState(
+                illustration = R.drawable.empty_debts,
+                title = stringResource(R.string.debt_history_empty),
+                compact = true,
             )
         }
         return

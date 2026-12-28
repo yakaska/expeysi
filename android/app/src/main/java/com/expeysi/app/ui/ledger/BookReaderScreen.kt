@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.HomeExpanded
 import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.LoadIssue
@@ -332,10 +333,10 @@ internal fun BookReaderScreen(
     val errorText = error?.asString()
     val offsetSavedText = stringResource(R.string.debts_offset_saved)
     val homeFabVisible = home && book != null && !readOnly && !busy && catalog.bookLoaded
-    val debtsFabVisible = book != null && !readOnly && !busy && dataReady && tab == HomeDestination.DEBTS
-    val counterpartiesFabVisible = book != null && !readOnly && !busy && dataReady && tab == HomeDestination.COUNTERPARTIES
-    val accountsFabVisible = book != null && !readOnly && !busy && tab == HomeDestination.ACCOUNTS
-    val categoriesFabVisible = book != null && !readOnly && !busy && tab == HomeDestination.CATEGORIES
+    val debtsFabVisible = book != null && !readOnly && !busy && dataReady && tab == HomeDestination.DEBTS && catalog.debts.isNotEmpty()
+    val counterpartiesFabVisible = book != null && !readOnly && !busy && dataReady && tab == HomeDestination.COUNTERPARTIES && catalog.parties.isNotEmpty()
+    val accountsFabVisible = book != null && !readOnly && !busy && tab == HomeDestination.ACCOUNTS && catalog.accounts.isNotEmpty() && dataReady
+    val categoriesFabVisible = book != null && !readOnly && !busy && tab == HomeDestination.CATEGORIES && catalog.categories.isNotEmpty() && dataReady
     val fabActions: List<ExpeysiFabAction> = when {
         homeFabVisible -> listOf(
             ExpeysiFabAction(
@@ -607,7 +608,19 @@ internal fun BookReaderScreen(
                                     ),
                             ) {
                                 CompositionLocalProvider(LocalMotionContentActive provides active) {
-                                    when (destination) {
+                                    if (dataReady && catalog.currency == null &&
+                                        (destination == HomeDestination.ANALYSIS || destination == HomeDestination.COMPARISON)
+                                    ) {
+                                        AppEmptyState(
+                                            illustration = R.drawable.empty_accounts,
+                                            title = stringResource(R.string.accounts_empty_title),
+                                            body = if (readOnly) null else stringResource(R.string.accounts_empty_body),
+                                            actionLabel = stringResource(R.string.account_create_action),
+                                            onAction = if (readOnly || busy) null else onCreateAccount,
+                                            addAction = true,
+                                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                        )
+                                    } else when (destination) {
                                         HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
                                             BookHome(
                                                 book, catalog, journal, list, days,
@@ -654,7 +667,8 @@ internal fun BookReaderScreen(
                                                 onDebt = onOpenDebt,
                                             )
                                         }
-                                        HomeDestination.ACCOUNTS -> AccountsTab(
+                                        HomeDestination.ACCOUNTS -> if (dataReady) AccountsTab(
+                                            onCreate = if (readOnly || busy) null else onCreateAccount,
                                             accounts = catalog.accounts,
                                             readOnly = readOnly,
                                             onAccount = { accountId -> navigate(HomeDestination.HISTORY, selectedAccount = accountId) },
@@ -664,7 +678,8 @@ internal fun BookReaderScreen(
                                             onDelete = onDeleteAccount,
                                             listState = accountsList,
                                         )
-                                        HomeDestination.CATEGORIES -> CategoriesTab(
+                                        HomeDestination.CATEGORIES -> if (dataReady) CategoriesTab(
+                                            onCreate = if (readOnly || busy) null else onCreateCategory,
                                             categories = catalog.categories,
                                             readOnly = readOnly,
                                             onEdit = onEditCategory,
@@ -675,6 +690,7 @@ internal fun BookReaderScreen(
                                         )
                                         HomeDestination.DEBTS -> if (dataReady) {
                                             DebtsScreen(
+                                                onCreate = if (readOnly || busy) null else onAddDebt,
                                                 debts = catalog.debts,
                                                 parties = catalog.parties,
                                                 preferredCurrency = catalog.currency,
@@ -696,6 +712,7 @@ internal fun BookReaderScreen(
                                         }
                                         HomeDestination.COUNTERPARTIES -> if (dataReady) {
                                             CounterpartiesScreen(
+                                                onCreate = if (readOnly || busy) null else onAddParty,
                                                 parties = catalog.parties,
                                                 debts = catalog.debts,
                                                 preferredCurrency = catalog.currency,
@@ -762,6 +779,11 @@ internal fun BookReaderScreen(
                                                     currency = historyCurrencyCode,
                                                     defaultCurrency = defaultHistoryCurrency,
                                                     onCurrency = { historyCurrency = it },
+                                                    onCreate = when {
+                                                        readOnly || busy -> null
+                                                        catalog.accounts.isEmpty() -> onCreateAccount
+                                                        else -> onCreateExpense
+                                                    },
                                                     onGroupTitleChange = { if (active) historyGroupTitle = it },
                                                 )
                                             }

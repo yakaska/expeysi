@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
@@ -203,11 +204,10 @@ private fun HeroCurrencySheet(
                     .verticalScroll(rememberScrollState()),
             ) {
                 if (visible.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.currency_picker_no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                    AppEmptyState(
+                        illustration = R.drawable.empty_search,
+                        title = stringResource(R.string.currency_picker_no_results),
+                        compact = true,
                     )
                 } else {
                     visible.forEach { code ->

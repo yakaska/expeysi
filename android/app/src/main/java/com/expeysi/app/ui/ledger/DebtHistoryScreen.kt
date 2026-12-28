@@ -40,7 +40,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -61,12 +60,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.domain.DateRangeFilter
@@ -507,25 +506,12 @@ private fun DebtHistoryEmptyState(
     message: String,
     onReset: (() -> Unit)?,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
-        if (onReset != null) {
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onReset) {
-                Text(stringResource(R.string.history_filter_reset))
-            }
-        }
-    }
+    AppEmptyState(
+        illustration = if (onReset == null) R.drawable.empty_debts else R.drawable.empty_filters,
+        title = message,
+        actionLabel = stringResource(R.string.history_filter_reset),
+        onAction = onReset,
+    )
 }
 
 /** Локализованный заголовок дня: «Сегодня», «Вчера» или «12 декабря [2025]». */

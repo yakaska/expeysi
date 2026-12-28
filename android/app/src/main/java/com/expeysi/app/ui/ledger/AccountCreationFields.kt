@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.balances.PickerSection
 import com.expeysi.app.ui.balances.SectionKind
 import com.expeysi.app.ui.common.CurrencyLabels
@@ -358,7 +359,7 @@ internal fun AccountCurrencySheet(
             FinancialSearchField(query, onQuery, stringResource(R.string.account_currency_search))
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 if (sections.all { it.items.isEmpty() }) {
-                    item { Text(stringResource(R.string.currency_picker_no_results), Modifier.padding(16.dp)) }
+                    item { AppEmptyState(R.drawable.empty_search, stringResource(R.string.currency_picker_no_results), compact = true) }
                 }
                 sections.forEach { section ->
                     if (section.kind != SectionKind.SEARCH) {

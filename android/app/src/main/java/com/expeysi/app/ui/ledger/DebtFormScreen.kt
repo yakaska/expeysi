@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
@@ -438,10 +439,13 @@ fun DebtFormScreen(
                 )
             }
             if (!editing && activeParties.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.debt_error_no_party),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
+                AppEmptyState(
+                    illustration = R.drawable.empty_parties,
+                    title = stringResource(R.string.parties_empty_title),
+                    actionLabel = stringResource(R.string.parties_add),
+                    onAction = onCreateParty,
+                    addAction = true,
+                    compact = true,
                 )
             }
             if (localError != null && localError != R.string.debt_error_party) {

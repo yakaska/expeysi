@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -206,11 +207,10 @@ private fun HistoryMultiSelectSheet(
                 }
                 if (!hasResults) {
                     item {
-                        Text(
-                            stringResource(R.string.history_search_empty),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
+                        AppEmptyState(
+                            illustration = R.drawable.empty_search,
+                            title = stringResource(R.string.history_search_empty),
+                            compact = true,
                         )
                     }
                 }

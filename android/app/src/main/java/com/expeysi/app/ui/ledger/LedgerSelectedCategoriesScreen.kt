@@ -28,7 +28,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.CategoryTotal
@@ -547,8 +547,8 @@ private fun EmptySelectedOperations(
     canChangeCurrency: Boolean,
     onChangeCurrency: () -> Unit,
 ) {
-    HistoryEmptyState(
-        icon = Icons.Outlined.Receipt,
+    AppEmptyState(
+        illustration = R.drawable.empty_operations,
         title = stringResource(R.string.categoryreport_empty_currency, currency),
         actionLabel = if (canChangeCurrency) stringResource(R.string.categoryreport_change_currency) else null,
         onAction = if (canChangeCurrency) onChangeCurrency else null,

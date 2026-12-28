@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.DebtSummary
@@ -656,10 +657,10 @@ fun RepaymentFormScreen(
             verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGroupGap),
         ) {
             if (activeAccounts.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.operation_need_account),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyLarge,
+                AppEmptyState(
+                    illustration = R.drawable.empty_accounts,
+                    title = stringResource(R.string.operation_need_account),
+                    compact = true,
                 )
             }
 

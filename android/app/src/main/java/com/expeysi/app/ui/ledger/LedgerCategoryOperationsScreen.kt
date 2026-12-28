@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.JournalFilter
@@ -169,11 +170,9 @@ internal fun LedgerCategoryOperationsScreen(
                             .fillMaxWidth()
                             .padding(16.dp),
                     )
-                    entries.isEmpty() -> Text(
-                        text = stringResource(R.string.categoryops_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 48.dp),
+                    entries.isEmpty() -> AppEmptyState(
+                        illustration = R.drawable.empty_operations,
+                        title = stringResource(R.string.categoryops_empty),
                     )
                     else -> {
                         LazyColumn(

@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.BookSummary
 import com.expeysi.app.data.ledger.CategoryKey
@@ -157,7 +158,7 @@ internal fun BookHome(
                             totals = balances,
                             accounts = accounts,
                             onAccountClick = { onAccount(UUID.fromString(it)) },
-                            onAddAccountClick = onAddAccount,
+                            onAddAccountClick = onAddAccount.takeUnless { visibility.transactions && catalog.accounts.isEmpty() && feed?.entries?.isEmpty() == true },
                             onBalanceSwitcherClick = {},
                             switchLabel = stringResource(R.string.book_currency_title),
                             currencyCode = code,
@@ -212,13 +213,12 @@ internal fun BookHome(
                         )
                     }
                     MotionExpandable(visible = !visibility.balance && !visibility.debts && !showSummary && !visibility.transactions) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = ExpeysiSpacing.EmptyVertical),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(stringResource(R.string.home_cards_empty), style = MaterialTheme.typography.bodyLarge)
-                            TextButton(onClick = onCustomize) { Text(stringResource(R.string.home_cards_customize)) }
-                        }
+                        AppEmptyState(
+                            illustration = R.drawable.empty_filters,
+                            title = stringResource(R.string.home_cards_empty),
+                            actionLabel = stringResource(R.string.home_cards_customize),
+                            onAction = onCustomize,
+                        )
                     }
                 }
             }
@@ -227,8 +227,21 @@ internal fun BookHome(
                 item { ContentLoadingIndicator(Modifier.fillMaxWidth()) }
             } else if (feed.entries.isEmpty()) {
                 item {
-                    Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.bodyLarge)
-                    if (onAdd != null) Button(onClick = onAdd) { Text(stringResource(R.string.home_add_transaction)) }
+                    val needsAccount = catalog.accounts.isEmpty()
+                    val firstOperation = catalog.operations.isEmpty() && catalog.debtEvents.isEmpty()
+                    AppEmptyState(
+                        illustration = if (needsAccount) R.drawable.empty_accounts else R.drawable.empty_operations,
+                        title = stringResource(if (needsAccount) R.string.accounts_empty_title else R.string.home_operations_empty),
+                        body = when {
+                            needsAccount && onAddAccount != null -> stringResource(R.string.accounts_empty_body)
+                            !needsAccount && firstOperation && onAdd != null -> stringResource(R.string.home_operations_hint)
+                            else -> null
+                        },
+                        actionLabel = stringResource(if (needsAccount) R.string.account_create_action else R.string.home_add_transaction),
+                        onAction = if (needsAccount) onAddAccount else onAdd,
+                        addAction = true,
+                        compact = visibility.balance || visibility.debts || showSummary,
+                    )
                 }
             } else {
                 dayGroups.forEach { (date, rows) ->

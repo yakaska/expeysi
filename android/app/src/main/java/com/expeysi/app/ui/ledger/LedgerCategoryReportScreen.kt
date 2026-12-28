@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryTotal
 import com.expeysi.app.data.ledger.JournalFilter
@@ -341,11 +342,9 @@ private fun CategoryComparisonReport(
                     }
                     if (rows.isEmpty()) {
                         item(key = "empty") {
-                            Text(
-                                text = stringResource(R.string.report_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp),
+                            AppEmptyState(
+                                illustration = R.drawable.empty_reports,
+                                title = stringResource(R.string.report_empty),
                             )
                         }
                     }

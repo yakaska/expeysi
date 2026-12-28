@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.common.CurrencyLabels
@@ -519,10 +520,10 @@ fun OffsetFormScreen(
             )
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             if (receivables.isEmpty() || payables.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.offset_no_debts),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
+                AppEmptyState(
+                    illustration = R.drawable.empty_debts,
+                    title = stringResource(R.string.offset_no_debts),
+                    compact = true,
                 )
             }
             if (errorText != null) {

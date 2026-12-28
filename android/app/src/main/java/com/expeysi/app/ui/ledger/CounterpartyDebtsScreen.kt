@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.DebtSummary
@@ -367,11 +368,10 @@ internal fun CounterpartyDebtsScreen(
             }
             if (summary.balances.isEmpty()) {
                 item(key = "counterparty_obligations_empty") {
-                    Text(
-                        text = stringResource(R.string.counterparty_obligations_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                        style = MaterialTheme.typography.bodyMedium,
+                    AppEmptyState(
+                        illustration = R.drawable.empty_debts,
+                        title = stringResource(R.string.counterparty_obligations_empty),
+                        compact = true,
                     )
                 }
             } else {
@@ -438,11 +438,10 @@ internal fun CounterpartyDebtsScreen(
             }
             if (historyGroups.isEmpty()) {
                 item(key = "counterparty_history_empty") {
-                    Text(
-                        text = stringResource(R.string.debt_history_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                    AppEmptyState(
+                        illustration = R.drawable.empty_debts,
+                        title = stringResource(R.string.debt_history_empty),
+                        compact = true,
                     )
                 }
             } else {

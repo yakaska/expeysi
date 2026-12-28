@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.DebtEventSummary
@@ -501,18 +502,9 @@ internal fun TransfersReportScreen(
         if (complete || stale) {
             if (analytics.summary.transferCount == 0 && filteredEntries.isEmpty()) {
                 item(key = "empty") {
-                    Text(
-                        text = stringResource(R.string.report_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = ExpeysiSpacing.ScreenHorizontal,
-                                end = ExpeysiSpacing.ScreenHorizontal,
-                                top = ExpeysiSpacing.EmptyVertical,
-                                bottom = ExpeysiSpacing.None,
-                            ),
+                    AppEmptyState(
+                        illustration = R.drawable.empty_reports,
+                        title = stringResource(R.string.report_empty),
                     )
                 }
             } else {
@@ -641,11 +633,10 @@ internal fun TransfersReportScreen(
                 }
                 if (historyGroups.isEmpty()) {
                     item(key = "history-empty") {
-                        Text(
-                            text = stringResource(R.string.report_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal),
+                        AppEmptyState(
+                            illustration = R.drawable.empty_reports,
+                            title = stringResource(R.string.report_empty),
+                            compact = true,
                         )
                     }
                 } else {
@@ -1098,11 +1089,10 @@ internal fun TransferAnalyticsCard(
                             }
                             Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
                             if (chartFlows.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.report_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.heightIn(min = chartHeight).padding(vertical = ExpeysiSpacing.ScreenBottom),
+                                AppEmptyState(
+                                    illustration = R.drawable.empty_reports,
+                                    title = stringResource(R.string.report_empty),
+                                    compact = true,
                                 )
                             } else {
                                 TransferSankeyChart(
@@ -1812,11 +1802,10 @@ private fun TransferDynamicsChart(
     onBucket: (TransferDynamicsBucket) -> Unit,
 ) {
     if (buckets.isEmpty()) {
-        Text(
-            text = stringResource(R.string.report_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.heightIn(min = chartHeight).padding(vertical = ExpeysiSpacing.ScreenBottom),
+        AppEmptyState(
+            illustration = R.drawable.empty_reports,
+            title = stringResource(R.string.report_empty),
+            compact = true,
         )
         return
     }
