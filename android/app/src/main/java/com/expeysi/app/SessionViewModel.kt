@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.expeysi.app.data.AuthRepository
 import com.expeysi.app.data.DebtFormSelectionStore
 import com.expeysi.app.data.ledger.CreatedDebt
+import com.expeysi.app.data.ledger.HomeExpanded
 import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.LedgerFailure
 import com.expeysi.app.data.ledger.LedgerFailureException
@@ -399,6 +400,10 @@ class SessionViewModel @Inject constructor(
     fun homeVisibility(book: UUID) = manager.homeVisibility(book)
 
     fun setHomeVisibility(book: UUID, visibility: HomeVisibility) = manager.setHomeVisibility(book, visibility)
+
+    fun homeExpanded(book: UUID) = manager.homeExpanded(book)
+
+    fun setHomeExpanded(book: UUID, expanded: HomeExpanded) = manager.setHomeExpanded(book, expanded)
 
     fun showBook(id: UUID) = manager.showBook(id)
 

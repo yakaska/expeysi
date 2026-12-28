@@ -15,6 +15,13 @@ data class HomeVisibility(
     val anyVisible: Boolean get() = balance || debts || summary || transactions
 }
 
+/** Состояние раскрытия информационных карточек главного экрана. */
+data class HomeExpanded(
+    val balance: Boolean = false,
+    val debts: Boolean = false,
+    val summary: Boolean = false,
+)
+
 /**
  * Локальный выбор новой семьи и активной книги. Ключи привязаны к UID, поэтому
  * смена аккаунта не переносит чужой выбор; старый family_id из 0.2.0 не читается.
@@ -75,6 +82,27 @@ class LedgerSelectionStore @Inject constructor(
         val key = "home.$uid.$family.$book"
         val edit = prefs.edit()
         if (hidden.isEmpty()) edit.remove(key) else edit.putStringSet(key, hidden)
+        edit.apply()
+    }
+
+    fun homeExpanded(uid: String, family: String, book: UUID): HomeExpanded {
+        val expanded = prefs.getStringSet("home-expanded.$uid.$family.$book", null).orEmpty()
+        return HomeExpanded(
+            balance = "balance" in expanded,
+            debts = "debts" in expanded,
+            summary = "summary" in expanded,
+        )
+    }
+
+    fun saveHomeExpanded(uid: String, family: String, book: UUID, expanded: HomeExpanded) {
+        val open = buildSet {
+            if (expanded.balance) add("balance")
+            if (expanded.debts) add("debts")
+            if (expanded.summary) add("summary")
+        }
+        val key = "home-expanded.$uid.$family.$book"
+        val edit = prefs.edit()
+        if (open.isEmpty()) edit.remove(key) else edit.putStringSet(key, open)
         edit.apply()
     }
 

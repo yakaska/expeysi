@@ -1,10 +1,8 @@
 package com.expeysi.app.ui.ledger
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,9 +53,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.expeysi.app.R
+import com.expeysi.app.ui.common.CompactDropdownSelector
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
-import com.expeysi.app.ui.motion.MotionChipLabel
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 
@@ -134,62 +132,17 @@ internal fun ReportCurrencyChip(
     containerColor: Color? = null,
 ) {
     if (currencies.size <= 1) return
-    var open by remember { mutableStateOf(false) }
-    val chipPress = remember { MutableInteractionSource() }
     val description = stringResource(R.string.report_currency_cd, currency)
-    val container = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clickable(interactionSource = chipPress, indication = null, onClick = { open = true })
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 32.dp)
-                .widthIn(max = 140.dp)
-                .clip(CircleShape)
-                .background(container)
-                .indication(chipPress, LocalIndication.current)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MotionChipLabel(
-                text = currency,
-                modifier = Modifier.weight(1f, fill = false),
-            ) { currentCurrency ->
-                Text(
-                    text = currentCurrency,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(2.dp))
-            Icon(
-                Icons.Filled.ArrowDropDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(18.dp)
-                    .motionChevron(open),
-            )
-        }
-    }
-    if (open) {
-        LedgerCurrencyPickerDialog(
-            selectedCode = currency,
-            currencies = currencies,
-            subtitle = stringResource(R.string.currency_picker_subtitle_report),
-            onSelect = { code ->
-                open = false
-                if (code != currency) onCurrency(code)
-            },
-            onDismiss = { open = false },
-        )
-    }
+    CompactDropdownSelector(
+        options = currencies,
+        selectedOption = currency,
+        onOptionSelected = onCurrency,
+        optionLabel = { code -> CurrencyLabels.title(code).ifBlank { code } },
+        selectedLabel = { code -> code },
+        optionKey = { it },
+        contentDescription = description,
+        containerColor = containerColor,
+    )
 }
 
 /**
