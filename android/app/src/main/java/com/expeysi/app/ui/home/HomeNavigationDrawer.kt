@@ -224,6 +224,7 @@ internal fun HomeNavigationDrawer(
         when (fontChoice) {
             FontChoice.MANROPE -> R.string.drawer_font_manrope
             FontChoice.INTER -> R.string.drawer_font_inter
+            FontChoice.GOLOS -> R.string.drawer_font_golos
         },
     )
     // Разрешение на уведомления спрашиваем при включении тоглера на Android 13+;
@@ -538,6 +539,11 @@ private fun FontPickerDialog(
                     label = stringResource(R.string.drawer_font_inter),
                     selected = selectedFont == FontChoice.INTER,
                     onClick = { onSelect(FontChoice.INTER) },
+                )
+                RadioOption(
+                    label = stringResource(R.string.drawer_font_golos),
+                    selected = selectedFont == FontChoice.GOLOS,
+                    onClick = { onSelect(FontChoice.GOLOS) },
                 )
             }
         },

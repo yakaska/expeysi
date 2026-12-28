@@ -197,6 +197,7 @@
     <string name="drawer_font">Font</string>
     <string name="drawer_font_manrope">Manrope</string>
     <string name="drawer_font_inter">Inter</string>
+    <string name="drawer_font_golos">Golos Text</string>
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>

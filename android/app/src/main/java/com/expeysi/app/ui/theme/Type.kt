@@ -27,9 +27,17 @@ val ManropeFontFamily = FontFamily(
     Font(R.font.manrope_bold, FontWeight.Bold),
 )
 
+val GolosTextFontFamily = FontFamily(
+    Font(R.font.golos_regular, FontWeight.Normal),
+    Font(R.font.golos_medium, FontWeight.Medium),
+    Font(R.font.golos_semibold, FontWeight.SemiBold),
+    Font(R.font.golos_bold, FontWeight.Bold),
+)
+
 fun expeysiFontFamily(choice: FontChoice): FontFamily = when (choice) {
     FontChoice.MANROPE -> ManropeFontFamily
     FontChoice.INTER -> InterFontFamily
+    FontChoice.GOLOS -> GolosTextFontFamily
 }
 
 private fun interStyle(
@@ -52,6 +60,19 @@ private fun manropeStyle(
     letterSpacing: Float = 0f,
 ) = TextStyle(
     fontFamily = ManropeFontFamily,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    fontWeight = weight,
+    letterSpacing = letterSpacing.sp,
+)
+
+private fun golosStyle(
+    size: Int,
+    lineHeight: Int,
+    weight: FontWeight,
+    letterSpacing: Float = 0f,
+) = TextStyle(
+    fontFamily = GolosTextFontFamily,
     fontSize = size.sp,
     lineHeight = lineHeight.sp,
     fontWeight = weight,
@@ -102,9 +123,34 @@ private val ManropeTypography = Typography(
     labelSmall = manropeStyle(11, 16, FontWeight.Normal, 0.2f),
 )
 
+/**
+ * Golos Text любит естественные интервалы: основная шкала без отрицательного
+ * letterSpacing, а небольшое сжатие оставлено только самым крупным суммам.
+ */
+private val GolosTypography = Typography(
+    displayLarge = golosStyle(40, 48, FontWeight.SemiBold),
+    displayMedium = golosStyle(36, 44, FontWeight.SemiBold),
+    displaySmall = golosStyle(32, 38, FontWeight.SemiBold, -0.2f),
+    headlineLarge = golosStyle(28, 36, FontWeight.SemiBold),
+    headlineMedium = golosStyle(24, 32, FontWeight.SemiBold),
+    headlineSmall = golosStyle(18, 24, FontWeight.SemiBold),
+    // 22sp сохраняет заголовок экрана компактным и позволяет длинному имени
+    // книги в TopAppBar поместиться рядом с действиями.
+    titleLarge = golosStyle(22, 28, FontWeight.SemiBold),
+    titleMedium = golosStyle(16, 22, FontWeight.SemiBold),
+    titleSmall = golosStyle(14, 20, FontWeight.SemiBold),
+    bodyLarge = golosStyle(14, 20, FontWeight.Normal),
+    bodyMedium = golosStyle(13, 18, FontWeight.Normal),
+    bodySmall = golosStyle(12, 16, FontWeight.Normal),
+    labelLarge = golosStyle(14, 20, FontWeight.Medium),
+    labelMedium = golosStyle(12, 16, FontWeight.Medium),
+    labelSmall = golosStyle(12, 16, FontWeight.Normal),
+)
+
 fun expeysiTypography(choice: FontChoice): Typography = when (choice) {
     FontChoice.MANROPE -> ManropeTypography
     FontChoice.INTER -> InterTypography
+    FontChoice.GOLOS -> GolosTypography
 }
 
 @Immutable
@@ -159,6 +205,15 @@ private fun expeysiFinanceTypographies(choice: FontChoice): ExpeysiFinanceTextSt
             amountSmall = financeStyle(family, 14, 20, FontWeight.Medium),
             amountInput = financeStyle(family, 36, 44, FontWeight.Bold, -0.6f),
         )
+
+        FontChoice.GOLOS -> ExpeysiFinanceTextStyles(
+            balanceLarge = financeStyle(family, 32, 38, FontWeight.SemiBold, -0.2f),
+            balanceMedium = financeStyle(family, 26, 32, FontWeight.SemiBold, -0.2f),
+            amountLarge = financeStyle(family, 20, 26, FontWeight.SemiBold),
+            amountMedium = financeStyle(family, 16, 22, FontWeight.SemiBold),
+            amountSmall = financeStyle(family, 14, 20, FontWeight.Medium),
+            amountInput = financeStyle(family, 36, 44, FontWeight.SemiBold),
+        )
     }
 }
 
@@ -166,11 +221,18 @@ internal fun expeysiTextStyleTokens(choice: FontChoice): ExpeysiTextStyleTokens 
     val typography = expeysiTypography(choice)
     return ExpeysiTextStyleTokens(
         finance = expeysiFinanceTypographies(choice),
-        operationTitle = typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+        operationTitle = when (choice) {
+            FontChoice.GOLOS -> typography.bodyLarge.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            else -> typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+        },
         // У Inter сохраняем прежний вид компактных селекторов, у Manrope — более лёгкие chips.
         chipLabel = when (choice) {
             FontChoice.INTER -> typography.labelLarge
             FontChoice.MANROPE -> typography.labelMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
+            FontChoice.GOLOS -> typography.labelMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
         },
     )
 }

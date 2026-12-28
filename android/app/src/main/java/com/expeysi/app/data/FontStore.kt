@@ -7,10 +7,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Гарнитура интерфейса. Manrope — новая основная, Inter сохранён как альтернатива. */
+/** Гарнитура интерфейса: Manrope по умолчанию, Inter и Golos Text — альтернативы. */
 enum class FontChoice {
     MANROPE,
     INTER,
+    GOLOS,
 }
 
 /** Выбранная гарнитура. Хранится локально и не синхронизируется между устройствами. */
