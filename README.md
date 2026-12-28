@@ -1,109 +1,52 @@
-# Expeysi — учёт расходов для двоих
+# Expeysi — Shared expense tracker for Android
 
-Expeysi — Android-приложение для совместного учёта доходов и расходов. Оно рассчитано
-на небольшую группу, минимум двух человек: например, двое записывают свои траты в
-один общий журнал и видят чужие записи у себя на телефоне. Своего сервера нет —
-данные синхронизируются через Firebase и хранятся локально на каждом устройстве.
+**English** · [Русский](README.ru.md)
 
-> Приложение в ранней стадии разработки, функция за функцией. Готовый APK можно
-> взять со страницы [Releases](https://github.com/yakaska/expeysi/releases).
+Expeysi is a free, open-source app for couples and families to track income and expenses together. Record a grocery run on one phone and see the updated household balance on the other.
 
-## Проект 0.3.0
+[![Download APK from the latest release](https://img.shields.io/github/v/release/yakaska/expeysi?style=for-the-badge&logo=android&logoColor=white&color=146C43&label=Download%20APK)](https://github.com/yakaska/expeysi/releases/latest)
+[![GPL 3.0](https://img.shields.io/badge/license-GPL%203.0-315DAA?style=for-the-badge)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/yakaska/expeysi/total?style=for-the-badge&color=315DAA)](https://github.com/yakaska/expeysi/releases)
 
-Ветка `feature/ledger` начинается от тега `v0.2.0`. Реализовано ядро денежных операций этапа 1. Экраны и хранилище пока используют модель исходного релиза. Начните с [карты решений](docs/architecture.md) и [плана](docs/plan.md).
+Android 8.0 or later · Google sign-in · English and Russian
 
-В 0.3.0 семья сможет вести несколько независимых книг. Валюта задаётся на счёте. Остатки денег, долги и отчёты рассчитываются по отдельным составляющим финансового события. Один контрагент может иметь несколько обязательств с разными сроками и валютами. Ручная копия `.expeisy` охватывает все активные и архивные книги.
+<p align="center">
+  <img src="docs/media/en-0.png" width="32%" alt="Family balance and debts">
+  <img src="docs/media/en-1.png" width="32%" alt="Transaction history">
+  <img src="docs/media/en-2.png" width="32%" alt="Spending by category">
+</p>
 
-**Переход для участников беты.** Перед удалением приложения нужно сохранить и проверить полную выгрузку. Один участник перенесёт CSV из 0.2.0 в новую семью и одну книгу. Остальные присоединятся по новому коду. См. [памятку перехода](docs/migration.md). Регулярный обмен CSV в новую модель не входит.
+*Illustrative mockups with sample data.*
 
-## Возможности исходной версии 0.2.0
+## Features
 
-- Запись доходов и расходов: сумма, счёт, категория, дата, комментарий; запись можно править.
-- Категории и счета: предзаписанные («Еда», «Транспорт», «Наличные», «Карта») плюс свои, с иконками и цветами.
-- Балансы: группы счетов с общей валютой (пример — «Основной» в рублях). Можно вести несколько балансов в разных валютах.
-- Переводы между счетами: в том числе между счетами разных валют — с курсом; комиссию можно записать в категорию «Комиссии переводов». В «Истории» пара операций видна одной строкой, отчёт по переводам — в «Отчётах» меню.
-- Совместный учёт: один создаёт «семью», остальные присоединяются по коду приглашения. Записи появляются на всех устройствах почти мгновенно; офлайн-изменения синхронизируются при появлении сети.
-- Анализ: «Анализ финансов» — распределение по категориям за выбранный период; «Сравнение» — итог и операции по выбранным категориям; «История» — перечень операций по балансу или счёту.
-- Экспорт и импорт данных в CSV, формат совместим с приложением «Бюджет» (импорт-экспорт туда и обратно сходится).
+- Keep everyday spending and travel in separate ledgers, each with its own accounts and categories.
+- Track cash and cards in multiple currencies. Record exchange rates and transfer fees.
+- See who owes whom, record partial repayments and offset mutual debts.
+- Filter transactions by date, account, currency or category. Compare spending across categories in reports.
 
-Виджеты на рабочий стол запланированы, но пока не реализованы.
+## Start tracking expenses together
 
-## Устройство версии 0.2.0
+> **Upgrading from 0.2.0?** Save a full extended CSV export outside the app before updating. History does not migrate automatically. Follow the [migration guide in Russian](docs/migration.md).
 
-Главный экран показывает выбранный баланс: итоговые суммы за сегодня, 7 и 30 дней,
-остаток по каждому счёту и последние операции. Баланс здесь — не «сколько денег»,
-а группа счетов («Наличные», «Карта», свои) с общей валютой. Остаток счёта не
-хранится, а считается: начальный остаток + доходы − расходы.
+1. On each phone, open the [latest release](https://github.com/yakaska/expeysi/releases/latest). Under **Assets**, download and install the file ending in `.apk`.
+2. Connect to the internet and sign in with Google. One person creates a family and shares the invitation code with the others.
+3. On the other phones, choose to join a family and enter the code. Open the same ledger on each phone.
 
-Данные живут в двух местах:
+## FAQ
 
-- Локальная база Room на телефоне — источник для интерфейса, работает без интернета.
-- Firestore (облако Firebase) — общий журнал семьи. Каждое устройство пишет туда
-  свои изменения и слушает чужие; очередь недоставленных записей и повтор при
-  появлении сети обрабатывает сам Firestore SDK.
+**Can I add expenses offline?** Yes, once you’ve downloaded the ledger. Changes sync when you reconnect.
 
-Вход — через Google-аккаунт и Firebase Authentication. Код приглашения — это
-идентификатор документа семьи в Firestore; для каждого устройства создаются
-предзаписанные категории и счета с одинаковыми идентификаторами, поэтому после
-синхронизации не бывает дубликатов. Подробности — в [архиве модели 0.2.0](docs/v0.2.0/data-model.md).
+**Where is my data stored?** Expeysi stores records locally in Room and syncs them across family members’ devices through Google Cloud Firestore. Sign-in uses Firebase Authentication.
 
-## Установка опубликованной версии
+**How do I back up my data?** Export the family’s active and archived ledgers to a single `.expeisy` file with an optional password. Restoring creates independent copies and leaves existing ledgers intact.
 
-Требуется Android 8.0 или новее и Google-аккаунт для входа.
+## For developers
 
-1. Откройте страницу [Releases](https://github.com/yakaska/expeysi/releases).
-2. Скачайте `Expeysi-<версия>.apk` с последнего релиза.
-3. Установите APK на телефон (Android может попросить разрешить установку из неизвестных источников).
-4. Запустите приложение, войдите через Google и создайте семью или присоединитесь по коду.
+Expeysi uses Kotlin, Jetpack Compose and Material 3. Install JDK 17 and Android SDK 36. Set `sdk.dir` in `android/local.properties`, [configure Firebase](firebase/README.md) and place your `google-services.json` in `android/app/`. Run `./gradlew :app:assembleDebug` from `android/`.
 
-Первый пользователь создаёт семью — приложение покажет код приглашения. Остальные
-вводят этот код на экране входа в семью.
+[Architecture](docs/architecture.md) · [Data model](docs/data-model.md) · [Sync](docs/sync.md) · [Backups](docs/backup.md) · [Release process](docs/releases.md) · [Full documentation index in Russian](README.ru.md#для-разработчиков)
 
-## Сборка из исходников
+Source code and APKs are licensed under the [GNU GPL v3](LICENSE).
 
-Для сборки нужны Android SDK (API 36) и JDK 17. Путь к SDK задаётся в
-`android/local.properties` (строка `sdk.dir=...`; файл в `.gitignore`).
-
-Работа с Firebase описана в [firebase/README.md](firebase/README.md): там нужно
-создать проект, включить Google-вход и скачать `google-services.json` в
-`android/app/` — без него сборка не пройдёт. Этот файл и release-keystore в
-репозиторий не коммитятся.
-
-Команды выполняются из каталога `android/` (Windows, Git Bash):
-
-```bash
-./gradlew :sync:test --configure-on-demand  # протокол и два клиента в памяти
-./gradlew :core:test --configure-on-demand  # финансовое ядро, без сборки Android
-./gradlew :core:test --tests "*DebtJournalTest" --configure-on-demand
-./gradlew :app:assembleDebug      # собрать debug APK
-./gradlew :app:testDebugUnitTest --tests "*<TestClass>*"  # по согласованию
-./gradlew ktlintCheck lint        # стиль кода и Android lint
-android install --device=<serial> app/build/outputs/apk/debug/app-debug.apk
-```
-
-Публикация релизов — отдельный процесс, описан в [docs/releases.md](docs/releases.md).
-
-## Документация
-
-| Документ | Содержание |
-|---|---|
-| [Архитектура](docs/architecture.md) | Границы версии и согласованные решения Q1–Q7 |
-| [Модель данных](docs/data-model.md) | Сущности, связи, индексы и жизненный цикл |
-| [События](docs/financial-events.md) | Деньги, переводы, комиссии, валюты и отчёты |
-| [Долги](docs/debts.md) | Погашения, переплата, взаимозачёт, списание и отмена |
-| [Синхронизация](docs/sync.md) | Room, Firestore, доступ, офлайн и стоимость |
-| [Резервные копии](docs/backup.md) | Снимок семьи и импорт независимых книг |
-| [Переезд](docs/migration.md) | Однократный переход с 0.2.0 |
-| [План](docs/plan.md) | Этапы, зависимости и критерии готовности |
-| [Проверки](docs/testing.md) | Контрольные примеры и ожидаемые результаты |
-| [Выпуск](docs/releases.md) | Кандидат 0.3.0 и переключение семьи |
-| [Настройка Firebase](firebase/README.md) | Настройки исходного проекта |
-| [AGENTS.md](AGENTS.md) | Правила разработки |
-| [Архив 0.2.0](docs/v0.2.0/data-model.md) | Прежняя модель и экспорт |
-
-## Лицензия
-
-Код и собранные APK распространяются под лицензией [GNU GPL-3.0](LICENSE):
-использовать, изучать, менять и передавать их можно свободно, а производные
-версии должны оставаться открытыми под той же лицензией. Исходники текущей
-и предыдущих версий всегда доступны в этом репозитории.
+[![Keep Android Open](docs/media/open-en.png)](https://keepandroidopen.org/)
