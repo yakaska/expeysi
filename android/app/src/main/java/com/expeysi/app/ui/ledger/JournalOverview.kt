@@ -12,6 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
@@ -124,7 +127,24 @@ internal fun JournalEntry(entry: DebtEventSummary, catalog: BookCatalog) {
                 for (claim in entry.debtMovements) {
                     val debt = catalog.debts.find { it.id == claim.debtId }
                     val person = catalog.parties.find { it.id == debt?.partyId }
-                    AmountLine(person?.name ?: stringResource(R.string.debt_card_title), money(claim.amountMinor, claim.currency))
+                    val direction = debtEventDirection(entry.type, claim.amountMinor)
+                    val label = stringResource(historicalDebtLabel(direction))
+                    val separator = stringResource(R.string.common_dot_separator)
+                    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    val amountColor = MaterialTheme.colorScheme.onSurface
+                    val amount = debtAmount(claim.amountMinor, claim.currency)
+                    Text(
+                        text = buildAnnotatedString {
+                            person?.let { party ->
+                                withStyle(SpanStyle(color = labelColor)) { append(party.name) }
+                                append(separator)
+                            }
+                            withStyle(SpanStyle(color = labelColor)) { append(label) }
+                            append(separator)
+                            withStyle(SpanStyle(color = amountColor)) { append(amount) }
+                        },
+                        color = amountColor,
+                    )
                 }
             }
             if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)

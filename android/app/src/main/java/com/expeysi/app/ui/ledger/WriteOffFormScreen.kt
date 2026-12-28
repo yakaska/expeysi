@@ -200,7 +200,7 @@ fun WriteOffFormScreen(
             Text(
                 text = MoneyText.money(balance, debt.currency, locale),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (expense) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             OutlinedTextField(
                 value = amountText,

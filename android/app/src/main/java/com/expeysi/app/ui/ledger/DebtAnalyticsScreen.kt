@@ -77,7 +77,6 @@ import com.expeysi.app.ui.motion.AnimatedFinancialAmount
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.fadeThrough
 import com.expeysi.app.ui.theme.ExpeysiSpacing
-import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
 import java.time.Instant
 import java.time.LocalDate
@@ -548,16 +547,8 @@ private fun DebtAnalyticsBalanceCard(
     currency: String,
     caption: String,
 ) {
-    val financeColors = LocalFinanceColors.current
-    val incomeAccent = financeColors.income.copy(alpha = 0.82f)
-    val expenseAccent = financeColors.expense.copy(alpha = 0.82f)
-    val explanation = stringResource(
-        when {
-            snapshot.netMinor > 0L -> R.string.debts_summary_positive
-            snapshot.netMinor < 0L -> R.string.debts_summary_negative
-            else -> R.string.debts_summary_balanced
-        },
-    )
+    val receivableAccent = MaterialTheme.colorScheme.primary
+    val payableAccent = MaterialTheme.colorScheme.outline
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -566,7 +557,7 @@ private fun DebtAnalyticsBalanceCard(
             .padding(16.dp),
     ) {
         Text(
-            text = stringResource(R.string.debt_analytics_structure_title),
+            text = stringResource(debtBalanceLabel(snapshot.receivableMinor, snapshot.payableMinor)),
             fontSize = 14.sp,
             lineHeight = 20.sp,
             fontWeight = FontWeight.Medium,
@@ -581,42 +572,25 @@ private fun DebtAnalyticsBalanceCard(
             letterSpacing = 0.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (snapshot.grossMinor == 0L) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.debt_analytics_no_outstanding),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        } else {
+        if (snapshot.grossMinor != 0L) {
             Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
-            AnimatedFinancialAmount(text = signedHomeMoney(snapshot.netMinor, currency)) { value ->
+            AnimatedFinancialAmount(text = debtAmount(snapshot.netMinor, currency)) { value ->
                 FinanceAutoSizeMoneyText(
                     text = value,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = debtBalanceColor(snapshot.netMinor),
                     maxFontSize = 34.sp,
                     minFontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeightRatio = 40f / 34f,
                 )
             }
-            Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-            Text(
-                text = explanation,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
             val gross = snapshot.grossMinor.toDouble()
             SegmentedAmountIndicator(
                 leadingFraction = (snapshot.receivableMinor.toDouble() / gross).toFloat(),
                 trailingFraction = (snapshot.payableMinor.toDouble() / gross).toFloat(),
-                leadingColor = incomeAccent,
-                trailingColor = expenseAccent,
+                leadingColor = receivableAccent,
+                trailingColor = payableAccent,
                 height = 6.dp,
                 minTrailingWidth = 0.dp,
                 gap = 0.dp,
@@ -690,12 +664,12 @@ private fun DebtAnalyticsDonutCard(
     selectedDirection: DebtSide,
     onSelectDirection: (DebtSide) -> Unit,
 ) {
-    val financeColors = LocalFinanceColors.current
     val description = stringResource(
         R.string.debt_analytics_donut_cd,
         homeMoney(snapshot.receivableMinor, currency),
         homeMoney(snapshot.payableMinor, currency),
-        signedHomeMoney(snapshot.netMinor, currency),
+        stringResource(debtDirectionLabel(snapshot.netMinor)),
+        debtAmount(snapshot.netMinor, currency),
     )
     Column(
         modifier = Modifier
@@ -707,8 +681,9 @@ private fun DebtAnalyticsDonutCard(
     ) {
         AnalysisDonut(
             shares = listOf(snapshot.receivableMinor.toFloat(), snapshot.payableMinor.toFloat()),
-            colors = listOf(financeColors.income, financeColors.expense),
-            centerLabel = signedHomeMoney(snapshot.netMinor, currency),
+            colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.outline),
+            centerLabel = debtAmount(snapshot.netMinor, currency),
+            centerColor = debtBalanceColor(snapshot.netMinor),
             description = description,
             previousVisible = false,
             nextVisible = false,
@@ -724,7 +699,7 @@ private fun DebtAnalyticsDonutCard(
             ids = listOf("receivable", "payable"),
         )
         Text(
-            text = stringResource(R.string.debt_analytics_net_balance),
+            text = stringResource(debtDirectionLabel(snapshot.netMinor)),
             fontSize = 13.sp,
             lineHeight = 18.sp,
             letterSpacing = 0.sp,
@@ -741,14 +716,14 @@ private fun DebtAnalyticsDonutCard(
             DebtAnalyticsLegendRow(
                 label = stringResource(R.string.debt_direction_receivable),
                 amountText = homeMoney(snapshot.receivableMinor, currency),
-                color = financeColors.income,
+                color = MaterialTheme.colorScheme.primary,
                 selected = selectedDirection == DebtSide.RECEIVABLE,
                 onClick = { onSelectDirection(DebtSide.RECEIVABLE) },
             )
             DebtAnalyticsLegendRow(
                 label = stringResource(R.string.debt_direction_payable),
                 amountText = homeMoney(snapshot.payableMinor, currency),
-                color = financeColors.expense,
+                color = MaterialTheme.colorScheme.outline,
                 selected = selectedDirection == DebtSide.PAYABLE,
                 onClick = { onSelectDirection(DebtSide.PAYABLE) },
             )
@@ -768,6 +743,11 @@ private fun DebtAnalyticsLegendRow(
         MaterialTheme.colorScheme.inverseOnSurface
     } else {
         MaterialTheme.colorScheme.onSurface
+    }
+    val labelColor = if (selected) {
+        MaterialTheme.colorScheme.inverseOnSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
         modifier = Modifier
@@ -793,7 +773,7 @@ private fun DebtAnalyticsLegendRow(
             fontSize = 13.5.sp,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
-            color = contentColor,
+            color = labelColor,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -819,8 +799,11 @@ private fun DebtAnalyticsShareRow(
     direction: DebtSide,
     onClick: () -> Unit,
 ) {
-    val financeColors = LocalFinanceColors.current
-    val color = if (direction == DebtSide.RECEIVABLE) financeColors.income else financeColors.expense
+    val color = if (direction == DebtSide.RECEIVABLE) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
     val shape = RoundedCornerShape(24.dp)
     val fraction = if (totalMinor > 0L) {
         (share.amountMinor.toDouble() / totalMinor.toDouble()).toFloat().coerceIn(0f, 1f)
@@ -957,9 +940,10 @@ private fun DebtDynamicsChartCard(
 ) {
     val points = series.points
     if (points.isEmpty()) return
-    val financeColors = LocalFinanceColors.current
     val outline = MaterialTheme.colorScheme.outlineVariant
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val receivableColor = MaterialTheme.colorScheme.primary
+    val payableColor = MaterialTheme.colorScheme.outline
     val cardColor = MaterialTheme.colorScheme.surfaceContainer
     val maxValue = remember(points) {
         points.maxOfOrNull { point -> maxOf(point.receivableMinor, point.payableMinor) } ?: 0L
@@ -996,11 +980,11 @@ private fun DebtDynamicsChartCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DebtChartLegendItem(
-                color = financeColors.income,
+                color = receivableColor,
                 label = stringResource(R.string.debt_direction_receivable),
             )
             DebtChartLegendItem(
-                color = financeColors.expense,
+                color = payableColor,
                 label = stringResource(R.string.debt_direction_payable),
             )
         }
@@ -1110,19 +1094,19 @@ private fun DebtDynamicsChartCard(
                                     strokeWidth = 1.dp.toPx(),
                                 )
                             }
-                            drawPath(path = incomeFill, color = financeColors.income.copy(alpha = 0.10f))
+                            drawPath(path = incomeFill, color = receivableColor.copy(alpha = 0.10f))
                             if (count > 1) {
-                                drawPath(path = incomePath, color = financeColors.income, style = chartStroke)
-                                drawPath(path = expensePath, color = financeColors.expense, style = chartStroke)
+                                drawPath(path = incomePath, color = receivableColor, style = chartStroke)
+                                drawPath(path = expensePath, color = payableColor, style = chartStroke)
                             } else {
                                 val center = centers[0]
                                 drawCircle(
-                                    color = financeColors.income,
+                                    color = receivableColor,
                                     radius = 4.dp.toPx(),
                                     center = center.first,
                                 )
                                 drawCircle(
-                                    color = financeColors.expense,
+                                    color = payableColor,
                                     radius = 4.dp.toPx(),
                                     center = center.second,
                                 )
@@ -1137,8 +1121,8 @@ private fun DebtDynamicsChartCard(
                                     strokeWidth = 1.dp.toPx(),
                                 )
                                 listOf(
-                                    center.first to financeColors.income,
-                                    center.second to financeColors.expense,
+                                    center.first to receivableColor,
+                                    center.second to payableColor,
                                 ).forEach { (pointCenter, color) ->
                                     drawCircle(color = cardColor, radius = 6.dp.toPx(), center = pointCenter)
                                     drawCircle(color = color, radius = 4.dp.toPx(), center = pointCenter)
@@ -1233,7 +1217,7 @@ private fun DebtChartSelectionDetails(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.debt_analytics_net_balance),
+                text = stringResource(debtDirectionLabel(point.netMinor)),
                 fontSize = 14.sp,
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Medium,
@@ -1242,8 +1226,8 @@ private fun DebtChartSelectionDetails(
             )
             Spacer(Modifier.width(8.dp))
             FinanceAutoSizeMoneyText(
-                text = signedHomeMoney(point.netMinor, currency),
-                color = MaterialTheme.colorScheme.onSurface,
+                text = debtAmount(point.netMinor, currency),
+                color = debtBalanceColor(point.netMinor),
                 maxFontSize = 16.sp,
                 minFontSize = 8.sp,
                 textAlign = TextAlign.End,

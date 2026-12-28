@@ -206,7 +206,12 @@ private fun CounterpartyListRow(
         bottomEnd = if (isLast) 24.dp else 0.dp,
     )
     val archivedLabel = stringResource(R.string.counterparties_archived_badge)
-    val statusText = counterpartyStatusLabel(item.status)
+    val direction = item.balances.map { debtDirectionLabel(it.netMinor) }.distinct().singleOrNull()
+    val statusText = if (item.hasActiveDebts && direction != null) {
+        stringResource(direction)
+    } else {
+        counterpartyStatusLabel(item.status)
+    }
     val statusLine = if (item.archived) {
         stringResource(R.string.common_day_header_total, archivedLabel, statusText)
     } else {
@@ -262,8 +267,8 @@ private fun CounterpartyListRow(
                 ) {
                     item.balances.take(3).forEach { balance ->
                         FinanceAutoSizeMoneyText(
-                            text = signedHomeMoney(balance.netMinor, balance.currency),
-                            color = financeAmountColor(balance.netMinor).copy(alpha = 0.9f),
+                            text = debtAmount(balance.netMinor, balance.currency),
+                            color = debtBalanceColor(balance.netMinor),
                             maxFontSize = 14.5.sp,
                             minFontSize = 8.sp,
                             fontWeight = FontWeight.Medium,
@@ -306,7 +311,7 @@ private fun CounterpartyListRow(
     }
 }
 
-/** Статус контрагента: взаимность важнее нулевого net. */
+/** Статус для разных направлений по валютам и отсутствующих долгов. */
 @Composable
 private fun counterpartyStatusLabel(status: CounterpartyDebtStatus): String = when (status) {
     CounterpartyDebtStatus.RECEIVABLE -> stringResource(R.string.debt_direction_receivable)

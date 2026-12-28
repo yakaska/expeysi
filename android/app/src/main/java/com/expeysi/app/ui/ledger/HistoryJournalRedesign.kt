@@ -113,6 +113,7 @@ internal fun HistoryOperationRow(
     ui: HistoryOperationUi,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    debtEntry: DebtEventSummary? = null,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -189,17 +190,36 @@ internal fun HistoryOperationRow(
                 }
                 if (!stacked) {
                     Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp))
+                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp), debtEntry)
                 }
             }
-            if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp))
+            if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp), debtEntry)
         }
     }
 }
 
 @Composable
-private fun HistoryAmounts(ui: HistoryOperationUi, modifier: Modifier) {
+private fun HistoryAmounts(ui: HistoryOperationUi, modifier: Modifier, debtEntry: DebtEventSummary?) {
     Column(modifier, horizontalAlignment = Alignment.End) {
+        if (debtEntry != null) {
+            debtEntry.debtMovements.forEach { move ->
+                val direction = debtEventDirection(debtEntry.type, move.amountMinor)
+                Text(
+                    text = stringResource(historicalDebtLabel(direction)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FinanceAutoSizeMoneyText(
+                    text = debtAmount(move.amountMinor, move.currency),
+                    color = debtBalanceColor(direction),
+                    maxFontSize = 16.sp,
+                    minFontSize = 11.sp,
+                    textAlign = TextAlign.End,
+                    fillWidth = false,
+                )
+            }
+            return@Column
+        }
         ui.primaryAmount?.let { amount ->
             FinanceAutoSizeMoneyText(
                 text = amount,
@@ -282,6 +302,9 @@ internal fun HistoryDayCard(
                             categoryDrilldown = categoryDrilldown,
                         ),
                         onClick = { onOpen(entry.id) },
+                        debtEntry = entry.takeIf {
+                            !categoryOnly && it.accountMovements.isEmpty() && it.debtMovements.isNotEmpty()
+                        },
                     )
                 }
                 if (index != entries.lastIndex) {
@@ -381,7 +404,7 @@ private fun historyOperationUi(
             primary = amounts.firstOrNull()
             secondary = amounts.drop(1).takeIf { it.isNotEmpty() }?.joinToString(" · ")
         } else {
-            val amounts = entry.debtMovements.map { homeMoney(it.amountMinor, it.currency) }
+            val amounts = entry.debtMovements.map { debtAmount(it.amountMinor, it.currency) }
             primary = amounts.firstOrNull()
             secondary = amounts.drop(1).takeIf { it.isNotEmpty() }?.joinToString(" · ")
         }

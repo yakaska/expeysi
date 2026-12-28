@@ -34,8 +34,8 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.icons.CategoryIcon
-import com.expeysi.core.ledger.Direction
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.core.ledger.Direction
 import java.util.Locale
 import java.util.UUID
 

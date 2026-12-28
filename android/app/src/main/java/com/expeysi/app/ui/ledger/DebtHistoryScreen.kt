@@ -75,7 +75,7 @@ import com.expeysi.app.domain.PeriodBounds
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.history.rangeLabel
 import com.expeysi.app.ui.theme.ExpeysiSpacing
-import com.expeysi.app.ui.theme.LocalFinanceColors
+import com.expeysi.core.ledger.DebtSide
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -612,14 +612,7 @@ internal fun DebtHistoryEventRow(
     modifier: Modifier = Modifier,
     locale: Locale = Locale.getDefault(),
 ) {
-    val financeColors = LocalFinanceColors.current
-    val kindColor = when (item.kind) {
-        DebtHistoryEventKind.REPAYMENT -> financeColors.income
-        DebtHistoryEventKind.OFFSET -> MaterialTheme.colorScheme.primary
-        DebtHistoryEventKind.WRITE_OFF -> financeColors.expense
-        DebtHistoryEventKind.CREATION -> MaterialTheme.colorScheme.primary
-        DebtHistoryEventKind.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val kindColor = MaterialTheme.colorScheme.onSurfaceVariant
     val icon = when (item.kind) {
         DebtHistoryEventKind.CREATION -> Icons.Filled.Add
         DebtHistoryEventKind.REPAYMENT -> Icons.Filled.ArrowDownward
@@ -674,7 +667,7 @@ internal fun DebtHistoryEventRow(
         Column(modifier = amountsModifier, horizontalAlignment = Alignment.End) {
             item.totalAmountsByCurrency.forEach { amount ->
                 FinanceAutoSizeMoneyText(
-                    text = homeMoney(amount.amountMinor, amount.currency),
+                    text = debtAmount(amount.amountMinor, amount.currency),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxFontSize = 15.sp,
                     minFontSize = 8.sp,
@@ -764,8 +757,11 @@ private fun ClosedDebtHistoryRow(
     onClick: () -> Unit,
 ) {
     val dotSeparator = stringResource(R.string.common_dot_separator)
+    val receivable = item.debt.originalSide == DebtSide.RECEIVABLE
+    val originalColor = MaterialTheme.colorScheme.onSurface
     val meta = buildList {
         item.partyName?.let { add(it) }
+        add(stringResource(if (receivable) R.string.debt_history_was_receivable else R.string.debt_history_was_payable))
         add(item.currency)
         item.debt.title.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
     }.joinToString(dotSeparator)
@@ -776,7 +772,7 @@ private fun ClosedDebtHistoryRow(
     val originalText = item.originalAmountMinor?.let { originalMinor ->
         stringResource(
             R.string.debt_history_original_amount,
-            homeMoney(originalMinor, item.currency),
+            debtAmount(originalMinor, item.currency),
         )
     }
     val rowModifier = Modifier
@@ -833,7 +829,7 @@ private fun ClosedDebtHistoryRow(
                 Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
                 FinanceAutoSizeMoneyText(
                     text = originalText,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = originalColor,
                     maxFontSize = 15.sp,
                     minFontSize = 8.sp,
                     textAlign = TextAlign.End,
@@ -854,7 +850,7 @@ private fun ClosedDebtHistoryRow(
                 Spacer(Modifier.width(8.dp))
                 FinanceAutoSizeMoneyText(
                     text = originalText,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = originalColor,
                     maxFontSize = 15.sp,
                     minFontSize = 8.sp,
                     textAlign = TextAlign.End,

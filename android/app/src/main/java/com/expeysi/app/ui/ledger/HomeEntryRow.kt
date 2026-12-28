@@ -20,7 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
@@ -32,8 +35,8 @@ import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
-import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
@@ -207,7 +210,22 @@ internal fun HomeEntryRow(
                 }
             }
             if (!categoryOnly && entry.accountMovements.isEmpty()) {
-                entry.debtMovements.forEach { Text(homeMoney(it.amountMinor, it.currency), style = MaterialTheme.typography.titleMedium) }
+                val separator = stringResource(R.string.common_dot_separator)
+                val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                val amountColor = MaterialTheme.colorScheme.onSurface
+                entry.debtMovements.forEach { move ->
+                    val direction = debtEventDirection(entry.type, move.amountMinor)
+                    val label = stringResource(historicalDebtLabel(direction))
+                    val amount = debtAmount(move.amountMinor, move.currency)
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = labelColor)) { append(label) }
+                            append(separator)
+                            withStyle(SpanStyle(color = amountColor)) { append(amount) }
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
         }
     }

@@ -102,14 +102,11 @@ internal fun DebtCard(
                         Text(
                             text = debtSideLabel(debt.currentSide),
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (debt.currentSide == DebtSide.PAYABLE) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = formatMoney(kotlin.math.abs(debt.balanceMinor), debt.currency),
+                            text = debtAmount(debt.balanceMinor, debt.currency),
+                            color = debtBalanceColor(debt.balanceMinor),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -118,11 +115,7 @@ internal fun DebtCard(
             }
             if (!debt.closed) {
                 Text(
-                    text = stringResource(
-                        R.string.accounts_balance_row,
-                        formatMoney(debt.balanceMinor, debt.currency),
-                        debt.currency,
-                    ),
+                    text = debt.currency,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
