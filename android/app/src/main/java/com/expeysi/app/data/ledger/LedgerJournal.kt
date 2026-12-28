@@ -47,6 +47,7 @@ data class JournalFilter(
     val feedOnly: Boolean = false,
     val accounts: Set<UUID> = emptySet(),
     val categories: Set<UUID> = emptySet(),
+    val countOperations: Boolean = false,
 ) {
     init {
         require((first == null && last == null) || (first != null && last != null && !last.isBefore(first)))
@@ -74,6 +75,7 @@ data class JournalPage(
     val next: JournalCursor?,
     val activity: List<AccountActivity> = emptyList(),
     val counts: Map<CategoryKey, Int> = emptyMap(),
+    val operationCount: Int? = null,
 )
 
 internal fun LedgerDao.project(
@@ -169,6 +171,22 @@ internal suspend fun LedgerDatabase.journal(filter: JournalFilter, cursor: Journ
             direction,
             currency,
         )
+        val operationCount = if (countOperations && !feedOnly) {
+            dao.journalCount(
+                book,
+                start,
+                end,
+                accountList,
+                accountFilter,
+                categoryList,
+                categoryFilter,
+                transfers,
+                direction,
+                currency,
+            )
+        } else {
+            null
+        }
         // Шапка охватывает и записи за пределами видимой страницы того же дня.
         val days = entries.map { java.time.Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() }.distinct()
         JournalPage(
@@ -215,6 +233,7 @@ internal suspend fun LedgerDatabase.journal(filter: JournalFilter, cursor: Journ
             } else {
                 emptyMap()
             },
+            operationCount,
         )
     }
 }

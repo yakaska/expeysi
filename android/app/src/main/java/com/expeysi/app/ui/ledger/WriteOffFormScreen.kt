@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,9 +36,11 @@ import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.DebtSummary
-import com.expeysi.app.ui.common.SaveButton
+import com.expeysi.app.ui.common.CurrencyLabels
+import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.CategoryRole
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.LedgerMoney
@@ -56,6 +58,7 @@ fun WriteOffFormScreen(
     onClearError: () -> Unit,
     onSave: (amount: LedgerMoney, categoryId: UUID, date: java.time.LocalDateTime, note: String) -> Unit,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     val balance = debt.balanceMinor
     val expense = balance > 0L
     val direction = if (expense) Direction.EXPENSE else Direction.INCOME
@@ -171,14 +174,11 @@ fun WriteOffFormScreen(
             )
         },
         bottomBar = {
-            SaveButton(
+            FormSaveBar(
+                busy = busy,
                 enabled = !busy && eligibleCategories.isNotEmpty(),
                 onClick = ::save,
                 onDisabledClick = { if (localError == null) save() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .padding(16.dp),
             )
         },
     ) { innerPadding ->
@@ -189,7 +189,7 @@ fun WriteOffFormScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Text(
@@ -198,7 +198,7 @@ fun WriteOffFormScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = stringResource(R.string.accounts_balance_row, formatMoney(balance, debt.currency), debt.currency),
+                text = MoneyText.money(balance, debt.currency, locale),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (expense) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
@@ -209,13 +209,13 @@ fun WriteOffFormScreen(
                     clearErrors()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.add_amount_label, debt.currency)) },
+                label = { Text(stringResource(R.string.add_amount_label, CurrencyLabels.symbolOrCode(debt.currency))) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             )
             if (after != null) {
                 Text(
-                    text = stringResource(R.string.writeoff_after, formatMoney(after, debt.currency)),
+                    text = stringResource(R.string.writeoff_after, MoneyText.money(after, debt.currency, locale)),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }

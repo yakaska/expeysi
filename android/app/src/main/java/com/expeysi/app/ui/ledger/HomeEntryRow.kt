@@ -33,6 +33,7 @@ import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.theme.LocalFinanceColors
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.EventType
@@ -59,7 +60,7 @@ internal fun ledgerDayNetText(totals: List<CategoryTotal>): String? {
     if (codes.isEmpty()) return null
     return codes.joinToString(" · ") { code ->
         val value = (amounts[Direction.INCOME to code] ?: 0L) - (amounts[Direction.EXPENSE to code] ?: 0L)
-        homeMoney(value, code)
+        if (value > 0L) "+" + homeMoney(value, code) else homeMoney(value, code)
     }
 }
 
@@ -67,10 +68,7 @@ internal fun ledgerDayNetText(totals: List<CategoryTotal>): String? {
 internal fun LedgerDayHeader(date: LocalDate, totals: List<CategoryTotal>) {
     val label = ledgerDayLabel(date, LocalDate.now())
     val net = ledgerDayNetText(totals)
-    DayGroupHeader(
-        if (net == null) label else stringResource(R.string.common_day_header_total, label, net),
-        Modifier.padding(vertical = 8.dp),
-    )
+    DayGroupHeader(dateLabel = label, amountLabel = net, modifier = Modifier.padding(vertical = 8.dp))
 }
 
 /**
@@ -148,7 +146,7 @@ internal fun HomeEntryRow(
                 category?.colorKey ?: accounts.firstOrNull()?.colorKey.orEmpty(),
             )
         }
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+        Column(Modifier.weight(1f).padding(start = ExpeysiSpacing.TextGap, end = ExpeysiSpacing.InnerGap)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             // Комиссии показываем и в разрезе категории: строка выглядит одинаково на всех экранах.

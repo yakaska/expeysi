@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.ui.common.EntityPreview
-import com.expeysi.app.ui.common.SaveButton
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -45,6 +43,7 @@ import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.ColorGrid
 import com.expeysi.app.ui.icons.IconCatalog
 import com.expeysi.app.ui.icons.IconGrid
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.Direction
 
 private const val DEFAULT_CATEGORY_ICON = "category"
@@ -130,7 +129,8 @@ fun CategoryFormScreen(
             )
         },
         bottomBar = {
-            SaveButton(
+            FormSaveBar(
+                busy = busy,
                 enabled = name.isNotBlank() && !busy,
                 onClick = {
                     if (name.isBlank()) {
@@ -142,11 +142,7 @@ fun CategoryFormScreen(
                     }
                 },
                 onDisabledClick = { if (name.isBlank()) showNameError = true },
-                textRes = if (editing) R.string.common_save else R.string.category_create_action,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .padding(16.dp),
+                buttonText = stringResource(if (editing) R.string.common_save else R.string.category_create_action),
             )
         },
     ) { innerPadding ->
@@ -156,7 +152,7 @@ fun CategoryFormScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             if (busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

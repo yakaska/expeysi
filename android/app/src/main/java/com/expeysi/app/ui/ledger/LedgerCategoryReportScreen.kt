@@ -1,12 +1,13 @@
 package com.expeysi.app.ui.ledger
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -33,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +59,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryTotal
 import com.expeysi.app.data.ledger.JournalFilter
+import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.data.ledger.amounts
 import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.domain.ComparisonPeriods
@@ -85,8 +90,6 @@ private val fullMonthNoYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPa
 private val shortMonthFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 private val shortMonthYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 
-private enum class PreviousMode { PREVIOUS, YEAR_AGO, CUSTOM }
-
 private data class CategoryComparisonRow(
     val categoryId: UUID,
     val direction: Direction,
@@ -96,10 +99,9 @@ private data class CategoryComparisonRow(
 )
 
 /**
- * Сравнение категорий с выбранным прошлым периодом. Текущий период листается
- * чипами пресетов и стрелками; незавершённый период идёт с начала по сегодня.
- * Прошлый период по умолчанию — равный отрезок предыдущего месяца; его можно
- * переключить на «Год назад» или выбрать вручную.
+ * Отчёт сравнения категорий с выбранным прошлым периодом. Обычный режим
+ * листает текущий период и открывает операции категории. Режим выбора и
+ * экран «Выбранные категории» — продолжения того же состояния [flow].
  */
 @Composable
 internal fun LedgerCategoryReportScreen(
@@ -108,98 +110,114 @@ internal fun LedgerCategoryReportScreen(
     load: JournalLoader,
     currency: String,
     onOpenCategory: (CategoryOperationsRequest) -> Unit,
+    onEditOperation: ((UUID) -> Unit)?,
     onCurrency: (String) -> Unit,
     onRetry: () -> Unit,
+    flow: CategoryReportFlowState,
+    onFlowChange: (CategoryReportFlowState) -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val initialCurrent = remember(bookId) {
-        ComparisonPeriods.periodFor(HistoryPeriod.MONTH, today, today)
-            ?: error("Месячный период не рассчитан")
+    val comparisonList = rememberLazyListState()
+    val selectionList = rememberLazyListState()
+    val resultList = rememberLazyListState()
+    val currentFilter = remember(bookId, flow.currentFirst, flow.currentLast, currency) {
+        JournalFilter(
+            book = bookId,
+            first = flow.currentFirst,
+            last = flow.currentLast,
+            currency = currency,
+            summaryOnly = true,
+        )
     }
-    val initialPrevious = remember(bookId) {
-        ComparisonPeriods.previous(initialCurrent.first, initialCurrent.last, HistoryPeriod.MONTH)
-            ?: initialCurrent
+    val currentPage by remember(currentFilter) { load(currentFilter, null) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val selectionListKey = "${flow.listFilter.name}|${flow.query}"
+    var handledSelectionEpoch by rememberSaveable(bookId) { mutableStateOf(-1) }
+    var handledSelectionListKey by rememberSaveable(bookId) { mutableStateOf("") }
+    LaunchedEffect(flow.mode, flow.selectionEpoch, selectionListKey) {
+        if (flow.mode == CategoryReportMode.SELECTION &&
+            (handledSelectionEpoch != flow.selectionEpoch || handledSelectionListKey != selectionListKey)
+        ) {
+            handledSelectionEpoch = flow.selectionEpoch
+            handledSelectionListKey = selectionListKey
+            selectionList.scrollToItem(0)
+        }
     }
-    var currentPresetName by rememberSaveable(bookId) { mutableStateOf(HistoryPeriod.MONTH.name) }
-    var currentFirst by rememberSaveable(bookId) { mutableStateOf<LocalDate?>(initialCurrent.first) }
-    var currentLast by rememberSaveable(bookId) { mutableStateOf<LocalDate?>(initialCurrent.last) }
-    var previousModeName by rememberSaveable(bookId) { mutableStateOf(PreviousMode.PREVIOUS.name) }
-    var compareFirst by rememberSaveable(bookId) { mutableStateOf<LocalDate?>(initialPrevious.first) }
-    var compareLast by rememberSaveable(bookId) { mutableStateOf<LocalDate?>(initialPrevious.last) }
+    when (flow.mode) {
+        CategoryReportMode.REPORT -> {
+            val compareFilter = remember(bookId, flow.compareFirst, flow.compareLast, currency) {
+                JournalFilter(
+                    book = bookId,
+                    first = flow.compareFirst,
+                    last = flow.compareLast,
+                    currency = currency,
+                    summaryOnly = true,
+                )
+            }
+            val comparePage by remember(compareFilter) { load(compareFilter, null) }
+                .collectAsStateWithLifecycle(initialValue = null)
+            CategoryComparisonReport(
+                flow = flow,
+                catalog = catalog,
+                currency = currency,
+                today = today,
+                currentPage = currentPage,
+                comparePage = comparePage,
+                listState = comparisonList,
+                onOpenCategory = onOpenCategory,
+                onCurrency = onCurrency,
+                onRetry = onRetry,
+                onFlowChange = onFlowChange,
+            )
+        }
+        CategoryReportMode.SELECTION -> CategoryReportSelectionContent(
+            flow = flow,
+            catalog = catalog,
+            currency = currency,
+            totals = currentPage?.totals.orEmpty(),
+            listState = selectionList,
+            onFlowChange = onFlowChange,
+        )
+        CategoryReportMode.RESULT -> SelectedCategoriesResultContent(
+            bookId = bookId,
+            flow = flow,
+            catalog = catalog,
+            load = load,
+            currency = currency,
+            listState = resultList,
+            onCurrency = onCurrency,
+            onRetry = onRetry,
+            onEditOperation = onEditOperation,
+            onFlowChange = onFlowChange,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CategoryComparisonReport(
+    flow: CategoryReportFlowState,
+    catalog: BookCatalog,
+    currency: String,
+    today: LocalDate,
+    currentPage: JournalPage?,
+    comparePage: JournalPage?,
+    listState: LazyListState,
+    onOpenCategory: (CategoryOperationsRequest) -> Unit,
+    onCurrency: (String) -> Unit,
+    onRetry: () -> Unit,
+    onFlowChange: (CategoryReportFlowState) -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val currentPreset = flow.presetOrNull
+    val currentFirst = flow.currentFirst
+    val currentLast = flow.currentLast
+    val compareFirst = flow.compareFirst
+    val compareLast = flow.compareLast
+    val previousMode = flow.previousMode
     var periodSheetOpen by remember { mutableStateOf(false) }
     var previousDatePickerOpen by remember { mutableStateOf(false) }
-
-    val currentPreset = currentPresetName.takeIf { it.isNotBlank() }?.let {
-        runCatching { HistoryPeriod.valueOf(it) }.getOrNull()
-    }
-    val previousMode = runCatching { PreviousMode.valueOf(previousModeName) }.getOrDefault(PreviousMode.PREVIOUS)
-
-    fun updatePreviousForCurrent(preset: HistoryPeriod?, first: LocalDate?, last: LocalDate?) {
-        when (previousMode) {
-            PreviousMode.PREVIOUS -> {
-                val previous = ComparisonPeriods.previous(first, last, preset)
-                compareFirst = previous?.first
-                compareLast = previous?.last
-            }
-            PreviousMode.YEAR_AGO -> {
-                val previous = ComparisonPeriods.yearAgo(first, last)
-                compareFirst = previous?.first
-                compareLast = previous?.last
-            }
-            PreviousMode.CUSTOM -> Unit
-        }
-    }
-
-    fun selectCurrentPreset(preset: HistoryPeriod) {
-        currentPresetName = preset.name
-        val period = ComparisonPeriods.periodFor(preset, today, today)
-        currentFirst = period?.first
-        currentLast = period?.last
-        updatePreviousForCurrent(preset, period?.first, period?.last)
-    }
-
-    fun selectCurrentCustom(start: LocalDate, end: LocalDate) {
-        currentPresetName = ""
-        currentFirst = start
-        currentLast = end
-        updatePreviousForCurrent(null, start, end)
-    }
-
-    fun navigateCurrent(step: Int) {
-        val preset = currentPreset ?: return
-        val first = currentFirst ?: return
-        val period = ComparisonPeriods.shiftPeriod(preset, first, step, today) ?: return
-        currentFirst = period.first
-        currentLast = period.last
-        updatePreviousForCurrent(preset, period.first, period.last)
-    }
-
-    fun choosePreviousMode(mode: PreviousMode) {
-        previousModeName = mode.name
-        when (mode) {
-            PreviousMode.PREVIOUS -> {
-                val previous = ComparisonPeriods.previous(currentFirst, currentLast, currentPreset)
-                compareFirst = previous?.first
-                compareLast = previous?.last
-            }
-            PreviousMode.YEAR_AGO -> {
-                val previous = ComparisonPeriods.yearAgo(currentFirst, currentLast)
-                compareFirst = previous?.first
-                compareLast = previous?.last
-            }
-            PreviousMode.CUSTOM -> Unit
-        }
-    }
-
-    val currentFilter = remember(bookId, currentFirst, currentLast, currency) {
-        JournalFilter(book = bookId, first = currentFirst, last = currentLast, currency = currency)
-    }
-    val compareFilter = remember(bookId, compareFirst, compareLast, currency) {
-        JournalFilter(book = bookId, first = compareFirst, last = compareLast, currency = currency)
-    }
-    val currentPage by remember(currentFilter) { load(currentFilter, null) }.collectAsStateWithLifecycle(initialValue = null)
-    val comparePage by remember(compareFilter) { load(compareFilter, null) }.collectAsStateWithLifecycle(initialValue = null)
     val loaded = currentPage != null && comparePage != null
     val rows = remember(currentPage, comparePage, catalog.categories) {
         val cur = currentPage
@@ -231,49 +249,51 @@ internal fun LedgerCategoryReportScreen(
             initialEnd = compareLast,
             onConfirm = { start, end ->
                 previousDatePickerOpen = false
-                previousModeName = PreviousMode.CUSTOM.name
-                compareFirst = start
-                compareLast = end
+                onFlowChange(
+                    flow.copy(
+                        previousMode = CategoryReportPreviousMode.CUSTOM,
+                        compareFirst = start,
+                        compareLast = end,
+                    ),
+                )
             },
             onDismiss = { previousDatePickerOpen = false },
         )
     }
     if (periodSheetOpen) {
-        val start = currentFirst
-        val end = currentLast
         PeriodPickerSheet(
             period = currentPreset ?: HistoryPeriod.ALL,
-            customRange = if (currentPreset == null && start != null && end != null) {
-                DateRangeFilter.ofDays(start, end, zone)
+            customRange = if (currentPreset == null && currentFirst != null && currentLast != null) {
+                DateRangeFilter.ofDays(currentFirst, currentLast, zone)
             } else {
                 null
             },
-            initialStart = start,
-            initialEnd = end,
-            onPeriodSelected = ::selectCurrentPreset,
-            onRangeSelected = ::selectCurrentCustom,
+            initialStart = currentFirst,
+            initialEnd = currentLast,
+            onPeriodSelected = { preset -> onFlowChange(flow.selectReportPreset(preset, today)) },
+            onRangeSelected = { start, end -> onFlowChange(flow.selectReportRange(start, end)) },
             onDismiss = { periodSheetOpen = false },
         ) {
             SelectionSectionTitle(stringResource(R.string.categoryreport_compare_with))
             SelectionRow(
                 label = stringResource(R.string.categoryreport_previous_option),
-                selected = previousMode == PreviousMode.PREVIOUS,
+                selected = previousMode == CategoryReportPreviousMode.PREVIOUS,
                 onClick = {
                     periodSheetOpen = false
-                    choosePreviousMode(PreviousMode.PREVIOUS)
+                    onFlowChange(flow.chooseReportPreviousMode(CategoryReportPreviousMode.PREVIOUS))
                 },
             )
             SelectionRow(
                 label = stringResource(R.string.categoryreport_year_ago),
-                selected = previousMode == PreviousMode.YEAR_AGO,
+                selected = previousMode == CategoryReportPreviousMode.YEAR_AGO,
                 onClick = {
                     periodSheetOpen = false
-                    choosePreviousMode(PreviousMode.YEAR_AGO)
+                    onFlowChange(flow.chooseReportPreviousMode(CategoryReportPreviousMode.YEAR_AGO))
                 },
             )
             SelectionRow(
                 label = stringResource(R.string.categoryreport_choose_dates),
-                selected = previousMode == PreviousMode.CUSTOM,
+                selected = previousMode == CategoryReportPreviousMode.CUSTOM,
                 onClick = {
                     periodSheetOpen = false
                     previousDatePickerOpen = true
@@ -288,8 +308,8 @@ internal fun LedgerCategoryReportScreen(
             previousText = previousRangeText,
             showArrows = showArrows,
             canGoForward = canGoForward,
-            onBack = { navigateCurrent(-1) },
-            onForward = { navigateCurrent(1) },
+            onBack = { onFlowChange(flow.shiftReportPeriod(-1, today)) },
+            onForward = { onFlowChange(flow.shiftReportPeriod(1, today)) },
             onClick = { periodSheetOpen = true },
         )
         when {
@@ -302,10 +322,11 @@ internal fun LedgerCategoryReportScreen(
             else -> {
                 val cur = requireNotNull(currentPage)
                 val prev = requireNotNull(comparePage)
-                val previousHasOperations = prev.entries.isNotEmpty()
+                val previousHasOperations = prev.totals.isNotEmpty()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 32.dp),
+                    contentPadding = ledgerListPadding(),
                 ) {
                     item(key = "summary") {
                         ComparisonSummary(
@@ -366,6 +387,12 @@ internal fun LedgerCategoryReportScreen(
                                                     account = null,
                                                 ),
                                             )
+                                        }
+                                    },
+                                    onLongClick = {
+                                        val category = catalog.categories.firstOrNull { it.id == row.categoryId }
+                                        if (category != null) {
+                                            onFlowChange(flow.enterSelection(row.categoryId))
                                         }
                                     },
                                 )
@@ -858,7 +885,7 @@ private fun differenceColor(direction: Direction, difference: Long): Color {
 }
 
 /** Подпись диапазона: «1–23 декабря», «1 дек 2025 – 15 янв 2026». Год — только не текущий. */
-private fun rangeLabel(first: LocalDate?, last: LocalDate?, currentYear: Int): String? {
+internal fun rangeLabel(first: LocalDate?, last: LocalDate?, currentYear: Int): String? {
     if (first == null || last == null) return null
     val sameYear = first.year == last.year
     val sameMonth = sameYear && first.month == last.month
@@ -878,6 +905,7 @@ private fun rangeLabel(first: LocalDate?, last: LocalDate?, currentYear: Int): S
 private fun shortDatePart(date: LocalDate, includeYear: Boolean): String = (if (includeYear) date.format(shortMonthYearFormatter) else date.format(shortMonthFormatter))
     .replace(".", "")
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ComparisonCategoryRow(
     row: CategoryComparisonRow,
@@ -887,6 +915,7 @@ private fun ComparisonCategoryRow(
     sharePercentHundredths: Int,
     showPrevious: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val category = catalog.categories.firstOrNull { it.id == row.categoryId }
     val color = CategoryPalette.color(category?.colorKey.orEmpty())
@@ -897,7 +926,13 @@ private fun ComparisonCategoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (clickable) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1079,7 +1114,7 @@ private fun signedNumber(amountMinor: Long, currency: String): String = when {
     else -> MoneyText.number(0L, currency)
 }
 
-private fun signedMoney(amountMinor: Long, currency: String): String = when {
+internal fun signedMoney(amountMinor: Long, currency: String): String = when {
     amountMinor > 0L -> "+" + MoneyText.money(amountMinor, currency)
     else -> MoneyText.money(amountMinor, currency)
 }

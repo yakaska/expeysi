@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -69,6 +70,7 @@ internal fun BookTopBar(
     currencies: List<String> = emptyList(),
     onCurrency: (String) -> Unit = {},
     onCounterparties: (() -> Unit)? = null,
+    onSelectCategories: (() -> Unit)? = null,
 ) {
     var focusOnOpen by remember { mutableStateOf(false) }
     TopAppBar(
@@ -165,6 +167,14 @@ internal fun BookTopBar(
                         Icon(
                             Icons.Outlined.People,
                             contentDescription = stringResource(R.string.debts_open_counterparties_cd),
+                        )
+                    }
+                }
+                if (onSelectCategories != null) {
+                    IconButton(onClick = onSelectCategories) {
+                        Icon(
+                            Icons.Filled.Checklist,
+                            contentDescription = stringResource(R.string.categoryreport_select_categories_cd),
                         )
                     }
                 }

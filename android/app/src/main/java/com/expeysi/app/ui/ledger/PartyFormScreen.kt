@@ -42,6 +42,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.PartySummary
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 
 internal const val PARTY_TYPE_PERSON = "PERSON"
 internal const val PARTY_TYPE_ORGANIZATION = "ORGANIZATION"
@@ -124,9 +125,8 @@ fun PartyFormScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .padding(bottom = SaveBarScrollPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 listOf(PARTY_TYPE_PERSON, PARTY_TYPE_ORGANIZATION).forEachIndexed { index, option ->

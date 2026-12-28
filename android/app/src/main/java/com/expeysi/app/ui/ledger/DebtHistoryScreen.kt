@@ -6,7 +6,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -270,7 +269,7 @@ internal fun DebtHistoryScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            contentPadding = ledgerListPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "debt_history_mode") {
@@ -461,7 +460,7 @@ private fun DebtHistoryPartySheetContent(
         Text(
             text = stringResource(R.string.debts_filter_counterparty),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal, vertical = 12.dp),
         )
         DebtHistoryPartyChoiceRow(
             label = stringResource(R.string.debts_filter_all_counterparties),

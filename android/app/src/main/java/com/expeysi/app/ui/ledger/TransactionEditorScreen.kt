@@ -75,6 +75,7 @@ import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.theme.ExpeysiMotion
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.AllocationRole
 import com.expeysi.core.ledger.Direction
@@ -1250,9 +1251,8 @@ fun TransactionEditorScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .padding(bottom = SaveBarScrollPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 listOf(EventType.EXPENSE, EventType.INCOME, EventType.TRANSFER).forEachIndexed { index, modeItem ->

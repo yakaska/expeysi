@@ -96,8 +96,6 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-internal val SaveBarScrollPadding = 96.dp
-
 private val editorDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val editorTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val DarkFieldBorder = Color(0xFFB5B5BA)
@@ -471,7 +469,7 @@ internal fun FormSaveBar(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
         ) {
             if (summary != null) {
                 summary()

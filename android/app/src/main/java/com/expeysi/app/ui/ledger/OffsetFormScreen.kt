@@ -50,6 +50,7 @@ import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.home.DebtInitialsCircle
 import com.expeysi.app.ui.home.HomeDebts
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.Exchange
 import com.expeysi.core.ledger.LedgerMoney
@@ -498,9 +499,8 @@ fun OffsetFormScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .padding(bottom = SaveBarScrollPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             Text(
                 text = stringResource(R.string.offset_hint),

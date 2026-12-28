@@ -283,7 +283,7 @@ internal fun DebtsScreen(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = ledgerListPadding(bottom = 128.dp),
     ) {
         item(key = "debt_summary") {
             DebtSummaryCard(
@@ -2113,7 +2113,7 @@ private fun DebtFiltersSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 4.dp, top = 4.dp),
+                    .padding(start = ExpeysiSpacing.ScreenHorizontal, end = 4.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -2141,7 +2141,7 @@ private fun DebtFiltersSheet(
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 item(key = "filter_toggles") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal)) {
                         FilterToggleRow(
                             label = stringResource(R.string.debts_filter_mutual),
                             checked = filter.mutualOnly,
@@ -2171,13 +2171,13 @@ private fun DebtFiltersSheet(
                             text = stringResource(R.string.debts_filter_currency),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = ExpeysiSpacing.ScreenHorizontal, vertical = 4.dp),
                         )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp, vertical = 4.dp),
+                                .padding(horizontal = ExpeysiSpacing.ScreenHorizontal, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             FinancialFilterChip(
@@ -2201,7 +2201,7 @@ private fun DebtFiltersSheet(
                         text = stringResource(R.string.debts_filter_counterparty),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = ExpeysiSpacing.ScreenHorizontal, end = ExpeysiSpacing.ScreenHorizontal, top = 8.dp, bottom = 4.dp),
                     )
                 }
                 item(key = "filter_counterparty_all") {
@@ -2266,7 +2266,7 @@ private fun FilterChoiceRow(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .padding(horizontal = 20.dp, vertical = 2.dp),
+            .padding(horizontal = ExpeysiSpacing.ScreenHorizontal, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

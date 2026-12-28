@@ -8,6 +8,10 @@ import androidx.compose.ui.unit.dp
  * самостоятельными блоками — 16dp, внутри блока — 8dp, низ списка — 24dp.
  */
 object ExpeysiSpacing {
+    val ScreenTop = 8.dp
+    val CardGap = 12.dp
+    val FieldGap = 12.dp
+
     /** Нулевой зазор, например у последнего элемента группы. */
     val None = 0.dp
 

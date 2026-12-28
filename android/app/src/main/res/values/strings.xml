@@ -373,6 +373,29 @@
 <string name="categoryreport_table_was">was</string>
 <string name="categoryreport_table_diff">difference</string>
     <string name="categoryreport_edit_categories_cd">Edit categories</string>
+    <string name="categoryreport_select_categories_cd">Select categories</string>
+    <plurals name="categoryreport_selected_count">
+        <item quantity="one">%1$d category selected</item>
+        <item quantity="other">%1$d categories selected</item>
+    </plurals>
+    <string name="categoryreport_reset_selection">Reset selection</string>
+    <string name="categoryreport_filter_all">All</string>
+    <string name="categoryreport_search_categories">Search categories</string>
+    <string name="categoryreport_no_categories">No categories</string>
+    <string name="categoryreport_selected_title">Selected categories</string>
+    <string name="categoryreport_add_categories">Add categories</string>
+    <string name="categoryreport_distribution_title">Distribution by category</string>
+    <plurals name="categoryreport_legend_more">
+        <item quantity="one">%1$d more category</item>
+        <item quantity="other">%1$d more categories</item>
+    </plurals>
+    <string name="categoryreport_show_all_selected_cd">Show all selected categories</string>
+    <string name="categoryreport_remove_category_cd">Remove category %1$s</string>
+    <string name="categoryreport_expenses_for_period">Expenses for the period</string>
+    <string name="categoryreport_income_for_period">Income for the period</string>
+    <string name="categoryreport_net_for_period">Net for the period</string>
+    <string name="categoryreport_empty_currency">No transactions in %1$s for the selected period</string>
+    <string name="categoryreport_change_currency">Change currency</string>
     <plurals name="common_operations">
         <item quantity="one">%1$d operation</item>
         <item quantity="other">%1$d operations</item>

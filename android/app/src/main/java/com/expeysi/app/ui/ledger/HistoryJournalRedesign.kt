@@ -68,6 +68,7 @@ import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.CategoryShares
 import com.expeysi.app.ui.common.ContentLoadingIndicator
+import com.expeysi.app.ui.common.DayGroupHeader
 import com.expeysi.app.ui.home.DashboardCardShape
 import com.expeysi.app.ui.home.HomeCard
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -246,35 +247,11 @@ internal fun HistoryDayHeader(
     totalText: String?,
     modifier: Modifier = Modifier,
 ) {
-    val label = ledgerDayLabel(date, LocalDate.now())
-    val scale = LocalDensity.current.fontScale
-    val amount: @Composable () -> Unit = {
-        if (totalText != null) {
-            FinanceAutoSizeMoneyText(
-                text = totalText,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 16.sp,
-                minFontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.End,
-                fillWidth = false,
-                lineHeightRatio = 20f / 16f,
-            )
-        }
-    }
-    val style = MaterialTheme.typography.titleMedium
-    if (scale > 1.3f || totalText.orEmpty().length * scale > 15) {
-        Column(modifier.fillMaxWidth()) {
-            Text(label, style = style)
-            Box(Modifier.align(Alignment.End)) { amount() }
-        }
-    } else {
-        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-            amount()
-        }
-    }
+    DayGroupHeader(
+        dateLabel = ledgerDayLabel(date, LocalDate.now()),
+        amountLabel = totalText,
+        modifier = modifier,
+    )
 }
 
 /** Одна общая карточка для операций календарного дня. */
@@ -728,7 +705,7 @@ internal fun HistoryCategoriesContent(
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ExpeysiSpacing.CompactGap, bottom = 24.dp),
+        contentPadding = ledgerListPadding(),
     ) {
         if (rows.isEmpty()) {
             item(key = "empty") {
@@ -824,7 +801,7 @@ internal fun HistoryAccountsContent(
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ExpeysiSpacing.CompactGap, bottom = 24.dp),
+        contentPadding = ledgerListPadding(),
     ) {
         if (rows.isEmpty()) {
             item(key = "empty") {

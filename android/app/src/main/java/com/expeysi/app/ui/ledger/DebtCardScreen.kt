@@ -79,6 +79,7 @@ import com.expeysi.app.ui.home.HomeCardDivider
 import com.expeysi.app.ui.home.HomeListRow
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.core.ledger.DebtSide
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -188,8 +189,8 @@ fun DebtCardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ledgerListPadding(),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
         ) {
             if (busy) {
                 item(key = "busy") {
@@ -294,7 +295,7 @@ private fun DebtSummaryCard(
     val hasMeta = openingLine != null || dueLine != null || note != null || model.originalDirectionDiffers
 
     HomeCard(
-        contentPadding = PaddingValues(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(ExpeysiSpacing.CardPadding),
     ) {
         HomeListRow(
             onClick = if (party != null) onOpenCounterparty else null,
@@ -652,7 +653,7 @@ private fun DebtHistoryCard(
         return
     }
     HomeCard(
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
+        contentPadding = PaddingValues(start = ExpeysiSpacing.CardPadding, end = ExpeysiSpacing.CardPadding, top = 2.dp, bottom = 2.dp),
     ) {
         entries.forEachIndexed { index, entry ->
             if (index > 0) HomeCardDivider()

@@ -3,7 +3,6 @@ package com.expeysi.app.ui.ledger
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,6 +49,7 @@ import com.expeysi.app.ui.home.HomeTotal
 import com.expeysi.app.ui.motion.LocalMotionContentActive
 import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.Direction
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -134,9 +134,8 @@ internal fun BookHome(
         LazyColumn(
             state = list,
             modifier = Modifier.widthIn(max = 600.dp).fillMaxSize(),
-            // Нижний отступ больше FAB с запасом: последняя строка не уходит под кнопку.
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = ledgerListPadding(bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
         ) {
             item("balances") {
                 BalanceHero(
@@ -158,18 +157,13 @@ internal fun BookHome(
                     selectedCurrency = effectiveDebtCurrency,
                     onSelectCurrency = onDebtCurrency,
                     onOpenDebts = onDebts,
-                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             if (code != null) {
                 item("summary") {
                     val page = summary
                     if (page == null) {
-                        ContentLoadingIndicator(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                        )
+                        ContentLoadingIndicator(Modifier.fillMaxWidth())
                     } else {
                         HomeStatistics(
                             page = page,
@@ -179,7 +173,6 @@ internal fun BookHome(
                             onPeriod = onPeriod,
                             onSummary = onSummary,
                             onAnalysis = onAnalysis,
-                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
@@ -211,9 +204,12 @@ internal fun BookHome(
                             entry,
                             catalog,
                             click,
-                            modifier = motionAnimateItem(itemsReady),
+                            modifier = motionAnimateItem(itemsReady).padding(horizontal = ExpeysiSpacing.CardPadding),
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = ExpeysiSpacing.CardPadding + 52.dp, end = ExpeysiSpacing.CardPadding),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
                     }
                 }
                 if (next != null) {

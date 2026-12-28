@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -328,8 +327,8 @@ internal fun CounterpartyDebtsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ledgerListPadding(),
+            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
         ) {
             item(key = "counterparty_profile") {
                 CounterpartyProfileHeader(party = party, summary = summary, locale = locale)
@@ -1304,7 +1303,7 @@ internal fun CounterpartyRepaySheetContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = ExpeysiSpacing.ScreenHorizontal)
             .padding(bottom = 24.dp),
     ) {
         Text(

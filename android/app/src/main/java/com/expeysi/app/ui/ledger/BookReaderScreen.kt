@@ -80,6 +80,8 @@ import com.expeysi.app.ui.motion.fadeThrough
 import com.expeysi.core.ledger.Direction
 import com.expeysi.core.ledger.LedgerMoney
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 private const val TAB_HISTORY_SEPARATOR = "|"
@@ -149,6 +151,10 @@ internal fun BookReaderScreen(
     val missing = book == null && !inTrash
     val readOnly = book?.archived == true
     var tab by rememberSaveable(bookId) { mutableStateOf(HomeDestination.HOME) }
+    val zone = remember { ZoneId.systemDefault() }
+    var categoryFlow by rememberSaveable(bookId, stateSaver = CategoryReportFlowSaver) {
+        mutableStateOf(initialCategoryReportFlow(bookId, LocalDate.now(zone)))
+    }
     var account by rememberSaveable(bookId) { mutableStateOf<UUID?>(null) }
     var category by rememberSaveable(bookId) { mutableStateOf<UUID?>(null) }
     var period by rememberSaveable(bookId) { mutableIntStateOf(0) }
@@ -252,6 +258,17 @@ internal fun BookReaderScreen(
         ?: catalog.currencies.firstOrNull().orEmpty()
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !home && drawer.isClosed) { goBackTab() }
+    BackHandler(
+        enabled = tab == HomeDestination.COMPARISON &&
+            drawer.isClosed &&
+            categoryFlow.mode != CategoryReportMode.REPORT,
+    ) {
+        categoryFlow = when (categoryFlow.mode) {
+            CategoryReportMode.RESULT -> categoryFlow.backFromResult()
+            CategoryReportMode.SELECTION -> categoryFlow.exitSelection()
+            CategoryReportMode.REPORT -> categoryFlow
+        }
+    }
     val moreContent: (@Composable () -> Unit)?
     if (historyRoot && moreOpen) {
         moreContent = {
@@ -426,67 +443,88 @@ internal fun BookReaderScreen(
                         historyRoot -> stringResource(historyMode.title)
                         else -> stringResource(tab.title)
                     }
-                    BookTopBar(
-                        title = topTitle,
-                        home = home,
-                        titleEmphasis = tab == HomeDestination.HISTORY,
-                        onMenu = { scope.launch { drawer.open() } },
-                        onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
-                        onBooks = { books = true },
-                        onHistory = { navigate(HomeDestination.HISTORY) },
-                        onMore = if (historyRoot || (!home && tab == HomeDestination.DEBTS)) ({ moreOpen = true }) else null,
-                        moreContent = moreContent,
-                        searchActive = tab == HomeDestination.HISTORY && historySearchActive,
-                        searchQuery = historySearchQuery,
-                        searchCount = filterCount,
-                        onTune = {
-                            focus.clearFocus()
-                            filtersOpen = !filtersOpen
-                        },
-                        onSearchQueryChange = if (historyMode == HistoryView.OPERATIONS) {
-                            { query ->
-                                historySearchQuery = query
-                                if (query.isNotEmpty()) filtersOpen = false
-                            }
-                        } else {
-                            null
-                        },
-                        onSearchOpen = if (historyRoot && !historySearchActive) {
-                            {
-                                historySearchActive = true
-                                filtersOpen = true
-                            }
-                        } else {
-                            null
-                        },
-                        onSearchClose = if (historyRoot && historySearchActive) ::closeSearch else null,
-                        currencyCode = when {
-                            catalog.currencies.size <= 1 -> null
-                            tab == HomeDestination.TRANSFERS -> transfersCurrencyCode
-                            else -> null
-                        },
-                        currencies = if (
-                            catalog.currencies.size > 1 &&
-                            tab == HomeDestination.TRANSFERS
-                        ) {
-                            catalog.currencies
-                        } else {
-                            emptyList()
-                        },
-                        onCurrency = { code ->
-                            when (tab) {
-                                HomeDestination.TRANSFERS -> {
-                                    if (code != transfersCurrencyCode) onCurrency(code)
+                    when {
+                        tab == HomeDestination.COMPARISON && categoryFlow.mode == CategoryReportMode.SELECTION -> {
+                            CategorySelectionTopBar(
+                                selectedCount = categoryFlow.selectedCategoryIds.size,
+                                onClose = { categoryFlow = categoryFlow.exitSelection() },
+                                onReset = { categoryFlow = categoryFlow.clearSelection() },
+                            )
+                        }
+                        tab == HomeDestination.COMPARISON && categoryFlow.mode == CategoryReportMode.RESULT -> {
+                            CategoryResultTopBar(onBack = { categoryFlow = categoryFlow.backFromResult() })
+                        }
+                        else -> BookTopBar(
+                            title = topTitle,
+                            home = home,
+                            titleEmphasis = tab == HomeDestination.HISTORY,
+                            onMenu = { scope.launch { drawer.open() } },
+                            onBack = { backDispatcher?.onBackPressed() ?: navigate(HomeDestination.HOME) },
+                            onBooks = { books = true },
+                            onHistory = { navigate(HomeDestination.HISTORY) },
+                            onMore = if (historyRoot || (!home && tab == HomeDestination.DEBTS)) ({ moreOpen = true }) else null,
+                            moreContent = moreContent,
+                            searchActive = tab == HomeDestination.HISTORY && historySearchActive,
+                            searchQuery = historySearchQuery,
+                            searchCount = filterCount,
+                            onTune = {
+                                focus.clearFocus()
+                                filtersOpen = !filtersOpen
+                            },
+                            onSearchQueryChange = if (historyMode == HistoryView.OPERATIONS) {
+                                { query ->
+                                    historySearchQuery = query
+                                    if (query.isNotEmpty()) filtersOpen = false
                                 }
-                                else -> Unit
-                            }
-                        },
-                        onCounterparties = if (!home && tab == HomeDestination.DEBTS && book != null) {
-                            { navigate(HomeDestination.COUNTERPARTIES) }
-                        } else {
-                            null
-                        },
-                    )
+                            } else {
+                                null
+                            },
+                            onSearchOpen = if (historyRoot && !historySearchActive) {
+                                {
+                                    historySearchActive = true
+                                    filtersOpen = true
+                                }
+                            } else {
+                                null
+                            },
+                            onSearchClose = if (historyRoot && historySearchActive) ::closeSearch else null,
+                            currencyCode = when {
+                                catalog.currencies.size <= 1 -> null
+                                tab == HomeDestination.TRANSFERS -> transfersCurrencyCode
+                                else -> null
+                            },
+                            currencies = if (
+                                catalog.currencies.size > 1 &&
+                                tab == HomeDestination.TRANSFERS
+                            ) {
+                                catalog.currencies
+                            } else {
+                                emptyList()
+                            },
+                            onCurrency = { code ->
+                                when (tab) {
+                                    HomeDestination.TRANSFERS -> {
+                                        if (code != transfersCurrencyCode) onCurrency(code)
+                                    }
+                                    else -> Unit
+                                }
+                            },
+                            onCounterparties = if (!home && tab == HomeDestination.DEBTS && book != null) {
+                                { navigate(HomeDestination.COUNTERPARTIES) }
+                            } else {
+                                null
+                            },
+                            onSelectCategories = if (
+                                tab == HomeDestination.COMPARISON &&
+                                dataReady &&
+                                catalog.currency != null
+                            ) {
+                                { categoryFlow = categoryFlow.enterSelection() }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 },
                 // Невидимый резерв сохраняет прежнее положение Snackbar над FAB.
                 floatingActionButton = {
@@ -663,8 +701,11 @@ internal fun BookReaderScreen(
                                                     load = journal,
                                                     currency = currency,
                                                     onOpenCategory = onOpenCategoryOperations,
+                                                    onEditOperation = if (readOnly) null else onEditOperation,
                                                     onCurrency = onCurrency,
                                                     onRetry = onRetry,
+                                                    flow = categoryFlow,
+                                                    onFlowChange = { categoryFlow = it },
                                                 )
                                             }
                                         }

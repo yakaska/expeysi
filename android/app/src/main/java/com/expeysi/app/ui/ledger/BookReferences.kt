@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +43,7 @@ import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.Direction
 import java.util.UUID
 
@@ -159,8 +159,8 @@ internal fun AccountsTab(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = ledgerListPadding(bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.BlockGap),
     ) {
         if (accounts.isEmpty()) {
             item {
@@ -397,7 +397,7 @@ internal fun CategoriesTab(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        contentPadding = ledgerListPadding(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (categories.isEmpty()) {
@@ -440,7 +440,7 @@ internal fun CategoriesTab(
                 }
             }
             // Отступ между группами, как между карточками счетов.
-            item(key = "gap-income") { Spacer(modifier = Modifier.height(24.dp)) }
+            item(key = "gap-income") { Spacer(modifier = Modifier.height(ExpeysiSpacing.CardGap)) }
             // «Доходы».
             item(key = "header-income") {
                 GroupHeaderRow(
@@ -473,7 +473,7 @@ internal fun CategoriesTab(
             }
             // «В архиве»: секция появляется только при наличии архивных категорий.
             if (archived.isNotEmpty()) {
-                item(key = "gap-archived") { Spacer(modifier = Modifier.height(24.dp)) }
+                item(key = "gap-archived") { Spacer(modifier = Modifier.height(ExpeysiSpacing.CardGap)) }
                 item(key = "header-archived") {
                     GroupHeaderRow(
                         label = stringResource(R.string.categories_archived_section),

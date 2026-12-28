@@ -369,6 +369,33 @@
 <string name="categoryreport_table_was">было</string>
 <string name="categoryreport_table_diff">разница</string>
     <string name="categoryreport_edit_categories_cd">Изменить категории</string>
+    <string name="categoryreport_select_categories_cd">Выбрать категории</string>
+    <plurals name="categoryreport_selected_count">
+        <item quantity="one">Выбрана %1$d категория</item>
+        <item quantity="few">Выбрано %1$d категории</item>
+        <item quantity="many">Выбрано %1$d категорий</item>
+        <item quantity="other">Выбрано %1$d категории</item>
+    </plurals>
+    <string name="categoryreport_reset_selection">Сбросить выбор</string>
+    <string name="categoryreport_filter_all">Все</string>
+    <string name="categoryreport_search_categories">Поиск категорий</string>
+    <string name="categoryreport_no_categories">Нет категорий</string>
+    <string name="categoryreport_selected_title">Выбранные категории</string>
+    <string name="categoryreport_add_categories">Добавить категории</string>
+    <string name="categoryreport_distribution_title">Распределение по категориям</string>
+    <plurals name="categoryreport_legend_more">
+        <item quantity="one">Ещё %1$d категория</item>
+        <item quantity="few">Ещё %1$d категории</item>
+        <item quantity="many">Ещё %1$d категорий</item>
+        <item quantity="other">Ещё %1$d категории</item>
+    </plurals>
+    <string name="categoryreport_show_all_selected_cd">Показать все выбранные категории</string>
+    <string name="categoryreport_remove_category_cd">Удалить категорию %1$s</string>
+    <string name="categoryreport_expenses_for_period">Расходы за период</string>
+    <string name="categoryreport_income_for_period">Доходы за период</string>
+    <string name="categoryreport_net_for_period">Итог за период</string>
+    <string name="categoryreport_empty_currency">Нет операций в валюте %1$s за выбранный период</string>
+    <string name="categoryreport_change_currency">Изменить валюту</string>
     <plurals name="common_operations">
         <item quantity="one">%1$d операция</item>
         <item quantity="few">%1$d операции</item>
