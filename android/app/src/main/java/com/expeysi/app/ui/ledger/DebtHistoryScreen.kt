@@ -75,6 +75,7 @@ import com.expeysi.app.domain.PeriodBounds
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.history.rangeLabel
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.core.ledger.DebtSide
 import java.time.Instant
 import java.time.LocalDate
@@ -82,7 +83,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 /** Что показывает самостоятельный экран истории: журнал событий или закрытые долги. */
 internal enum class DebtHistoryMode { EVENTS, CLOSED }
@@ -330,7 +330,7 @@ internal fun DebtHistoryScreenContent(
             if (visibleCount > 0) {
                 item(key = "debt_history_count") {
                     Text(
-    text = if (mode == DebtHistoryMode.EVENTS) {
+                        text = if (mode == DebtHistoryMode.EVENTS) {
                             pluralStringResource(
                                 R.plurals.debt_history_events_count,
                                 visibleCount,
@@ -339,10 +339,10 @@ internal fun DebtHistoryScreenContent(
                         } else {
                             pluralStringResource(R.plurals.debts_debt_count, visibleCount, visibleCount)
                         },
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(start = 4.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             when (mode) {
@@ -642,20 +642,20 @@ internal fun DebtHistoryEventRow(
     val eventContent: @Composable (Modifier) -> Unit = { contentModifier ->
         Column(modifier = contentModifier) {
             Text(
-    text = debtEventTypeLabel(item.type),
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = ExpeysiTextStyles.operationTitle,
-)
+                text = debtEventTypeLabel(item.type),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = ExpeysiTextStyles.operationTitle,
+            )
             Spacer(Modifier.height(2.dp))
             Text(
-    text = subtitle,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
     val amountsContent: @Composable (Modifier) -> Unit = { amountsModifier ->
@@ -778,28 +778,28 @@ private fun ClosedDebtHistoryRow(
     val content: @Composable (Modifier) -> Unit = { contentModifier ->
         Column(modifier = contentModifier) {
             Text(
-    text = stringResource(R.string.debt_history_closed_item_title),
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = ExpeysiTextStyles.operationTitle,
-)
+                text = stringResource(R.string.debt_history_closed_item_title),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = ExpeysiTextStyles.operationTitle,
+            )
             Spacer(Modifier.height(2.dp))
             Text(
-    text = meta,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = meta,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+            )
             item.lastActivityDate?.let { lastDate ->
                 Text(
-    text = stringResource(R.string.debt_history_last_activity, formatOperationDate(lastDate)),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                    text = stringResource(R.string.debt_history_last_activity, formatOperationDate(lastDate)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

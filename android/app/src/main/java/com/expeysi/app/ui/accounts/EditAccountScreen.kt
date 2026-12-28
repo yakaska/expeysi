@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.MoneyTextField
 import com.expeysi.app.ui.common.EntityPreview
 import com.expeysi.app.ui.common.SaveButton
@@ -46,6 +45,7 @@ import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.ColorGrid
 import com.expeysi.app.ui.icons.IconGrid
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -165,7 +165,7 @@ fun EditAccountScreen(
                         FilterChip(
                             selected = balanceId == balance.id,
                             onClick = { viewModel.onBalanceSelect(balance.id) },
-                        label = { Text(balance.name, style = ExpeysiTextStyles.chipLabel) },
+                            label = { Text(balance.name, style = ExpeysiTextStyles.chipLabel) },
                         )
                     }
                 }

@@ -83,21 +83,19 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.ImportPreview
 import com.expeysi.app.ui.theme.ExpeysiMotion
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import java.text.DateFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -427,13 +425,13 @@ private fun BackupSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     modifier = Modifier.padding(top = 2.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -506,11 +504,11 @@ private fun BackupBookCount(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = count.toString(),
-                    style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge,
             )
             Text(
                 text = label,
-                    style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -519,7 +517,7 @@ private fun BackupBookCount(
 
 @Composable
 private fun BackupSyncStatus(state: BackupSyncState?, modifier: Modifier = Modifier) {
-                val style = MaterialTheme.typography.bodySmall
+    val style = MaterialTheme.typography.bodySmall
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -590,7 +588,7 @@ private fun BackupPasswordToggle(
         Text(
             text = stringResource(R.string.backup_protect),
             modifier = Modifier.weight(1f),
-                style = ExpeysiTextStyles.operationTitle,
+            style = ExpeysiTextStyles.operationTitle,
         )
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
@@ -745,7 +743,7 @@ private fun BackupHeading(icon: ImageVector, title: String) {
 private fun Caption(text: String) {
     Text(
         text = text,
-                style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

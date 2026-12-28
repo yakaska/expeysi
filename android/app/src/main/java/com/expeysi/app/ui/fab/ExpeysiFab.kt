@@ -73,10 +73,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.LocalFinanceColors
@@ -594,12 +592,12 @@ private fun SpeedDialActionRow(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             Text(
-    text = action.label,
-    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (action.enabled) 1f else 0.38f),
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.labelLarge,
-)
+                text = action.label,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (action.enabled) 1f else 0.38f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
         Spacer(Modifier.width(12.dp))
         Box(

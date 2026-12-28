@@ -34,10 +34,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,8 +64,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiMotion
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 /**
  * Компактный одиночный выпадающий селектор дизайн-системы Expeysi.
@@ -108,7 +108,7 @@ internal fun <T> CompactDropdownSelector(
     val availableWidthPx = (windowSize.width - leftInsetPx - rightInsetPx - 2 * marginPx).coerceAtLeast(1)
     val maxMenuHeightPx = (windowSize.height - topInsetPx - bottomInsetPx - 2 * marginPx).coerceAtLeast(1)
 
-        val labelStyle = ExpeysiTextStyles.chipLabel
+    val labelStyle = ExpeysiTextStyles.chipLabel
     val measurer = rememberTextMeasurer()
     val labels = options.map(optionLabel)
     val widestLabelPx = labels.maxOfOrNull { label ->
@@ -295,7 +295,7 @@ private fun CompactDropdownItem(
     ) {
         Text(
             text = label,
-        style = ExpeysiTextStyles.chipLabel,
+            style = ExpeysiTextStyles.chipLabel,
             color = contentColor,
             modifier = Modifier.weight(1f),
         )

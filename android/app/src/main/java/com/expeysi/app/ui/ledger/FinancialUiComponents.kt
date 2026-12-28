@@ -83,10 +83,10 @@ import com.expeysi.app.ui.home.HomeDebts
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.motion.MotionChipLabel
 import com.expeysi.app.ui.motion.motionChevron
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
 import java.util.UUID
@@ -506,12 +506,12 @@ internal fun DebtOverdueIndicator(
             modifier = Modifier.size(16.dp),
         )
         Text(
-    text = text,
-    color = accent,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+            text = text,
+            color = accent,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -563,12 +563,12 @@ internal fun DebtOffsetButton(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-    text = text,
-    color = contentColor,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.labelLarge,
-)
+                text = text,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }

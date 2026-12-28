@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -251,11 +250,11 @@ internal fun LedgerCurrencyPickerDialog(
                             )
                             if (!subtitle.isNullOrBlank()) {
                                 Text(
-    text = subtitle,
-    color = secondaryColor,
-    modifier = Modifier.padding(top = 2.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+                                    text = subtitle,
+                                    color = secondaryColor,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                         }
                         IconButton(onClick = onDismiss) {

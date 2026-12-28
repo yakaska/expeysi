@@ -47,8 +47,8 @@ import com.expeysi.app.ui.home.TransferCard
 import com.expeysi.app.ui.home.TransferSide
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.icons.IconCatalog
-import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.ExpeysiTextStyles
+import com.expeysi.app.ui.theme.ExpeysiTheme
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.time.Instant
 import java.time.LocalDateTime

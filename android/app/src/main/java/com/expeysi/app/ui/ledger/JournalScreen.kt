@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.JournalCursor
 import com.expeysi.app.data.ledger.JournalFilter
@@ -44,6 +43,7 @@ import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.home.HomeDestination
 import com.expeysi.app.ui.icons.CategoryIcon
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.core.ledger.Direction
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate

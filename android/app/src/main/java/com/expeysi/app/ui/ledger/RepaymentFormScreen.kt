@@ -87,8 +87,8 @@ import com.expeysi.app.ui.home.HomeDebts
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionChevron
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.AllocationPart
 import com.expeysi.core.ledger.DebtShare
@@ -727,9 +727,9 @@ fun RepaymentFormScreen(
                             currency = amountCurrency,
                             modifier = Modifier.weight(1f),
                             enabled = !busy,
-        textStyle = ExpeysiFinanceTypography.amountInput.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-        ),
+                            textStyle = ExpeysiFinanceTypography.amountInput.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
                             maxFontSize = 36.sp,
                             minFontSize = 18.sp,
                             lineHeightRatio = 44f / 36f,

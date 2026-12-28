@@ -41,10 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.theme.ExpeysiTextStyles
@@ -87,11 +85,11 @@ internal fun HeroCurrencyButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-    text = currencyButtonLabel(currency),
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 1,
-    style = ExpeysiTextStyles.chipLabel,
-)
+                text = currencyButtonLabel(currency),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                style = ExpeysiTextStyles.chipLabel,
+            )
             Spacer(Modifier.width(4.dp))
             Icon(
                 Icons.Filled.ArrowDropDown,

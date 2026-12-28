@@ -54,8 +54,8 @@ import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.ui.ledger.FinanceAutoSizeMoneyText
 import com.expeysi.app.ui.motion.AnimatedFinancialAmount
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 
 /**

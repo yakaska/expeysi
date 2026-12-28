@@ -95,13 +95,13 @@ import com.expeysi.app.ui.motion.AnimatedFinancialAmount
 import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionChevron
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
 import kotlin.math.abs
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 internal data class HomeAccount(val id: String, val name: String, val iconKey: String, val colorKey: String, val amount: String, val negative: Boolean)
 internal data class HomeExpense(val id: String, val name: String, val iconKey: String, val colorKey: String, val amountMinor: Long, val count: Int?)
@@ -377,12 +377,12 @@ internal fun HomeCardAction(
         verticalAlignment = if (alignTop) Alignment.Top else Alignment.CenterVertically,
     ) {
         Text(
-    text = text,
-    color = MaterialTheme.colorScheme.primary,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.labelLarge,
-)
+            text = text,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge,
+        )
         if (showChevron) {
             Spacer(Modifier.width(2.dp))
             Icon(
@@ -403,15 +403,15 @@ private fun AccountRow(
     HomeListRow(onClick = onClick, height = 48.dp) {
         HeroAccountIcon(iconKey = heroAccountIconKey(account), colorKey = account.colorKey)
         Text(
-    text = account.name,
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier
+            text = account.name,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
                 .weight(1f)
                 .padding(start = 12.dp),
-    style = MaterialTheme.typography.titleMedium,
-)
+            style = MaterialTheme.typography.titleMedium,
+        )
         Spacer(Modifier.width(8.dp))
         FinanceAutoSizeMoneyText(
             text = account.amount,
@@ -477,10 +477,10 @@ private fun ListControlRow(
     HomeListRow(onClick = onClick, height = 48.dp) {
         Spacer(Modifier.weight(1f))
         Text(
-    text = label,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodyMedium,
-)
+            text = label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Spacer(Modifier.width(4.dp))
         Icon(
             icon,
@@ -512,11 +512,11 @@ internal fun HomeAddRow(
             )
         }
         Text(
-    text = label,
-    color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(start = 12.dp),
-    style = ExpeysiTextStyles.operationTitle,
-)
+            text = label,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 12.dp),
+            style = ExpeysiTextStyles.operationTitle,
+        )
     }
 }
 
@@ -883,10 +883,10 @@ internal fun HomeSummaryCard(
                         HomeCardDivider()
                         Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
                         Text(
-    text = stringResource(R.string.home_top_expenses),
-    color = MaterialTheme.colorScheme.onSurface,
-    style = MaterialTheme.typography.titleMedium,
-)
+                            text = stringResource(R.string.home_top_expenses),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                         Spacer(Modifier.height(ExpeysiSpacing.InnerGap))
                         // Высота трёх строк не зависит от количества операций в выбранном периоде.
                         val rowHeight = maxOf(48.dp, with(LocalDensity.current) { 20.sp.toDp() } + 10.dp)
@@ -901,10 +901,10 @@ internal fun HomeSummaryCard(
                             ) {
                                 if (shown.rows.isEmpty()) {
                                     Text(
-    text = stringResource(R.string.analysis_empty_expense),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                                        text = stringResource(R.string.analysis_empty_expense),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                 } else {
                                     Column(Modifier.fillMaxWidth()) {
                                         shown.rows.take(TOP_CATEGORIES_VISIBLE).forEach { category ->
@@ -1113,19 +1113,19 @@ private fun HomeCashFlowGroup(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-    text = label,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodyMedium,
-)
+                        text = label,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
                 AnimatedFinancialAmount(text = amountText) { value ->
                     FinanceAutoSizeMoneyText(
                         text = value,
                         color = MaterialTheme.colorScheme.onSurface,
-            maxFontSize = 20.sp,
-            minFontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
+                        maxFontSize = 20.sp,
+                        minFontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.End,
                         fillWidth = true,
                         lineHeightRatio = 26f / 20f,
@@ -1144,19 +1144,19 @@ private fun HomeCashFlowGroup(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-    text = label,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.bodyMedium,
-)
+                        text = label,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                     Spacer(Modifier.width(8.dp))
                     AnimatedFinancialAmount(text = amountText) { value ->
                         FinanceAutoSizeMoneyText(
                             text = value,
                             color = MaterialTheme.colorScheme.onSurface,
-                    maxFontSize = 20.sp,
-                    minFontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
+                            maxFontSize = 20.sp,
+                            minFontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.End,
                             fillWidth = false,
                             lineHeightRatio = 26f / 20f,
@@ -1220,13 +1220,13 @@ private fun HomeExpenseRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-    text = category.name,
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.labelLarge,
-)
+                    text = category.name,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                )
                 Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
                 FinanceAutoSizeMoneyText(
                     text = homeMoney(category.amountMinor, currency),

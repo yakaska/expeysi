@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
@@ -103,10 +102,10 @@ import com.expeysi.app.ui.motion.MotionTabContent
 import com.expeysi.app.ui.motion.fadeThrough
 import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import com.expeysi.app.ui.theme.TopCardShape
 import java.time.Instant
@@ -628,7 +627,7 @@ internal fun TransfersReportScreen(
                 item(key = "history-title") {
                     Text(
                         text = stringResource(R.string.home_transaction_history),
-        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -719,7 +718,7 @@ private fun TransfersOverviewCard(
             }
             Text(
                 text = homeMoney(summary.volumeMinor, currency),
-        style = ExpeysiFinanceTypography.amountLarge,
+                style = ExpeysiFinanceTypography.amountLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -786,13 +785,13 @@ private fun TransfersOverviewCard(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = homeMoney(summary.feesMinor, currency),
-        style = ExpeysiFinanceTypography.amountSmall,
+                            style = ExpeysiFinanceTypography.amountSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         if (feePercent != null) {
                             Text(
                                 text = stringResource(R.string.transfers_fee_percent_base, feePercent),
-        style = ExpeysiFinanceTypography.amountSmall,
+                                style = ExpeysiFinanceTypography.amountSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -829,7 +828,7 @@ private fun TransfersOverview(
         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
         Text(
             text = homeMoney(volumeMinor, currency),
-        style = ExpeysiFinanceTypography.balanceLarge,
+            style = ExpeysiFinanceTypography.balanceLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
@@ -921,13 +920,13 @@ private fun TransfersSummaryCard(
                 if (summary.feesMinor > 0L) {
                     Text(
                         text = homeMoney(summary.feesMinor, currency),
-        style = ExpeysiFinanceTypography.amountSmall,
+                        style = ExpeysiFinanceTypography.amountSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (feePercent != null) {
                         Text(
                             text = dotSeparator + feePercent,
-        style = ExpeysiFinanceTypography.amountSmall,
+                            style = ExpeysiFinanceTypography.amountSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -1188,7 +1187,7 @@ private fun TransferFlowDetails(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap)) {
         Text(
             text = stringResource(R.string.transfers_route, sourceName, targetName),
-        style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         TransferDetailLine(
@@ -1220,7 +1219,7 @@ private fun TransferDynamicsDetails(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap)) {
         Text(
             text = bucket.start.format(formatter),
-        style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         TransferDetailLine(
@@ -1261,7 +1260,7 @@ private fun TransferDetailLine(label: String, value: String) {
         )
         Text(
             text = value,
-        style = ExpeysiFinanceTypography.amountSmall,
+            style = ExpeysiFinanceTypography.amountSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -2012,7 +2011,7 @@ private fun TransferHistoryGroup(
         ) {
             Text(
                 text = dayLabel,
-        style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (dailyFees.isNotEmpty()) {
@@ -2024,7 +2023,7 @@ private fun TransferHistoryGroup(
                             homeMoney(fee, currency)
                         },
                     ),
-        style = ExpeysiFinanceTypography.amountSmall,
+                    style = ExpeysiFinanceTypography.amountSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
                 )

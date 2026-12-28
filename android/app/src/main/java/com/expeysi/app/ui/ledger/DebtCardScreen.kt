@@ -336,11 +336,11 @@ private fun DebtSummaryCard(
         }
         if (partyArchived) {
             Text(
-    text = stringResource(R.string.party_archive_body),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(top = 4.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = stringResource(R.string.party_archive_body),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Spacer(Modifier.height(12.dp))
         Row(
@@ -348,10 +348,10 @@ private fun DebtSummaryCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-    text = debtSideLabel(if (model.closed) null else model.currentSide),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = debtSideLabel(if (model.closed) null else model.currentSide),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
             if (model.showOverdue) {
                 OverdueBadge()
             }
@@ -382,7 +382,7 @@ private fun DebtSummaryCard(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-    text = stringResource(
+                text = stringResource(
                     if (progress.kind == DebtProgressKind.Closed) {
                         R.string.debt_progress_closed
                     } else {
@@ -391,9 +391,9 @@ private fun DebtSummaryCard(
                     MoneyText.number(progress.settledMinor, debt.currency, locale),
                     MoneyText.money(progress.originalMinor, debt.currency, locale),
                 ),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         if (hasMeta) {
             Spacer(Modifier.height(12.dp))
@@ -430,10 +430,10 @@ private fun DebtSummaryCard(
 @Composable
 private fun SecondaryLine(text: String) {
     Text(
-    text = text,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
@@ -444,11 +444,11 @@ private fun OverdueBadge() {
         shape = RoundedCornerShape(8.dp),
     ) {
         Text(
-    text = stringResource(R.string.debt_overdue_badge),
-    maxLines = 1,
-    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-    style = MaterialTheme.typography.labelMedium,
-)
+            text = stringResource(R.string.debt_overdue_badge),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
@@ -461,26 +461,26 @@ private fun DebtNote(
     onOverflowChange: (Boolean) -> Unit,
 ) {
     Text(
-    text = note,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = if (expanded) Int.MAX_VALUE else 3,
-    overflow = TextOverflow.Ellipsis,
-    onTextLayout = { layout ->
+        text = note,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = if (expanded) Int.MAX_VALUE else 3,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { layout ->
             if (!expanded) onOverflowChange(layout.hasVisualOverflow)
         },
-    style = MaterialTheme.typography.bodySmall,
-)
+        style = MaterialTheme.typography.bodySmall,
+    )
     if (showToggle) {
         TextButton(
             onClick = { onExpandedChange(!expanded) },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
         ) {
             Text(
-    text = stringResource(
+                text = stringResource(
                     if (expanded) R.string.debt_note_collapse else R.string.debt_note_expand,
                 ),
-    style = MaterialTheme.typography.bodySmall,
-)
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -632,10 +632,10 @@ private fun DebtHistoryCard(
     if (entries.isEmpty()) {
         HomeCard(contentPadding = PaddingValues(16.dp)) {
             Text(
-    text = stringResource(R.string.debt_history_empty),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = stringResource(R.string.debt_history_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         return
     }
@@ -727,12 +727,12 @@ private fun DebtHistoryRow(
                     )
                 }
                 Text(
-    text = subtitle,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                    text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         if (canDelete) {

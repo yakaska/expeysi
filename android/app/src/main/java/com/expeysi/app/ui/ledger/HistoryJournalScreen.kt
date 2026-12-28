@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
@@ -350,13 +349,13 @@ internal fun HistoryJournalScreen(
     Column(Modifier.fillMaxSize().imePadding().collapseHistoryFilters(expanded, onCollapse)) {
         if (group != null) {
             Text(
-    text = stringResource(R.string.history_detail_title_parts, periodLabel, currency),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier
+                text = stringResource(R.string.history_detail_title_parts, periodLabel, currency),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         MotionExpandable(visible = expanded) {
             val options = buildList {

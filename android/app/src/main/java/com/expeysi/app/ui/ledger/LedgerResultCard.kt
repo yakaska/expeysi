@@ -62,8 +62,8 @@ import com.expeysi.app.ui.home.DashboardCardShape
 import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionChevron
-import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.util.UUID
 

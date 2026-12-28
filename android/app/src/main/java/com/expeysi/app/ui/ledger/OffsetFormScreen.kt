@@ -40,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
@@ -503,10 +502,10 @@ fun OffsetFormScreen(
             verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.FieldGap),
         ) {
             Text(
-    text = stringResource(R.string.offset_hint),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = stringResource(R.string.offset_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             if (receivables.isEmpty() || payables.isEmpty()) {
                 Text(

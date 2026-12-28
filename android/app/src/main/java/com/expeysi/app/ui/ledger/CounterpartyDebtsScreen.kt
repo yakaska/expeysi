@@ -86,6 +86,7 @@ import com.expeysi.app.ui.motion.motionAnimateItem
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.motion.rememberMotionItemsReady
 import com.expeysi.app.ui.theme.ExpeysiSpacing
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 import com.expeysi.core.ledger.DebtSide
 import com.expeysi.core.ledger.LedgerMoney
 import kotlinx.coroutines.launch
@@ -94,7 +95,6 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
-import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 /** Ключи раскрытых агрегатов храним строкой: Set не переживает сохранение состояния. */
 private fun parseExpandedAggregates(text: String): Set<String> = if (text.isEmpty()) emptySet() else text.split('\u001F').toSet()
@@ -359,20 +359,20 @@ internal fun CounterpartyDebtsScreen(
             }
             item(key = "counterparty_obligations_title") {
                 Text(
-    text = stringResource(R.string.counterparty_obligations_title),
-    color = MaterialTheme.colorScheme.onSurface,
-    modifier = Modifier.padding(start = 4.dp, top = ExpeysiSpacing.InnerGap),
-    style = MaterialTheme.typography.titleLarge,
-)
+                    text = stringResource(R.string.counterparty_obligations_title),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 4.dp, top = ExpeysiSpacing.InnerGap),
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
             if (summary.balances.isEmpty()) {
                 item(key = "counterparty_obligations_empty") {
                     Text(
-    text = stringResource(R.string.counterparty_obligations_empty),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-    style = MaterialTheme.typography.bodyMedium,
-)
+                        text = stringResource(R.string.counterparty_obligations_empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             } else {
                 val expandedKeys = parseExpandedAggregates(expandedAggregatesText)
@@ -418,21 +418,21 @@ internal fun CounterpartyDebtsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-    text = stringResource(R.string.counterparty_history_title),
-    color = MaterialTheme.colorScheme.onSurface,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.titleLarge,
-)
+                        text = stringResource(R.string.counterparty_history_title),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                     TextButton(
                         onClick = { onOpenDebtHistory(party.id) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
-    text = stringResource(R.string.counterparty_history_all),
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.labelLarge,
-)
+                            text = stringResource(R.string.counterparty_history_all),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
             }
@@ -568,25 +568,25 @@ private fun CounterpartyProfileHeader(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-    text = secondary,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    textAlign = TextAlign.Center,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.padding(horizontal = 8.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+            text = secondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+        )
         if (note.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text(
-    text = note,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    textAlign = TextAlign.Center,
-    maxLines = 3,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.padding(horizontal = 12.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = note,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -606,16 +606,16 @@ private fun CounterpartyBalanceCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-    text = stringResource(R.string.counterparty_balance_title),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.labelLarge,
-)
+            text = stringResource(R.string.counterparty_balance_title),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelLarge,
+        )
         if (balances.isEmpty()) {
             Text(
-    text = stringResource(R.string.debts_summary_no_debts),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodyMedium,
-)
+                text = stringResource(R.string.debts_summary_no_debts),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         } else {
             balances.forEachIndexed { index, balance ->
                 if (index > 0) {
@@ -645,17 +645,17 @@ private fun CounterpartyBalanceRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-    text = stringResource(
+                text = stringResource(
                     R.string.common_day_header_total,
                     balance.currency,
                     stringResource(debtDirectionLabel(balance.netMinor)),
                 ),
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.labelLarge,
-)
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Spacer(Modifier.width(12.dp))
             AnimatedFinancialAmount(
                 text = MoneyText.money(abs(balance.netMinor), balance.currency, locale),
@@ -711,13 +711,13 @@ private fun CounterpartyDirectionAmount(
         )
         Spacer(Modifier.width(6.dp))
         Text(
-    text = label,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.bodyMedium,
-)
+            text = label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Spacer(Modifier.width(12.dp))
         AnimatedFinancialAmount(text = amountText, modifier = Modifier.weight(0.8f)) { value ->
             FinanceAutoSizeMoneyText(
@@ -887,13 +887,13 @@ private fun CounterpartyAggregateRow(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-    text = directionText,
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.bodyMedium,
-)
+                    text = directionText,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Icon(
                     imageVector = chevronIcon,
                     contentDescription = null,
@@ -908,13 +908,13 @@ private fun CounterpartyAggregateRow(
             ) {
                 if (countLabel != null) {
                     Text(
-    text = countLabel,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.bodySmall,
-)
+                        text = countLabel,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -952,23 +952,23 @@ private fun CounterpartyAggregateRow(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-    text = directionText,
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f, fill = false),
-    style = MaterialTheme.typography.bodyMedium,
-)
+                        text = directionText,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 if (countLabel != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-    text = countLabel,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                        text = countLabel,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -1022,12 +1022,12 @@ private fun CounterpartyObligationRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-    text = title,
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = ExpeysiTextStyles.operationTitle,
-)
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = ExpeysiTextStyles.operationTitle,
+            )
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1035,19 +1035,19 @@ private fun CounterpartyObligationRow(
             ) {
                 if (dateLabel != null) {
                     Text(
-    text = dateLabel,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    style = MaterialTheme.typography.bodySmall,
-)
+                        text = dateLabel,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 if (dueText != null) {
                     Text(
-    text = dueText,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    style = MaterialTheme.typography.bodySmall,
-)
+                        text = dueText,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 if (partialText != null) {
                     CounterpartyObligationBadge(
@@ -1151,13 +1151,13 @@ private fun CounterpartyClosedSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-    text = stringResource(R.string.debts_closed_summary, items.size),
-    color = MaterialTheme.colorScheme.onSurface,
-    modifier = Modifier.weight(1f),
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.labelLarge,
-)
+                text = stringResource(R.string.debts_closed_summary, items.size),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+            )
             Icon(
                 imageVector = Icons.Filled.ExpandMore,
                 contentDescription = null,
@@ -1215,12 +1215,12 @@ private fun CounterpartyClosedDebtRow(
             )
             if (dateLabel != null) {
                 Text(
-    text = dateLabel,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                    text = dateLabel,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -1262,11 +1262,11 @@ internal fun CounterpartyRepaySheetContent(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-    text = stringResource(R.string.counterparty_repay_sheet_hint),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-    style = MaterialTheme.typography.bodySmall,
-)
+            text = stringResource(R.string.counterparty_repay_sheet_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            style = MaterialTheme.typography.bodySmall,
+        )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             debts.forEach { debt ->
                 val side = debt.currentSide
@@ -1291,20 +1291,20 @@ internal fun CounterpartyRepaySheetContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-    text = debt.title.ifBlank { fallbackTitle },
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    style = ExpeysiTextStyles.operationTitle,
-)
+                            text = debt.title.ifBlank { fallbackTitle },
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = ExpeysiTextStyles.operationTitle,
+                        )
                         Spacer(Modifier.height(2.dp))
                         Text(
-    text = subtitle,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                            text = subtitle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     Spacer(Modifier.width(8.dp))
                     FinanceAutoSizeMoneyText(

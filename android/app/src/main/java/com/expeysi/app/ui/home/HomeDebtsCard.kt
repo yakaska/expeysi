@@ -54,8 +54,8 @@ import com.expeysi.app.ui.ledger.debtBalanceLabel
 import com.expeysi.app.ui.ledger.debtDirectionLabel
 import com.expeysi.app.ui.ledger.homeMoney
 import com.expeysi.app.ui.motion.AnimatedFinancialAmountState
-import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
+import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
 
@@ -117,10 +117,10 @@ internal fun HomeDebtsCard(
         collapsedContent = {
             if (active == null) {
                 Text(
-    text = stringResource(R.string.debts_summary_no_debts),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                    text = stringResource(R.string.debts_summary_no_debts),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
             } else {
                 Column(Modifier.fillMaxWidth()) {
@@ -143,19 +143,19 @@ internal fun HomeDebtsCard(
         expandedContent = {
             if (active == null) {
                 Text(
-    text = stringResource(R.string.debts_summary_no_debts),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                    text = stringResource(R.string.debts_summary_no_debts),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
             } else {
                 Column(Modifier.fillMaxWidth()) {
                     Column {
                         Text(
-    text = stringResource(debtBalanceLabel(active.receivableMinor, active.payableMinor)),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-)
+                            text = stringResource(debtBalanceLabel(active.receivableMinor, active.payableMinor)),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
                         val amount = debtAmount(active.netMinor, active.currency)
                         AnimatedFinancialAmountState(state = amount to debtBalanceColor(active.netMinor)) { (value, color) ->
@@ -266,12 +266,12 @@ private fun HomeDebtDirection(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-    text = label,
-    color = accent,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.bodySmall,
-)
+                text = label,
+                color = accent,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
         FinanceAutoSizeMoneyText(
@@ -301,15 +301,15 @@ private fun HomeOtherCurrenciesRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-    text = stringResource(
+            text = stringResource(
                 balances.singleOrNull()?.let { debtDirectionLabel(it.netMinor) } ?: R.string.debts_other_currencies,
             ),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.weight(1f),
-    style = MaterialTheme.typography.bodySmall,
-)
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+        )
         Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
         if (balances.size == 1) {
             val other = balances.first()
@@ -325,15 +325,15 @@ private fun HomeOtherCurrenciesRow(
             )
         } else {
             Text(
-    text = pluralStringResource(
+                text = pluralStringResource(
                     R.plurals.debts_other_currencies_count,
                     balances.size,
                     balances.size,
                 ),
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = 1,
-    style = MaterialTheme.typography.labelLarge,
-)
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
         Spacer(Modifier.width(4.dp))
         Icon(
