@@ -125,7 +125,10 @@ fun RepaymentFormScreen(
         note: String,
     ) -> Unit,
     // Необязательные стартовые значения нужны только для @Preview состояний формы.
+    event: com.expeysi.app.data.ledger.DebtEventSummary? = null,
     initiallyPaymentText: String = "",
+    lastAccount: UUID? = null,
+    lastCategory: UUID? = null,
     initiallyCreditText: String? = null,
     initiallyShareTexts: Map<String, String> = emptyMap(),
     initiallySelectedDebtIds: Set<String>? = null,
@@ -144,7 +147,8 @@ fun RepaymentFormScreen(
             !it.closed && it.partyId == debt.partyId && it.currentSide == side && it.currency == debt.currency
         }.sortedWith(compareBy({ it.openingDate ?: Long.MAX_VALUE }, { it.id }))
     }
-    val defaultAccountId = activeAccounts.firstOrNull { it.currency == debt.currency }?.id?.toString()
+    val defaultAccountId = activeAccounts.firstOrNull { it.id == lastAccount }?.id?.toString()
+        ?: activeAccounts.firstOrNull { it.currency == debt.currency }?.id?.toString()
         ?: activeAccounts.firstOrNull()?.id?.toString().orEmpty()
     var accountId by rememberSaveable { mutableStateOf(defaultAccountId) }
     val selectedAccount = accounts.firstOrNull { it.id.toString() == accountId }
@@ -152,7 +156,7 @@ fun RepaymentFormScreen(
     val eligibleDebts = if (sameCurrency) eligibleBase else listOf(debt)
     val initialSelected = if (sameCurrency) eligibleBase.map { it.id.toString() } else listOf(debt.id.toString())
     val previewSeedActive = accountId == defaultAccountId
-    var selectedIds by remember(accountId) {
+    var selectedIds by remember(selectedAccount?.currency) {
         mutableStateOf(
             if (previewSeedActive && initiallySelectedDebtIds != null) {
                 initiallySelectedDebtIds
@@ -162,7 +166,7 @@ fun RepaymentFormScreen(
         )
     }
     var paymentText by rememberSaveable { mutableStateOf(initiallyPaymentText) }
-    var creditText by remember(accountId) {
+    var creditText by remember(selectedAccount?.currency) {
         mutableStateOf(
             if (previewSeedActive && initiallyCreditText != null) {
                 initiallyCreditText
@@ -173,19 +177,20 @@ fun RepaymentFormScreen(
             },
         )
     }
-    var shareTexts by remember(accountId) {
+    var shareTexts by remember(selectedAccount?.currency) {
         mutableStateOf(if (previewSeedActive) initiallyShareTexts else emptyMap())
     }
-    var surplusMode by remember(accountId) {
+    var surplusMode by remember(selectedAccount?.currency) {
         mutableStateOf(previewSeedActive && initiallySurplusMode)
     }
-    var surplusCategoryId by remember(accountId) {
+    var surplusCategoryId by remember(selectedAccount?.currency) {
         val direction = if (debt.balanceMinor > 0L) Direction.INCOME else Direction.EXPENSE
-        val first = categories.firstOrNull { !it.archived && !it.isSystem && it.direction == direction }
+        val eligible = categories.filter { !it.archived && !it.isSystem && it.direction == direction }
+        val first = eligible.firstOrNull { it.id == lastCategory } ?: eligible.firstOrNull()
         mutableStateOf(first?.id?.toString().orEmpty())
     }
     var scaleInverted by remember(accountId) { mutableStateOf(false) }
-    var dateEpochDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var dateEpochDay by rememberSaveable { mutableLongStateOf((event?.date?.let(::millisToLocalDate) ?: LocalDate.now()).toEpochDay()) }
     var note by rememberSaveable { mutableStateOf(initiallyNote) }
     var noteOpen by rememberSaveable { mutableStateOf(initiallyNoteOpen) }
     var editingShareId by rememberSaveable(accountId) {
@@ -199,7 +204,7 @@ fun RepaymentFormScreen(
     var localError by remember { mutableStateOf<Int?>(initiallyLocalErrorRes) }
     val errorText = error?.asString()
     val date = LocalDate.ofEpochDay(dateEpochDay)
-    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
+    var clock by rememberSaveable { mutableStateOf(initialTime(event?.date)) }
     val accountCurrency = selectedAccount?.currency.orEmpty()
     val selectedDebts = eligibleDebts.filter { it.id.toString() in selectedIds }
     val sortedSelected = selectedDebts.sortedWith(compareBy({ it.openingDate ?: Long.MAX_VALUE }, { it.id }))
@@ -353,6 +358,13 @@ fun RepaymentFormScreen(
     }
 
     fun selectAccount(key: String) {
+        if (accountId == key) return
+        val next = activeAccounts.firstOrNull { it.id.toString() == key } ?: return
+        if (next.currency == accountCurrency) {
+            accountId = key
+            clearErrors()
+            return
+        }
         accountId = key
         paymentText = ""
         shareTexts = emptyMap()
@@ -511,7 +523,11 @@ fun RepaymentFormScreen(
     if (showAccountPicker && activeAccounts.isNotEmpty()) {
         LedgerAccountSheet(
             title = stringResource(R.string.operation_pick_account),
-            accounts = activeAccounts,
+            accounts = if (event != null && (selectedIds.size > 1 || debt.id.toString() !in selectedIds || surplusMode)) {
+                activeAccounts.filter { it.currency == debt.currency }
+            } else {
+                activeAccounts
+            },
             selectedId = selectedAccount?.id,
             preferredCurrency = debt.currency,
             onSelect = {

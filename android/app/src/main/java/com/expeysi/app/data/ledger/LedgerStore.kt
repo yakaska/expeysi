@@ -691,6 +691,9 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         note: String,
         user: String,
         time: Long,
+        editedClock: java.time.LocalTime? = null,
+        title: String? = null,
+        dueDate: LocalDate? = null,
     ) = db.withTransaction {
         writable()
         require(user.isNotBlank())
@@ -698,7 +701,7 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         val debt = requireNotNull(dao.debt(book, debtId)) { "Debt not found" }
         require(!debt.revision.deleted) { "Debt is removed" }
         val previous = requireNotNull(dao.event(book, eventId)) { "Event not found" }
-        require(previous.type in INITIAL_DEBT_TYPES) { "Only the initial event can be edited here" }
+        require(!previous.revision.deleted && previous.type in INITIAL_DEBT_TYPES) { "Only the initial event can be edited here" }
         require(dao.claim(book, eventId).singleOrNull()?.debtId == debtId) { "Event does not belong to the debt" }
         val journal = debtJournal(setOf(debtId), previous = eventId)
         val payment = if (accountId != null && paymentAmount != null) {
@@ -706,9 +709,10 @@ internal class LedgerStore(private val db: LedgerDatabase, private val book: UUI
         } else {
             null
         }
-        val clock = Instant.ofEpochMilli(previous.date).atZone(ZoneId.systemDefault()).toLocalTime()
+        val clock = editedClock ?: Instant.ofEpochMilli(previous.date).atZone(ZoneId.systemDefault()).toLocalTime()
         val header = operationHeader(eventId, previous, date, note, user, time, clock)
         replace(journal.issue(header, debtId, amount, payment), null)
+        if (title != null) updateDebt(debtId, title, dueDate, note, user, time)
     }
 
     /**

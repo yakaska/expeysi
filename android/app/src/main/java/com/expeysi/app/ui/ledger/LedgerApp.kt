@@ -540,6 +540,10 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     bookId = book.id,
                     initialType = type,
                     event = null,
+                    lastAccount = viewModel.lastDebtAccountId(family.familyId, book.id),
+                    lastTarget = viewModel.lastSelection(family.familyId, book.id, "target"),
+                    lastExpense = viewModel.lastSelection(family.familyId, book.id, "expense"),
+                    lastIncome = viewModel.lastSelection(family.familyId, book.id, "income"),
                     accounts = family.catalog.accounts,
                     categories = family.catalog.categories,
                     preferredCurrency = family.catalog.currency,
@@ -562,11 +566,15 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             dateTime,
                             note,
                         ) {
+                            viewModel.rememberSelection(family.familyId, book.id, "account", accountId)
+                            viewModel.rememberSelection(family.familyId, book.id, "income", categoryId)
                             navController.popBackStack()
                         }
                     },
                     onSaveExpense = { eventId, accountId, amount, parts, dateTime, note ->
                         viewModel.saveExpense(book.id, eventId, accountId, amount, parts, dateTime, note) {
+                            viewModel.rememberSelection(family.familyId, book.id, "account", accountId)
+                            parts.lastOrNull()?.let { viewModel.rememberSelection(family.familyId, book.id, "expense", it.categoryId) }
                             navController.popBackStack()
                         }
                     },
@@ -582,6 +590,8 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             dateTime,
                             note,
                         ) {
+                            viewModel.rememberSelection(family.familyId, book.id, "account", sourceId)
+                            viewModel.rememberSelection(family.familyId, book.id, "target", targetId)
                             navController.popBackStack()
                         }
                     },
@@ -877,7 +887,6 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             navController.popBackStack()
                         }
                     },
-                    onUpdate = { _, _, _, _ -> },
                     preselectedPartyId = viewModel.lastDebtPartyId(family.familyId, book.id),
                     preselectedAccountId = viewModel.lastDebtAccountId(family.familyId, book.id),
                     onCreateParty = {
@@ -942,7 +951,6 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             navController.popBackStack()
                         }
                     },
-                    onUpdate = { _, _, _, _ -> },
                     preselectedPartyId = partyId,
                     preselectedAccountId = viewModel.lastDebtAccountId(family.familyId, book.id),
                     preselectedCurrency = family.catalog.currency,
@@ -1159,13 +1167,17 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             navController.popBackStack()
                         }
                     },
+                    onEditEvent = { event ->
+                        navController.navigate("book/${book.id}/debt/${debt.id}/edit?eventId=${event.id}")
+                    },
                     onDeleteEvent = { eventId -> viewModel.deleteDebtEvent(book.id, eventId) },
                 )
             }
         }
         composable(
-            route = "book/{bookId}/debt/{debtId}/edit",
+            route = "book/{bookId}/debt/{debtId}/edit?eventId={eventId}",
             arguments = listOf(
+                navArgument("eventId") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("bookId") { type = NavType.StringType },
                 navArgument("debtId") { type = NavType.StringType },
             ),
@@ -1190,22 +1202,21 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     body = stringResource(R.string.party_unavailable_body),
                     onBack = ::back,
                 )
-                else -> DebtFormScreen(
-                    accounts = family.catalog.accounts,
-                    parties = family.catalog.parties,
-                    currencies = family.catalog.currencies,
-                    debt = debt,
-                    busy = busy,
-                    error = error,
-                    onBack = ::back,
-                    onClearError = viewModel::clearError,
-                    onCreate = { _, _, _, _, _, _, _, _, _, _ -> },
-                    onUpdate = { id, title, dueDate, note ->
-                        viewModel.updateDebt(book.id, id, title, dueDate, note) {
-                            navController.popBackStack()
-                        }
-                    },
-                )
+                else -> {
+                    val requested = entry.arguments?.getString("eventId")
+                    val event = family.catalog.debtEvents.firstOrNull { candidate ->
+                        candidate.debtMovements.any { it.debtId == debt.id } &&
+                            if (requested == null) isInitialDebtEvent(candidate.type) else candidate.id.toString() == requested
+                    }
+                    if (event == null) {
+                        EditUnavailable(family = family, id = bookId, onBack = ::back)
+                    } else {
+                        DebtEventEditor(
+                            book.id, debt, event, family.catalog.debts, family.catalog.accounts,
+                            family.catalog.categories, family.catalog.parties, viewModel, busy, error, ::back,
+                        )
+                    }
+                }
             }
         }
         composable(
@@ -1230,6 +1241,10 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onBack = ::back,
                 )
                 else -> RepaymentFormScreen(
+                    lastAccount = viewModel.lastDebtAccountId(family.familyId, book.id),
+                    lastCategory = viewModel.lastSelection(
+                        family.familyId, book.id, if (debt.balanceMinor > 0L) "income" else "expense",
+                    ),
                     debt = debt,
                     party = family.catalog.parties.firstOrNull { it.id == debt.partyId },
                     debts = family.catalog.debts,
@@ -1250,6 +1265,11 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                             date,
                             note,
                         ) {
+                            viewModel.rememberSelection(family.familyId, book.id, "account", accountId)
+                            surplus?.let {
+                                val field = if (debt.balanceMinor > 0L) "income" else "expense"
+                                viewModel.rememberSelection(family.familyId, book.id, field, it.categoryId)
+                            }
                             navController.popBackStack()
                         }
                     },
@@ -1278,6 +1298,9 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onBack = ::back,
                 )
                 else -> WriteOffFormScreen(
+                    lastCategory = viewModel.lastSelection(
+                        family.familyId, book.id, if (debt.balanceMinor > 0L) "writeExpense" else "writeIncome",
+                    ),
                     debt = debt,
                     categories = family.catalog.categories,
                     busy = busy,
@@ -1286,6 +1309,8 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                     onClearError = viewModel::clearError,
                     onSave = { amount, categoryId, date, note ->
                         viewModel.saveWriteOff(book.id, null, debt.id, amount, categoryId, date, note) {
+                            val field = if (debt.balanceMinor > 0L) "writeExpense" else "writeIncome"
+                            viewModel.rememberSelection(family.familyId, book.id, field, categoryId)
                             navController.popBackStack()
                         }
                     },

@@ -100,7 +100,7 @@ fun DebtFormScreen(
         paymentAmount: LedgerMoney?,
         date: java.time.LocalDateTime,
     ) -> Unit,
-    onUpdate: (debtId: java.util.UUID, title: String, dueDate: LocalDate?, note: String) -> Unit,
+    eventDate: Long? = null,
     preselectedPartyId: java.util.UUID? = null,
     preselectedCurrency: String? = null,
     preselectedAccountId: java.util.UUID? = null,
@@ -118,13 +118,8 @@ fun DebtFormScreen(
     val locale = LocalConfiguration.current.locales[0]
     val activeAccounts = remember(accounts) { accounts.filterNot { it.archived } }
     val activeParties = remember(parties) { parties.filterNot { it.archived } }
-    val debtParty = debt?.let { item -> parties.firstOrNull { it.id == item.partyId } }
     val preferredParty = preselectedPartyId?.takeIf { id -> activeParties.any { it.id == id } }
-    val preferredAccount = if (debt == null) {
-        preselectedAccountId?.let { id -> activeAccounts.firstOrNull { it.id == id } }
-    } else {
-        null
-    }
+    val preferredAccount = activeAccounts.firstOrNull { it.id == preselectedAccountId }
     // Выбор контрагента не подставляем автоматически: пустая форма должна просить выбрать его.
     val initialPartyId = debt?.partyId?.toString() ?: preferredParty?.toString().orEmpty()
     val initialCurrency = debt?.currency ?: preselectedCurrency ?: preferredAccount?.currency
@@ -140,7 +135,7 @@ fun DebtFormScreen(
     var paymentText by rememberSaveable(debt?.id) { mutableStateOf(initiallyPaymentText) }
     var dateEpochDay by rememberSaveable(debt?.id) {
         mutableLongStateOf(
-            debt?.openingDate?.let { millisToLocalDate(it).toEpochDay() } ?: LocalDate.now().toEpochDay(),
+            (eventDate ?: debt?.openingDate)?.let { millisToLocalDate(it).toEpochDay() } ?: LocalDate.now().toEpochDay(),
         )
     }
     var dueEpochDay by rememberSaveable(debt?.id) {
@@ -162,7 +157,7 @@ fun DebtFormScreen(
     val selectedParty = parties.firstOrNull { it.id.toString() == partyId }
     val selectedAccount = accounts.firstOrNull { it.id.toString() == accountId }
     val date = LocalDate.ofEpochDay(dateEpochDay)
-    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
+    var clock by rememberSaveable { mutableStateOf(initialTime(eventDate)) }
     val dueDate = dueEpochDay?.let { LocalDate.ofEpochDay(it) }
     val crossCurrencyPayment = selectedAccount != null && selectedAccount.currency != currency
     val availableCurrencies = remember(currencies, accounts, currency) {
@@ -171,7 +166,7 @@ fun DebtFormScreen(
             .filter { it.isNotEmpty() }
             .distinct()
     }
-    val showCurrencyButton = availableCurrencies.size > 1
+    val showCurrencyButton = !editing && availableCurrencies.size > 1
     val partyError = localError == R.string.debt_error_party
     val scope = rememberCoroutineScope()
     val amountBring = remember { BringIntoViewRequester() }
@@ -251,15 +246,6 @@ fun DebtFormScreen(
         )
     }
 
-    fun saveEdit() {
-        localError = null
-        if (note.codePointCount(0, note.length) > 500) {
-            localError = R.string.operation_error_comment
-            return
-        }
-        if (debt != null) onUpdate(debt.id, title.trim(), dueDate, note)
-    }
-
     fun openCalculator(target: Int) {
         calculatorTarget = target
         showCalculator = true
@@ -281,9 +267,7 @@ fun DebtFormScreen(
     }
 
     val canSave = !busy &&
-        if (editing) {
-            note.codePointCount(0, note.length) <= 500
-        } else {
+        run {
             val partyOk = selectedParty?.archived == false
             val amountOk = isPositiveAmount(amountText, currency)
             val paymentOk = !crossCurrencyPayment || isPositiveAmount(paymentText, selectedAccount?.currency.orEmpty())
@@ -345,9 +329,11 @@ fun DebtFormScreen(
             preferredCurrency = currency,
             onSelect = { id ->
                 showAccountPicker = false
+                if (accountId == id.toString()) return@LedgerAccountSheet
+                val oldCurrency = selectedAccount?.currency
                 accountId = id.toString()
-                activeAccounts.firstOrNull { it.id == id }?.let { chosen -> currency = chosen.currency }
-                paymentText = ""
+                if (!editing) activeAccounts.firstOrNull { it.id == id }?.let { chosen -> currency = chosen.currency }
+                if (oldCurrency != activeAccounts.firstOrNull { it.id == id }?.currency) paymentText = ""
                 clearErrors()
             },
             onDismiss = { showAccountPicker = false },
@@ -429,8 +415,8 @@ fun DebtFormScreen(
             FormSaveBar(
                 enabled = canSave,
                 busy = busy,
-                onClick = { if (editing) saveEdit() else saveCreate() },
-                onDisabledClick = { if (editing) saveEdit() else saveCreate() },
+                onClick = { saveCreate() },
+                onDisabledClick = { saveCreate() },
             )
         },
     ) { innerPadding ->
@@ -465,82 +451,7 @@ fun DebtFormScreen(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (editing) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormCard(verticalSpacing = 2.dp, bottomPadding = card1BottomPadding) {
-                        SelectorRow(
-                            label = stringResource(R.string.debt_party_label),
-                            value = debtParty?.name ?: stringResource(R.string.common_select),
-                            icon = debtParty?.let { party ->
-                                { DebtInitialsCircle(HomeDebts.debtInitials(party.name), circleSize = 40.dp) }
-                            },
-                            onClick = null,
-                            showChevron = false,
-                            minRowHeight = selectorRowHeight,
-                        )
-                        SelectorRow(
-                            label = stringResource(R.string.debt_direction_label),
-                            value = debtSideLabel(debt?.originalSide ?: initialSide),
-                            showCaptionWhenSelected = true,
-                            onClick = null,
-                            showChevron = false,
-                            minRowHeight = selectorRowHeight,
-                        )
-                        SelectorRow(
-                            label = stringResource(R.string.book_currency_title),
-                            value = debt?.currency.orEmpty(),
-                            showCaptionWhenSelected = true,
-                            onClick = null,
-                            showChevron = false,
-                            minRowHeight = selectorRowHeight,
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.debt_edit_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                FormCard {
-                    DebtDueDateField(
-                        dueDate = dueDate,
-                        onOpen = { showDuePicker = true },
-                        onClear = {
-                            dueEpochDay = null
-                            clearErrors()
-                        },
-                    )
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = {
-                            title = it
-                            clearErrors()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(titleFocus)
-                            .bringIntoViewOnFocus(titleBring, scope),
-                        label = { Text(stringResource(R.string.debt_title_label)) },
-                        singleLine = true,
-                        colors = ledgerFieldColors(),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { noteFocus.requestFocus() }),
-                    )
-                    LedgerNoteField(
-                        value = note,
-                        onValueChange = {
-                            note = it
-                            clearErrors()
-                        },
-                        suggestions = emptyList(),
-                        showSuggestions = false,
-                        onSuggestionClick = {},
-                        onDismissSuggestions = {},
-                        bringIntoViewRequester = noteBring,
-                        focusRequester = noteFocus,
-                    )
-                }
-            } else {
+            androidx.compose.runtime.key(debt?.id) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     listOf(DebtSide.RECEIVABLE, DebtSide.PAYABLE).forEachIndexed { index, option ->
                         val selected = side == option
@@ -550,7 +461,7 @@ fun DebtFormScreen(
                                 sideName = option.name
                                 clearErrors()
                             },
-                            enabled = !busy,
+                            enabled = !busy && !editing,
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
                             colors = operationTabColors(),
                         ) {
@@ -639,7 +550,8 @@ fun DebtFormScreen(
                             }
                         },
                         isError = partyError,
-                        onClick = { showPartyPicker = true },
+                        onClick = if (editing) null else ({ showPartyPicker = true }),
+                        showChevron = !editing,
                         valueMaxLines = if (selectedParty == null) 2 else 1,
                         valueTextStyle = if (selectedParty == null) MaterialTheme.typography.bodyMedium else null,
                         minRowHeight = selectorRowHeight,

@@ -50,6 +50,8 @@ import java.util.UUID
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WriteOffFormScreen(
+    event: com.expeysi.app.data.ledger.DebtEventSummary? = null,
+    lastCategory: UUID? = null,
     debt: DebtSummary,
     categories: List<CategorySummary>,
     busy: Boolean,
@@ -67,13 +69,14 @@ fun WriteOffFormScreen(
         categories.filter { !it.archived && it.direction == direction }
     }
     var amountText by rememberSaveable(debt.id) {
-        mutableStateOf(formatExactMoney(kotlin.math.abs(balance)))
+        mutableStateOf(formatExactMoney(kotlin.math.abs(event?.debtMovements?.single()?.amountMinor ?: balance)))
     }
-    var note by rememberSaveable(debt.id) { mutableStateOf("") }
-    var dateEpochDay by rememberSaveable(debt.id) { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var note by rememberSaveable(debt.id) { mutableStateOf(event?.note.orEmpty()) }
+    var dateEpochDay by rememberSaveable(debt.id) { mutableLongStateOf((event?.date?.let(::millisToLocalDate) ?: LocalDate.now()).toEpochDay()) }
     var categoryId by rememberSaveable(debt.id) {
         mutableStateOf(
-            eligibleCategories.firstOrNull { it.role == systemRole }?.id?.toString()
+            eligibleCategories.firstOrNull { it.id == lastCategory }?.id?.toString()
+                ?: eligibleCategories.firstOrNull { it.role == systemRole }?.id?.toString()
                 ?: eligibleCategories.firstOrNull()?.id?.toString().orEmpty(),
         )
     }
@@ -82,7 +85,7 @@ fun WriteOffFormScreen(
     var localError by remember { mutableStateOf<Int?>(null) }
     val errorText = error?.asString()
     val date = LocalDate.ofEpochDay(dateEpochDay)
-    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
+    var clock by rememberSaveable { mutableStateOf(initialTime(event?.date)) }
     val selectedCategory = eligibleCategories.firstOrNull { it.id.toString() == categoryId }
     val amountMinor = (parseOperationMoney(amountText, debt.currency) as? OperationParseResult.Value)?.minor
     val after = if (amountMinor != null && amountMinor > 0L) {

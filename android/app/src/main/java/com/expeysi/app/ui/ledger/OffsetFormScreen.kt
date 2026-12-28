@@ -91,6 +91,7 @@ fun OffsetFormScreen(
         date: java.time.LocalDateTime,
         note: String,
     ) -> Unit,
+    event: com.expeysi.app.data.ledger.DebtEventSummary? = null,
     partyFilter: UUID? = null,
     initialFirstDebtId: UUID? = null,
     initialSecondDebtId: UUID? = null,
@@ -127,11 +128,13 @@ fun OffsetFormScreen(
     }.orEmpty()
     var firstId by rememberSaveable { mutableStateOf(initialFirst?.id?.toString().orEmpty()) }
     var secondId by rememberSaveable { mutableStateOf(initialSecond?.id?.toString().orEmpty()) }
-    var firstText by rememberSaveable { mutableStateOf(initialFirstText) }
-    var secondText by rememberSaveable { mutableStateOf(initialSecondText) }
+    var firstText by rememberSaveable { mutableStateOf(event?.debtMovements?.firstOrNull { it.debtId == initialFirstDebtId }
+        ?.let { formatExactMoney(kotlin.math.abs(it.amountMinor)) } ?: initialFirstText) }
+    var secondText by rememberSaveable { mutableStateOf(event?.debtMovements?.firstOrNull { it.debtId == initialSecondDebtId }
+        ?.let { formatExactMoney(kotlin.math.abs(it.amountMinor)) } ?: initialSecondText) }
     var rateInverted by rememberSaveable { mutableStateOf(false) }
-    var dateEpochDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
-    var note by rememberSaveable { mutableStateOf("") }
+    var dateEpochDay by rememberSaveable { mutableLongStateOf((event?.date?.let(::millisToLocalDate) ?: LocalDate.now()).toEpochDay()) }
+    var note by rememberSaveable { mutableStateOf(event?.note.orEmpty()) }
     var showFirstPicker by remember { mutableStateOf(false) }
     var showSecondPicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -144,7 +147,7 @@ fun OffsetFormScreen(
     val second = debts.firstOrNull { it.id.toString() == secondId }
     val sameCurrency = first != null && second != null && first.currency == second.currency
     val date = LocalDate.ofEpochDay(dateEpochDay)
-    var clock by rememberSaveable { mutableStateOf(initialTime(null)) }
+    var clock by rememberSaveable { mutableStateOf(initialTime(event?.date)) }
     val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val secondFocus = remember { FocusRequester() }

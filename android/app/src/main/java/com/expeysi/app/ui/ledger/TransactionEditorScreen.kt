@@ -158,6 +158,10 @@ fun TransactionEditorScreen(
     accounts: List<AccountSummary>,
     categories: List<CategorySummary>,
     preferredCurrency: String?,
+    lastAccount: UUID? = null,
+    lastTarget: UUID? = null,
+    lastExpense: UUID? = null,
+    lastIncome: UUID? = null,
     noteSuggestions: List<String>,
     busy: Boolean,
     error: UiText?,
@@ -206,7 +210,8 @@ fun TransactionEditorScreen(
     }
 
     val preferredActive = preferredCurrency?.let { code -> activeAccounts.firstOrNull { it.currency == code } }
-    val defaultSourceId = preferredActive?.id?.toString()
+    val defaultSourceId = activeAccounts.firstOrNull { it.id == lastAccount }?.id?.toString()
+        ?: preferredActive?.id?.toString()
         ?: if (preferredCurrency == null) activeAccounts.firstOrNull()?.id?.toString().orEmpty() else ""
     val targetCandidates = if (defaultSourceId.isBlank()) {
         emptyList()
@@ -214,7 +219,8 @@ fun TransactionEditorScreen(
         activeAccounts.filter { it.id.toString() != defaultSourceId }
     }
     val defaultTargetId = (
-        targetCandidates.firstOrNull { it.currency == preferredCurrency } ?: targetCandidates.firstOrNull()
+        targetCandidates.firstOrNull { it.id == lastTarget }
+            ?: targetCandidates.firstOrNull { it.currency == preferredCurrency } ?: targetCandidates.firstOrNull()
         )?.id?.toString().orEmpty()
     val defaultRegularAccountId = if (editingEvent != null && editingEvent.type != EventType.TRANSFER) {
         editingEvent.accountMovements.firstOrNull()?.accountId?.toString().orEmpty()
@@ -227,12 +233,14 @@ fun TransactionEditorScreen(
     val initialAmountMinor = initialMovement?.let { abs(it.amountMinor) }
     val initialExpenseCategoryId = when {
         editingEvent?.type == EventType.EXPENSE -> initialAllocations.firstOrNull()?.categoryId?.toString().orEmpty()
-        editingEvent == null -> expenseCategories.firstOrNull()?.id?.toString().orEmpty()
+        editingEvent == null -> (expenseCategories.firstOrNull { it.id == lastExpense }
+            ?: expenseCategories.firstOrNull())?.id?.toString().orEmpty()
         else -> expenseCategories.firstOrNull()?.id?.toString().orEmpty()
     }
     val initialIncomeCategoryId = when {
         editingEvent?.type == EventType.INCOME -> initialAllocations.firstOrNull()?.categoryId?.toString().orEmpty()
-        editingEvent == null -> incomeCategories.firstOrNull()?.id?.toString().orEmpty()
+        editingEvent == null -> (incomeCategories.firstOrNull { it.id == lastIncome }
+            ?: incomeCategories.firstOrNull())?.id?.toString().orEmpty()
         else -> incomeCategories.firstOrNull()?.id?.toString().orEmpty()
     }
     val initialParts = if (editingEvent?.type == EventType.EXPENSE && initialAllocations.size > 1) {

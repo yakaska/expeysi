@@ -757,10 +757,15 @@ class LedgerSessionManager @Inject constructor(
         amount: LedgerMoney,
         accountId: UUID?,
         paymentAmount: LedgerMoney?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
+        title: String,
+        dueDate: LocalDate?,
     ) = bookCommand(bookId) { store, uid, now ->
-        store.editDebtIssue(debtId, eventId, amount, accountId, paymentAmount, date, note, uid, now)
+        store.editDebtIssue(
+            debtId, eventId, amount, accountId, paymentAmount, date.toLocalDate(), note, uid, now,
+            date.toLocalTime(), title, dueDate,
+        )
     }
 
     suspend fun saveRepayment(

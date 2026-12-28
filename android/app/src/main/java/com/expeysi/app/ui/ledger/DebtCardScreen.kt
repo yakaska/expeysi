@@ -101,6 +101,7 @@ fun DebtCardScreen(
     onWriteOff: () -> Unit,
     onDeleteDebt: () -> Unit,
     onDeleteEvent: (UUID) -> Unit,
+    onEditEvent: (DebtEventSummary) -> Unit = {},
     initiallyNoteExpanded: Boolean = false,
     locale: Locale = Locale.getDefault(),
 ) {
@@ -233,6 +234,7 @@ fun DebtCardScreen(
                     repaymentSide = model.repaymentSide,
                     partyArchived = partyArchived,
                     currentYear = currentYear,
+                    onEditOperation = { if (!busy) onEditEvent(it) },
                     onDeleteRequest = { deleteEventTarget = it },
                     locale = locale,
                 )
@@ -626,6 +628,7 @@ private fun DebtHistoryCard(
     repaymentSide: DebtSide,
     partyArchived: Boolean,
     currentYear: Int,
+    onEditOperation: (DebtEventSummary) -> Unit,
     onDeleteRequest: (DebtEventSummary) -> Unit,
     locale: Locale,
 ) {
@@ -650,6 +653,7 @@ private fun DebtHistoryCard(
                     repaymentSide = repaymentSide,
                     partyArchived = partyArchived,
                     currentYear = currentYear,
+                    onEditOperation = { onEditOperation(entry.event) },
                     onDeleteRequest = { onDeleteRequest(entry.event) },
                     locale = locale,
                 )
@@ -664,6 +668,7 @@ private fun DebtHistoryRow(
     repaymentSide: DebtSide,
     partyArchived: Boolean,
     currentYear: Int,
+    onEditOperation: () -> Unit,
     onDeleteRequest: () -> Unit,
     locale: Locale,
 ) {
@@ -697,7 +702,7 @@ private fun DebtHistoryRow(
     }
     Box {
         HomeListRow(
-            onClick = null,
+            onClick = if (!partyArchived) onEditOperation else null,
             modifier = rowModifier,
             height = 56.dp,
             onLongClick = if (canDelete) ({ menuOpen = true }) else null,

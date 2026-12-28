@@ -292,7 +292,14 @@ class SessionViewModel @Inject constructor(
         debtFormSelectionStore.partyId(currentUserId(), familyId, bookId.toString()),
     )
 
-    /** Последний счёт, выбранный при создании долга в этой книге, или null. */
+    fun lastSelection(familyId: String, bookId: UUID, field: String): UUID? =
+        parseUuid(debtFormSelectionStore.selection(currentUserId(), familyId, bookId.toString(), field))
+
+    fun rememberSelection(familyId: String, bookId: UUID, field: String, id: UUID) {
+        debtFormSelectionStore.rememberSelection(currentUserId(), familyId, bookId.toString(), field, id.toString())
+    }
+
+    /** Последний счёт, выбранный при создании операции в этой книге. */
     fun lastDebtAccountId(familyId: String, bookId: UUID): UUID? = parseUuid(
         debtFormSelectionStore.accountId(currentUserId(), familyId, bookId.toString()),
     )
@@ -332,11 +339,13 @@ class SessionViewModel @Inject constructor(
         amount: LedgerMoney,
         accountId: UUID?,
         paymentAmount: LedgerMoney?,
-        date: LocalDate,
+        date: java.time.LocalDateTime,
         note: String,
-        onSuccess: () -> Unit = {},
+        title: String,
+        dueDate: LocalDate?,
+        onSuccess: () -> Unit,
     ) = launchOperation {
-        manager.editDebtIssue(bookId, debtId, eventId, amount, accountId, paymentAmount, date, note)
+        manager.editDebtIssue(bookId, debtId, eventId, amount, accountId, paymentAmount, date, note, title, dueDate)
         onSuccess()
     }
 

@@ -118,7 +118,6 @@ private fun DebtFormPreview(
                 onBack = {},
                 onClearError = {},
                 onCreate = { _, _, _, _, _, _, _, _, _, _ -> },
-                onUpdate = { _, _, _, _ -> },
                 preselectedPartyId = partyId,
                 preselectedCurrency = currency,
                 preselectedAccountId = accountId,
