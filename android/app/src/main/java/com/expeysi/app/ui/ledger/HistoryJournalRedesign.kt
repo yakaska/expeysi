@@ -182,7 +182,13 @@ internal fun HistoryOperationRow(
                 }
                 if (!stacked) {
                     Spacer(Modifier.width(ExpeysiSpacing.InnerGap))
-                    HistoryAmounts(ui, Modifier.widthIn(max = 132.dp), debtEntry)
+                    HistoryAmounts(
+                        ui,
+                        Modifier
+                            .align(Alignment.CenterVertically)
+                            .widthIn(max = 132.dp),
+                        debtEntry,
+                    )
                 }
             }
             if (stacked) HistoryAmounts(ui, Modifier.fillMaxWidth().padding(top = 4.dp), debtEntry)
