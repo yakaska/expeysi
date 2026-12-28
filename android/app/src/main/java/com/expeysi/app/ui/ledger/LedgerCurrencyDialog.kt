@@ -41,6 +41,7 @@ fun LedgerCurrencyDialog(
     selectedCode: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    asSheet: Boolean = false,
 ) {
     val currencies = remember {
         CurrencySeed.all
@@ -68,8 +69,12 @@ fun LedgerCurrencyDialog(
             )
         }
     }
-    val labels = remember(currencies) { currencies.associate { it.code to CurrencyLabels.title(it.code) } }
+    if (asSheet) {
+        AccountCurrencySheet(selectedCode, sections, query, { query = it }, onSelect, onDismiss)
+        return
+    }
 
+    val labels = remember(currencies) { currencies.associate { it.code to CurrencyLabels.title(it.code) } }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
@@ -137,7 +142,7 @@ fun LedgerCurrencyDialog(
     )
 }
 
-private fun sectionTitle(kind: SectionKind): Int = when (kind) {
+internal fun sectionTitle(kind: SectionKind): Int = when (kind) {
     SectionKind.CURRENT -> R.string.balance_currency_current
     SectionKind.RECENT -> R.string.balance_currency_recent
     SectionKind.USED -> R.string.balance_currency_used

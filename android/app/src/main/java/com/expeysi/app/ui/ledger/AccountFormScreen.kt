@@ -16,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -85,6 +84,7 @@ fun AccountFormScreen(
     if (showCurrency) {
         LedgerCurrencyDialog(
             selectedCode = currency,
+            asSheet = true,
             onSelect = {
                 currency = it
                 openingError = false
@@ -180,6 +180,43 @@ fun AccountFormScreen(
             if (busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
+            if (!editing) {
+                AccountCreationFields(
+                    name = name,
+                    nameError = nameError,
+                    onName = {
+                        name = it
+                        showNameError = false
+                        clearErrors()
+                    },
+                    currency = currency,
+                    onCurrency = { showCurrency = true },
+                    opening = opening,
+                    openingError = openingError,
+                    openingMinor = when {
+                        currency.isBlank() -> null
+                        opening.isBlank() -> 0L
+                        else -> parseOpeningBalance(opening, currency)
+                    },
+                    onOpening = {
+                        opening = it
+                        openingError = false
+                        clearErrors()
+                    },
+                    icon = iconKey,
+                    color = colorKey,
+                    onIcon = {
+                        iconKey = it
+                        clearErrors()
+                    },
+                    onColor = {
+                        colorKey = it
+                        clearErrors()
+                    },
+                )
+                if (errorText != null) Text(errorText, color = MaterialTheme.colorScheme.error)
+                return@Column
+            }
             EntityPreview(name = name) {
                 CategoryIcon(iconKey = iconKey, colorKey = colorKey, size = 48.dp)
             }
@@ -204,51 +241,15 @@ fun AccountFormScreen(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            if (editing) {
-                OutlinedTextField(
-                    value = CurrencyLabels.title(currency),
-                    onValueChange = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.book_currency_title)) },
-                    supportingText = { Text(stringResource(R.string.account_currency_fixed_hint)) },
-                    singleLine = true,
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.book_currency_title), style = MaterialTheme.typography.titleSmall)
-                    OutlinedButton(
-                        onClick = { showCurrency = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (currency.isBlank()) {
-                                stringResource(R.string.common_select)
-                            } else {
-                                CurrencyLabels.title(currency)
-                            },
-                        )
-                    }
-                }
-                LedgerMoneyTextField(
-                    value = opening,
-                    onValueChange = {
-                        opening = it
-                        openingError = false
-                        clearErrors()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.account_opening_balance)) },
-                    isError = openingError,
-                    supportingText = {
-                        Text(
-                            stringResource(
-                                if (openingError) R.string.account_opening_error else R.string.account_opening_hint,
-                            ),
-                        )
-                    },
-                )
-            }
+            OutlinedTextField(
+                value = CurrencyLabels.title(currency),
+                onValueChange = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.book_currency_title)) },
+                supportingText = { Text(stringResource(R.string.account_currency_fixed_hint)) },
+                singleLine = true,
+            )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.common_icon), style = MaterialTheme.typography.titleSmall)
                 IconGrid(
