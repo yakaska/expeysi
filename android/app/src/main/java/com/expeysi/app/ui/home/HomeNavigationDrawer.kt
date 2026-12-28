@@ -43,12 +43,13 @@ import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.StackedBarChart
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.TextFormat
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
@@ -60,7 +61,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,6 +99,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
 import com.expeysi.app.data.FontChoice
 import com.expeysi.app.data.ThemeMode
+import com.expeysi.app.ui.common.AppSelectionDialog
 import com.expeysi.app.ui.ledger.ConfirmDialog
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionChevron
@@ -328,7 +329,7 @@ internal fun HomeNavigationDrawer(
                             trailing = { DrawerValueText(currentThemeLabel) },
                         )
                         DrawerItem(
-                            icon = Icons.Outlined.TextFormat,
+                            icon = Icons.Outlined.TextFields,
                             title = stringResource(R.string.drawer_font),
                             onClick = { closeDrawerThen { showFontPicker = true } },
                             trailing = { DrawerValueText(currentFontLabel) },
@@ -383,20 +384,14 @@ internal fun HomeNavigationDrawer(
         ThemePickerDialog(
             selectedMode = themeMode,
             onDismiss = { showThemePicker = false },
-            onSelect = { selected ->
-                showThemePicker = false
-                themeViewModel.setMode(selected)
-            },
+            onSelect = themeViewModel::setMode,
         )
     }
     if (showFontPicker) {
         FontPickerDialog(
             selectedFont = fontChoice,
             onDismiss = { showFontPicker = false },
-            onSelect = { selected ->
-                showFontPicker = false
-                themeViewModel.setFont(selected)
-            },
+            onSelect = themeViewModel::setFont,
         )
     }
     if (showReminderPicker) {
@@ -436,6 +431,12 @@ internal fun HomeNavigationDrawer(
     }
 }
 
+private enum class LanguageChoice(val tag: String?) {
+    SYSTEM(null),
+    ENGLISH("en"),
+    RUSSIAN("ru"),
+}
+
 /** Диалог переключения языка: выбор применяется сразу, активити пересоздаётся. */
 @Composable
 private fun LanguagePickerDialog(onDismiss: () -> Unit) {
@@ -444,38 +445,25 @@ private fun LanguagePickerDialog(onDismiss: () -> Unit) {
         .takeIf { !it.isEmpty }
         ?.get(0)
         ?.language
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.drawer_language)) },
-        text = {
-            Column {
-                RadioOption(
-                    label = stringResource(R.string.language_system),
-                    selected = activeLanguageTag == null,
-                    onClick = {
-                        onDismiss()
-                        applyLanguage(null)
-                    },
-                )
-                RadioOption(
-                    label = stringResource(R.string.language_english),
-                    selected = activeLanguageTag == "en",
-                    onClick = {
-                        onDismiss()
-                        applyLanguage("en")
-                    },
-                )
-                RadioOption(
-                    label = stringResource(R.string.language_russian),
-                    selected = activeLanguageTag == "ru",
-                    onClick = {
-                        onDismiss()
-                        applyLanguage("ru")
-                    },
-                )
+    val selected = LanguageChoice.entries.firstOrNull { it.tag == activeLanguageTag }
+        ?: LanguageChoice.SYSTEM
+    val systemLabel = stringResource(R.string.language_system)
+    val englishLabel = stringResource(R.string.language_english)
+    val russianLabel = stringResource(R.string.language_russian)
+    AppSelectionDialog(
+        title = stringResource(R.string.drawer_language),
+        icon = Icons.Outlined.Language,
+        options = LanguageChoice.entries,
+        selectedOption = selected,
+        optionLabel = { choice ->
+            when (choice) {
+                LanguageChoice.SYSTEM -> systemLabel
+                LanguageChoice.ENGLISH -> englishLabel
+                LanguageChoice.RUSSIAN -> russianLabel
             }
         },
-        confirmButton = {},
+        onOptionSelected = { choice -> applyLanguage(choice.tag) },
+        onDismissRequest = onDismiss,
     )
 }
 
@@ -492,29 +480,23 @@ private fun ThemePickerDialog(
     onDismiss: () -> Unit,
     onSelect: (ThemeMode) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.drawer_theme)) },
-        text = {
-            Column {
-                RadioOption(
-                    label = stringResource(R.string.theme_system),
-                    selected = selectedMode == ThemeMode.SYSTEM,
-                    onClick = { onSelect(ThemeMode.SYSTEM) },
-                )
-                RadioOption(
-                    label = stringResource(R.string.theme_light),
-                    selected = selectedMode == ThemeMode.LIGHT,
-                    onClick = { onSelect(ThemeMode.LIGHT) },
-                )
-                RadioOption(
-                    label = stringResource(R.string.theme_dark),
-                    selected = selectedMode == ThemeMode.DARK,
-                    onClick = { onSelect(ThemeMode.DARK) },
-                )
+    val systemLabel = stringResource(R.string.theme_system)
+    val lightLabel = stringResource(R.string.theme_light)
+    val darkLabel = stringResource(R.string.theme_dark)
+    AppSelectionDialog(
+        title = stringResource(R.string.drawer_theme),
+        icon = Icons.Outlined.DarkMode,
+        options = ThemeMode.entries,
+        selectedOption = selectedMode,
+        optionLabel = { mode ->
+            when (mode) {
+                ThemeMode.SYSTEM -> systemLabel
+                ThemeMode.LIGHT -> lightLabel
+                ThemeMode.DARK -> darkLabel
             }
         },
-        confirmButton = {},
+        onOptionSelected = onSelect,
+        onDismissRequest = onDismiss,
     )
 }
 
@@ -525,29 +507,23 @@ private fun FontPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (FontChoice) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.drawer_font)) },
-        text = {
-            Column {
-                RadioOption(
-                    label = stringResource(R.string.drawer_font_manrope),
-                    selected = selectedFont == FontChoice.MANROPE,
-                    onClick = { onSelect(FontChoice.MANROPE) },
-                )
-                RadioOption(
-                    label = stringResource(R.string.drawer_font_inter),
-                    selected = selectedFont == FontChoice.INTER,
-                    onClick = { onSelect(FontChoice.INTER) },
-                )
-                RadioOption(
-                    label = stringResource(R.string.drawer_font_golos),
-                    selected = selectedFont == FontChoice.GOLOS,
-                    onClick = { onSelect(FontChoice.GOLOS) },
-                )
+    val manropeLabel = stringResource(R.string.drawer_font_manrope)
+    val interLabel = stringResource(R.string.drawer_font_inter)
+    val golosLabel = stringResource(R.string.drawer_font_golos)
+    AppSelectionDialog(
+        title = stringResource(R.string.drawer_font),
+        icon = Icons.Outlined.TextFields,
+        options = FontChoice.entries,
+        selectedOption = selectedFont,
+        optionLabel = { font ->
+            when (font) {
+                FontChoice.MANROPE -> manropeLabel
+                FontChoice.INTER -> interLabel
+                FontChoice.GOLOS -> golosLabel
             }
         },
-        confirmButton = {},
+        onOptionSelected = onSelect,
+        onDismissRequest = onDismiss,
     )
 }
 
@@ -580,25 +556,6 @@ private fun ReminderTimePickerDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
-}
-
-@Composable
-private fun RadioOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.size(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
 }
 
 @Composable
