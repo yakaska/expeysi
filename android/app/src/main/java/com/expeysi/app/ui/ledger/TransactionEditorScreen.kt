@@ -233,14 +233,18 @@ fun TransactionEditorScreen(
     val initialAmountMinor = initialMovement?.let { abs(it.amountMinor) }
     val initialExpenseCategoryId = when {
         editingEvent?.type == EventType.EXPENSE -> initialAllocations.firstOrNull()?.categoryId?.toString().orEmpty()
-        editingEvent == null -> (expenseCategories.firstOrNull { it.id == lastExpense }
-            ?: expenseCategories.firstOrNull())?.id?.toString().orEmpty()
+        editingEvent == null -> (
+            expenseCategories.firstOrNull { it.id == lastExpense }
+                ?: expenseCategories.firstOrNull()
+            )?.id?.toString().orEmpty()
         else -> expenseCategories.firstOrNull()?.id?.toString().orEmpty()
     }
     val initialIncomeCategoryId = when {
         editingEvent?.type == EventType.INCOME -> initialAllocations.firstOrNull()?.categoryId?.toString().orEmpty()
-        editingEvent == null -> (incomeCategories.firstOrNull { it.id == lastIncome }
-            ?: incomeCategories.firstOrNull())?.id?.toString().orEmpty()
+        editingEvent == null -> (
+            incomeCategories.firstOrNull { it.id == lastIncome }
+                ?: incomeCategories.firstOrNull()
+            )?.id?.toString().orEmpty()
         else -> incomeCategories.firstOrNull()?.id?.toString().orEmpty()
     }
     val initialParts = if (editingEvent?.type == EventType.EXPENSE && initialAllocations.size > 1) {

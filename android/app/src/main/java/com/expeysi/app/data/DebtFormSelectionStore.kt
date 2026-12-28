@@ -7,7 +7,7 @@ import javax.inject.Singleton
 
 /**
  * Последний выбор в формах операций и долгов.
- * Хранятся локально и раздельно для пользователя, семьи и книги.
+ * Хранится локально и раздельно для пользователя, семьи и книги.
  */
 @Singleton
 class DebtFormSelectionStore @Inject constructor(
@@ -23,8 +23,7 @@ class DebtFormSelectionStore @Inject constructor(
         null,
     )
 
-    fun selection(userId: String, familyId: String, bookId: String, field: String): String? =
-        prefs.getString("operation:$field:$userId:$familyId:$bookId", null)
+    fun selection(userId: String, familyId: String, bookId: String, field: String): String? = prefs.getString("operation:$field:$userId:$familyId:$bookId", null)
 
     fun rememberSelection(userId: String, familyId: String, bookId: String, field: String, id: String) {
         prefs.edit {
@@ -36,9 +35,7 @@ class DebtFormSelectionStore @Inject constructor(
     fun select(userId: String, familyId: String, bookId: String, partyId: String, accountId: String?) {
         prefs.edit {
             putString(partyKey(userId, familyId, bookId), partyId)
-            if (accountId != null) {
-                putString(accountKey(userId, familyId, bookId), accountId)
-            }
+            putString(accountKey(userId, familyId, bookId), accountId)
         }
     }
 

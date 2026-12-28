@@ -128,10 +128,18 @@ fun OffsetFormScreen(
     }.orEmpty()
     var firstId by rememberSaveable { mutableStateOf(initialFirst?.id?.toString().orEmpty()) }
     var secondId by rememberSaveable { mutableStateOf(initialSecond?.id?.toString().orEmpty()) }
-    var firstText by rememberSaveable { mutableStateOf(event?.debtMovements?.firstOrNull { it.debtId == initialFirstDebtId }
-        ?.let { formatExactMoney(kotlin.math.abs(it.amountMinor)) } ?: initialFirstText) }
-    var secondText by rememberSaveable { mutableStateOf(event?.debtMovements?.firstOrNull { it.debtId == initialSecondDebtId }
-        ?.let { formatExactMoney(kotlin.math.abs(it.amountMinor)) } ?: initialSecondText) }
+    var firstText by rememberSaveable {
+        mutableStateOf(
+            event?.debtMovements?.firstOrNull { it.debtId == initialFirstDebtId }
+                ?.let { formatExactMoney(kotlin.math.abs(it.amountMinor)) } ?: initialFirstText,
+        )
+    }
+    var secondText by rememberSaveable {
+        mutableStateOf(
+            event?.debtMovements?.firstOrNull { it.debtId == initialSecondDebtId }
+                ?.let { formatExactMoney(kotlin.math.abs(it.amountMinor)) } ?: initialSecondText,
+        )
+    }
     var rateInverted by rememberSaveable { mutableStateOf(false) }
     var dateEpochDay by rememberSaveable { mutableLongStateOf((event?.date?.let(::millisToLocalDate) ?: LocalDate.now()).toEpochDay()) }
     var note by rememberSaveable { mutableStateOf(event?.note.orEmpty()) }

@@ -1177,7 +1177,11 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
         composable(
             route = "book/{bookId}/debt/{debtId}/edit?eventId={eventId}",
             arguments = listOf(
-                navArgument("eventId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("eventId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
                 navArgument("bookId") { type = NavType.StringType },
                 navArgument("debtId") { type = NavType.StringType },
             ),
@@ -1243,7 +1247,9 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 else -> RepaymentFormScreen(
                     lastAccount = viewModel.lastDebtAccountId(family.familyId, book.id),
                     lastCategory = viewModel.lastSelection(
-                        family.familyId, book.id, if (debt.balanceMinor > 0L) "income" else "expense",
+                        family.familyId,
+                        book.id,
+                        if (debt.balanceMinor > 0L) "income" else "expense",
                     ),
                     debt = debt,
                     party = family.catalog.parties.firstOrNull { it.id == debt.partyId },
@@ -1299,7 +1305,9 @@ private fun LedgerNavigation(viewModel: SessionViewModel) {
                 )
                 else -> WriteOffFormScreen(
                     lastCategory = viewModel.lastSelection(
-                        family.familyId, book.id, if (debt.balanceMinor > 0L) "writeExpense" else "writeIncome",
+                        family.familyId,
+                        book.id,
+                        if (debt.balanceMinor > 0L) "writeExpense" else "writeIncome",
                     ),
                     debt = debt,
                     categories = family.catalog.categories,

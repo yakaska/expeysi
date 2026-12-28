@@ -53,10 +53,12 @@ internal fun DebtEventEditor(
     }
     val current = available.first { it.id == debt.id }
     val affected = available.filter { it.id in movements }
-    val unavailable = affected.size != movements.size || affected.any { item ->
-        parties.none { it.id == item.partyId && !it.archived } ||
-            (!opening && (item.closed || (item.balanceMinor > 0) == (movements.getValue(item.id).amountMinor > 0)))
-    } || (cash != null && accounts.none { it.id == cash.accountId && !it.archived }) ||
+    val unavailable = affected.size != movements.size ||
+        affected.any { item ->
+            parties.none { it.id == item.partyId && !it.archived } ||
+                (!opening && (item.closed || (item.balanceMinor > 0) == (movements.getValue(item.id).amountMinor > 0)))
+        } ||
+        (cash != null && accounts.none { it.id == cash.accountId && !it.archived }) ||
         (allocation != null && categories.none { it.id == allocation.categoryId && !it.archived })
     if (unavailable) {
         LedgerUnavailableScreen(

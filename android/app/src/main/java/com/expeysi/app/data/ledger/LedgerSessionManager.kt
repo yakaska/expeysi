@@ -757,14 +757,15 @@ class LedgerSessionManager @Inject constructor(
         amount: LedgerMoney,
         accountId: UUID?,
         paymentAmount: LedgerMoney?,
-        date: java.time.LocalDateTime,
+        date: LocalDate,
         note: String,
-        title: String,
-        dueDate: LocalDate?,
+        title: String? = null,
+        dueDate: LocalDate? = null,
+        clock: java.time.LocalTime? = null,
     ) = bookCommand(bookId) { store, uid, now ->
         store.editDebtIssue(
-            debtId, eventId, amount, accountId, paymentAmount, date.toLocalDate(), note, uid, now,
-            date.toLocalTime(), title, dueDate,
+            debtId, eventId, amount, accountId, paymentAmount, date, note, uid, now,
+            clock, title, dueDate,
         )
     }
 
