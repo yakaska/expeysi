@@ -49,6 +49,22 @@ fun DayGroupHeader(
     )
 }
 
+/** Прежний однострочный заголовок дня для ленты главной. */
+@Composable
+fun DayGroupHeader(label: String, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Отступы (modifier) применяются после фона: плашка закрывает их,
+        // иначе в стик-заголовке виден прозрачный зазор сверху.
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .then(modifier),
+    )
+}
+
 /**
  * Общий заголовок дня: дата и сумма разнесены по краям, стоят на одной
  * baseline. Если обе подписи не помещаются в строку, сумма уходит на вторую

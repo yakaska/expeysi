@@ -46,7 +46,9 @@
     <string name="home_yesterday">Yesterday</string>
     <string name="home_seven_days">7 days</string>
     <string name="home_thirty_days">30 days</string>
-<string name="home_balance">Total balance</string>
+    <string name="home_balance">Total balance</string>
+    <string name="home_card_expand_cd">Expand %1$s card</string>
+    <string name="home_card_collapse_cd">Collapse %1$s card</string>
 <string name="home_title_with_currency">%1$s · %2$s</string>
 <string name="home_more_accounts" translatable="false">+%1$d</string>
 <plurals name="home_accounts_more">
@@ -54,7 +56,8 @@
     <item quantity="other">%1$d more accounts</item>
 </plurals>
 <string name="home_accounts_show_less">Show less</string>
-<string name="home_net_cash_flow">Net cash flow</string>
+    <string name="home_net_cash_flow">Net cash flow</string>
+    <string name="home_net_cash_flow_cd">%1$s: %2$s</string>
 <string name="home_cash_flow_title">Cash flow</string>
 <string name="home_analysis_action">Analysis</string>
 <string name="home_top_expenses">Top expenses</string>

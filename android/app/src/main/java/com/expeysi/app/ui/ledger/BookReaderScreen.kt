@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
+import com.expeysi.app.data.ledger.HomeExpanded
 import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
@@ -92,6 +93,8 @@ private const val TAB_HISTORY_SEPARATOR = "|"
 internal fun BookReaderScreen(
     readHomeVisibility: (UUID) -> HomeVisibility,
     saveHomeVisibility: (UUID, HomeVisibility) -> Unit,
+    readHomeExpanded: (UUID) -> HomeExpanded,
+    saveHomeExpanded: (UUID, HomeExpanded) -> Unit,
     onInvite: () -> Unit,
     onLeaveFamily: () -> Unit,
     onSignOut: () -> Unit,
@@ -191,6 +194,7 @@ internal fun BookReaderScreen(
     if (books) BookPicker(catalog.active, bookId, { books = false }, onOpenBook, onNewBook, onManage)
     val home = tab == HomeDestination.HOME
     var visibility by remember(family.familyId, bookId) { mutableStateOf(readHomeVisibility(bookId)) }
+    var homeExpanded by remember(family.familyId, bookId) { mutableStateOf(readHomeExpanded(bookId)) }
     var customizing by rememberSaveable(family.familyId, bookId) { mutableStateOf(false) }
     if (home && customizing && book != null) {
         HomeCustomizationSheet(
@@ -608,6 +612,11 @@ internal fun BookReaderScreen(
                                             BookHome(
                                                 book, catalog, journal, list, days,
                                                 visibility = visibility,
+                                                expanded = homeExpanded,
+                                                onExpandedChange = {
+                                                    homeExpanded = it
+                                                    saveHomeExpanded(bookId, it)
+                                                },
                                                 onCustomize = { customizing = true },
                                                 onPeriod = { days = it },
                                                 onCurrency = { code ->

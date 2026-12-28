@@ -44,7 +44,9 @@
     <string name="home_yesterday">Вчера</string>
     <string name="home_seven_days">7 дней</string>
     <string name="home_thirty_days">30 дней</string>
-<string name="home_balance">Общий баланс</string>
+    <string name="home_balance">Общий баланс</string>
+    <string name="home_card_expand_cd">Развернуть карточку «%1$s»</string>
+    <string name="home_card_collapse_cd">Свернуть карточку «%1$s»</string>
 <string name="home_title_with_currency">%1$s · %2$s</string>
 <plurals name="home_accounts_more">
     <item quantity="one">Ещё %1$d счёт</item>
@@ -53,7 +55,8 @@
     <item quantity="other">Ещё %1$d счёта</item>
 </plurals>
 <string name="home_accounts_show_less">Свернуть</string>
-<string name="home_net_cash_flow">Чистый денежный поток</string>
+    <string name="home_net_cash_flow">Чистый денежный поток</string>
+    <string name="home_net_cash_flow_cd">%1$s: %2$s</string>
 <string name="home_cash_flow_title">Движение средств</string>
 <string name="home_analysis_action">Анализ</string>
 <string name="home_top_expenses">Основные расходы</string>

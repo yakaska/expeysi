@@ -35,6 +35,7 @@ import com.expeysi.app.R
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.BookSummary
 import com.expeysi.app.data.ledger.CategoryKey
+import com.expeysi.app.data.ledger.HomeExpanded
 import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
@@ -83,6 +84,8 @@ internal fun BookHome(
     onDebt: (UUID) -> Unit,
     visibility: HomeVisibility,
     onCustomize: () -> Unit,
+    expanded: HomeExpanded = HomeExpanded(),
+    onExpandedChange: (HomeExpanded) -> Unit = {},
 ) {
     val today = LocalDate.now()
     val code = catalog.currency
@@ -142,7 +145,7 @@ internal fun BookHome(
             state = list,
             modifier = Modifier.widthIn(max = 600.dp).fillMaxSize(),
             contentPadding = ledgerListPadding(bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGap),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Зазоры сворачиваются вместе с карточками. Лента ниже остаётся ленивой.
             item("home-cards") {
@@ -161,6 +164,8 @@ internal fun BookHome(
                             currencies = catalog.currencies,
                             onCurrencySelect = onCurrency,
                             modifier = card,
+                            expanded = expanded.balance,
+                            onExpandedChange = { onExpandedChange(expanded.copy(balance = it)) },
                         )
                     }
                     if (code != null && catalog.currencies.size > 1) {
@@ -177,6 +182,8 @@ internal fun BookHome(
                             onSelectCurrency = onDebtCurrency,
                             onOpenDebts = onDebts,
                             modifier = card,
+                            expanded = expanded.debts,
+                            onExpandedChange = { onExpandedChange(expanded.copy(debts = it)) },
                         )
                     }
                     MotionExpandable(visible = showSummary) {
@@ -192,6 +199,8 @@ internal fun BookHome(
                                 onSummary = onSummary,
                                 onAnalysis = onAnalysis,
                                 modifier = card,
+                                expanded = expanded.summary,
+                                onExpandedChange = { onExpandedChange(expanded.copy(summary = it)) },
                             )
                         }
                     }
@@ -238,12 +247,9 @@ internal fun BookHome(
                             entry,
                             catalog,
                             click,
-                            modifier = motionAnimateItem(itemsReady).padding(horizontal = ExpeysiSpacing.CardPadding),
+                            modifier = motionAnimateItem(itemsReady),
                         )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = ExpeysiSpacing.CardPadding + 52.dp, end = ExpeysiSpacing.CardPadding),
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
                 if (next != null) {
@@ -266,6 +272,8 @@ private fun HomeStatistics(
     onSummary: (Boolean) -> Unit,
     onAnalysis: (UUID?) -> Unit,
     modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    onExpandedChange: (Boolean) -> Unit = {},
 ) {
     val amounts = page.totals.amounts()
     val currencies = listOfNotNull(page.filter.currency)
@@ -295,6 +303,8 @@ private fun HomeStatistics(
                 onCategory = { onAnalysis(UUID.fromString(it)) },
                 onAnalysisClick = { onAnalysis(null) },
                 modifier = if (index == 0) modifier else Modifier,
+                expanded = expanded,
+                onExpandedChange = onExpandedChange,
             )
         }
     }

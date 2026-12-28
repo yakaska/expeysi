@@ -73,6 +73,7 @@ private fun BalanceHeroPreview(
                     currencies = PREVIEW_CURRENCIES,
                     onCurrencySelect = {},
                     initiallyExpanded = expanded,
+                    expanded = expanded,
                 )
             }
         }

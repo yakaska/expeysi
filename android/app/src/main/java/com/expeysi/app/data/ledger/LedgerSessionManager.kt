@@ -825,6 +825,19 @@ class LedgerSessionManager @Inject constructor(
         selection.saveHomeVisibility(uid, family.familyId, bookId, visibility)
     }
 
+    fun homeExpanded(bookId: UUID): HomeExpanded {
+        val uid = currentUid ?: return HomeExpanded()
+        val family = _state.value as? SessionState.Family ?: return HomeExpanded()
+        return selection.homeExpanded(uid, family.familyId, bookId)
+    }
+
+    fun setHomeExpanded(bookId: UUID, expanded: HomeExpanded) {
+        val uid = currentUid ?: return
+        val family = _state.value as? SessionState.Family ?: return
+        if (uid != accounts.currentUserId.value || family.catalog.readingBookId != bookId) return
+        selection.saveHomeExpanded(uid, family.familyId, bookId, expanded)
+    }
+
     fun chooseCurrency(book: UUID, code: String) {
         val uid = currentUid ?: return
         val family = _state.value as? SessionState.Family ?: return
