@@ -82,6 +82,7 @@ fun ExpeysiTheme(
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
+            typography = ExpeysiTypography,
             content = content,
         )
     }

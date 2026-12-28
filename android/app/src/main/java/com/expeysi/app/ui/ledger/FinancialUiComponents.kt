@@ -84,6 +84,7 @@ import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.motion.MotionChipLabel
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiMotion
+import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.app.ui.theme.LocalFinanceColors
 import java.util.Locale
@@ -504,14 +505,12 @@ internal fun DebtOverdueIndicator(
             modifier = Modifier.size(16.dp),
         )
         Text(
-            text = text,
-            color = accent,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+    text = text,
+    color = accent,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
     }
 }
 
@@ -563,15 +562,12 @@ internal fun DebtOffsetButton(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = text,
-                color = contentColor,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    text = text,
+    color = contentColor,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.labelLarge,
+)
         }
     }
 }
@@ -718,10 +714,7 @@ internal fun signedHomeMoney(amountMinor: Long, currency: String): String = if (
 
 /** Базовый стиль с табличными цифрами: суммы не «прыгают» при смене значения. */
 @Composable
-internal fun tnumTextStyle(): TextStyle = MaterialTheme.typography.bodyMedium.copy(
-    fontFeatureSettings = "tnum",
-    letterSpacing = 0.sp,
-)
+internal fun tnumTextStyle(): TextStyle = ExpeysiFinanceTypography.amountSmall
 
 /** Смысловой цвет суммы: доходы, расходы, ноль — нейтральный onSurface. */
 @Composable
@@ -754,10 +747,7 @@ internal fun FinanceAutoSizeMoneyText(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val baseStyle = MaterialTheme.typography.bodyLarge.copy(
-        fontWeight = fontWeight,
-        fontFeatureSettings = "tnum",
-    )
+    val baseStyle = ExpeysiFinanceTypography.amountMedium.copy(fontWeight = fontWeight)
     val containerModifier = when {
         maxWidth != null -> modifier.widthIn(max = maxWidth)
         fillWidth -> modifier.fillMaxWidth()
@@ -794,13 +784,16 @@ internal fun FinanceAutoSizeMoneyText(
             }
             probe.sp
         }
+        val fittedStyle = remember(fontSize, fontWeight, baseStyle, lineHeightRatio) {
+            baseStyle.copy(
+                fontSize = fontSize,
+                lineHeight = (fontSize.value * lineHeightRatio).sp,
+            )
+        }
         Text(
             text = text,
             color = color,
-            fontSize = fontSize,
-            lineHeight = (fontSize.value * lineHeightRatio).sp,
-            fontWeight = fontWeight,
-            style = tnumTextStyle(),
+            style = fittedStyle,
             textAlign = textAlign,
             maxLines = 1,
             softWrap = false,

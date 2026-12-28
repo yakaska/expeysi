@@ -63,6 +63,7 @@ import com.expeysi.app.ui.icons.CategoryPalette
 import com.expeysi.app.ui.motion.MotionExpandable
 import com.expeysi.app.ui.motion.motionChevron
 import com.expeysi.app.ui.theme.ExpeysiMotion
+import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import java.util.UUID
 
@@ -320,7 +321,6 @@ private fun MixedTotalColumn(
             color = financeAmountColor(amountMinor),
             maxFontSize = 18.sp,
             minFontSize = 8.sp,
-            fontWeight = FontWeight.Medium,
             fillWidth = true,
             modifier = Modifier.heightIn(min = amountMinHeight),
         )
@@ -345,7 +345,6 @@ private fun DistributionToggle(
         Text(
             text = stringResource(R.string.categoryreport_distribution_title),
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.width(ExpeysiSpacing.CompactGap))
@@ -438,10 +437,7 @@ private fun CategoryBreakdownLegend(
 ) {
     if (items.isEmpty()) return
     var expanded by rememberSaveable(saveKey) { mutableStateOf(false) }
-    val amountStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontWeight = FontWeight.Medium,
-        fontFeatureSettings = "tnum",
-    )
+    val amountStyle = ExpeysiFinanceTypography.amountSmall
     val percentStyle = MaterialTheme.typography.bodySmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

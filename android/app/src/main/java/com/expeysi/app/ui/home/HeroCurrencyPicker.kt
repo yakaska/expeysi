@@ -86,13 +86,11 @@ internal fun HeroCurrencyButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = currencyButtonLabel(currency),
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
+    text = currencyButtonLabel(currency),
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    style = MaterialTheme.typography.labelLarge,
+)
             Spacer(Modifier.width(4.dp))
             Icon(
                 Icons.Filled.ArrowDropDown,

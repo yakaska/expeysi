@@ -77,6 +77,7 @@ import com.expeysi.app.ui.home.DebtRowAmount
 import com.expeysi.app.ui.home.HomeCard
 import com.expeysi.app.ui.home.HomeCardDivider
 import com.expeysi.app.ui.home.HomeListRow
+import com.expeysi.app.ui.theme.ExpeysiFinanceTypography
 import com.expeysi.app.ui.theme.ExpeysiSpacing
 import com.expeysi.core.ledger.DebtSide
 import java.time.LocalDate
@@ -335,12 +336,11 @@ private fun DebtSummaryCard(
         }
         if (partyArchived) {
             Text(
-                text = stringResource(R.string.party_archive_body),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+    text = stringResource(R.string.party_archive_body),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = 4.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         Spacer(Modifier.height(12.dp))
         Row(
@@ -348,11 +348,10 @@ private fun DebtSummaryCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = debtSideLabel(if (model.closed) null else model.currentSide),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    text = debtSideLabel(if (model.closed) null else model.currentSide),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
             if (model.showOverdue) {
                 OverdueBadge()
             }
@@ -383,7 +382,7 @@ private fun DebtSummaryCard(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = stringResource(
+    text = stringResource(
                     if (progress.kind == DebtProgressKind.Closed) {
                         R.string.debt_progress_closed
                     } else {
@@ -392,10 +391,9 @@ private fun DebtSummaryCard(
                     MoneyText.number(progress.settledMinor, debt.currency, locale),
                     MoneyText.money(progress.originalMinor, debt.currency, locale),
                 ),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         if (hasMeta) {
             Spacer(Modifier.height(12.dp))
@@ -432,11 +430,10 @@ private fun DebtSummaryCard(
 @Composable
 private fun SecondaryLine(text: String) {
     Text(
-        text = text,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    text = text,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
 }
 
 @Composable
@@ -447,13 +444,11 @@ private fun OverdueBadge() {
         shape = RoundedCornerShape(8.dp),
     ) {
         Text(
-            text = stringResource(R.string.debt_overdue_badge),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
+    text = stringResource(R.string.debt_overdue_badge),
+    maxLines = 1,
+    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+    style = MaterialTheme.typography.labelMedium,
+)
     }
 }
 
@@ -466,28 +461,26 @@ private fun DebtNote(
     onOverflowChange: (Boolean) -> Unit,
 ) {
     Text(
-        text = note,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = if (expanded) Int.MAX_VALUE else 3,
-        overflow = TextOverflow.Ellipsis,
-        onTextLayout = { layout ->
+    text = note,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = if (expanded) Int.MAX_VALUE else 3,
+    overflow = TextOverflow.Ellipsis,
+    onTextLayout = { layout ->
             if (!expanded) onOverflowChange(layout.hasVisualOverflow)
         },
-    )
+    style = MaterialTheme.typography.bodySmall,
+)
     if (showToggle) {
         TextButton(
             onClick = { onExpandedChange(!expanded) },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
         ) {
             Text(
-                text = stringResource(
+    text = stringResource(
                     if (expanded) R.string.debt_note_collapse else R.string.debt_note_expand,
                 ),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-            )
+    style = MaterialTheme.typography.bodySmall,
+)
         }
     }
 }
@@ -502,19 +495,15 @@ private fun DebtHeroAmount(
     val text = MoneyText.money(kotlin.math.abs(amountMinor), currency, locale)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val baseStyle = MaterialTheme.typography.headlineLarge.copy(
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
-        fontWeight = FontWeight.Medium,
-    )
+    val baseStyle = ExpeysiFinanceTypography.balanceLarge
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val availablePx = with(density) { maxWidth.toPx() }
         val fontSize = remember(text, availablePx, baseStyle) {
-            var probeSize = 34f
+            var probeSize = 32f
             while (probeSize > 18f) {
                 val probe = baseStyle.copy(
                     fontSize = probeSize.sp,
-                    lineHeight = (probeSize + 6f).sp,
+                    lineHeight = (probeSize * 40f / 32f).sp,
                 )
                 val width = measurer.measure(
                     text = text,
@@ -527,11 +516,15 @@ private fun DebtHeroAmount(
             }
             probeSize.sp
         }
+        val fittedStyle = remember(fontSize, baseStyle) {
+            baseStyle.copy(
+                fontSize = fontSize,
+                lineHeight = (fontSize.value * 40f / 32f).sp,
+            )
+        }
         Text(
             text = text,
-            fontSize = fontSize,
-            lineHeight = (fontSize.value + 6f).sp,
-            fontWeight = FontWeight.Medium,
+            style = fittedStyle,
             color = color,
             maxLines = 1,
             softWrap = false,
@@ -639,11 +632,10 @@ private fun DebtHistoryCard(
     if (entries.isEmpty()) {
         HomeCard(contentPadding = PaddingValues(16.dp)) {
             Text(
-                text = stringResource(R.string.debt_history_empty),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    text = stringResource(R.string.debt_history_empty),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         return
     }
@@ -735,13 +727,12 @@ private fun DebtHistoryRow(
                     )
                 }
                 Text(
-                    text = subtitle,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = subtitle,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
             }
         }
         if (canDelete) {

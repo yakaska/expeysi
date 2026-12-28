@@ -103,7 +103,6 @@ internal fun AuthContent(
             Text(
                 text = stringResource(R.string.auth_title),
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 24.dp),

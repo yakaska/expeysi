@@ -115,12 +115,9 @@ internal fun BookTopBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = if (titleEmphasis) {
-                                MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                MaterialTheme.typography.titleLarge
                             } else if (home) {
-                                MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = 0.sp,
-                                )
+                MaterialTheme.typography.titleLarge
                             } else {
                                 MaterialTheme.typography.titleLarge
                             },

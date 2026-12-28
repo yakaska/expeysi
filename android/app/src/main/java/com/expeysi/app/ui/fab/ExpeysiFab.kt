@@ -594,15 +594,12 @@ private fun SpeedDialActionRow(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             Text(
-                text = action.label,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (action.enabled) 1f else 0.38f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+    text = action.label,
+    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (action.enabled) 1f else 0.38f),
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.labelLarge,
+)
         }
         Spacer(Modifier.width(12.dp))
         Box(

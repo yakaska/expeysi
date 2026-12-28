@@ -90,6 +90,7 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+import com.expeysi.app.ui.theme.ExpeysiTextStyles
 
 /** Место под chevron, чтобы суммы с ним и без него заканчивались на одной вертикали. */
 private val TrailingChevronSlot = 22.dp
@@ -518,14 +519,11 @@ internal fun DebtSummaryCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(debtBalanceLabel(receivableMinor, payableMinor)),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+    text = stringResource(debtBalanceLabel(receivableMinor, payableMinor)),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.labelLarge,
+)
             if (availableCurrencies.size > 1 && selected != null) {
                 ReportCurrencyChip(
                     currency = selected.currency,
@@ -582,15 +580,13 @@ internal fun DebtSummaryCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = stringResource(R.string.debt_direction_receivable),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        letterSpacing = 0.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+    text = stringResource(R.string.debt_direction_receivable),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f, fill = false),
+    style = MaterialTheme.typography.bodySmall,
+)
                 }
                 Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
                 AnimatedFinancialAmount(text = homeMoney(receivableMinor, selected.currency)) { value ->
@@ -621,15 +617,13 @@ internal fun DebtSummaryCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = stringResource(R.string.debt_direction_payable),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        letterSpacing = 0.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+    text = stringResource(R.string.debt_direction_payable),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f, fill = false),
+    style = MaterialTheme.typography.bodySmall,
+)
                 }
                 Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
                 AnimatedFinancialAmount(text = homeMoney(payableMinor, selected.currency)) { value ->
@@ -670,14 +664,11 @@ internal fun DebtSummaryCard(
                     ) {
                         val other = others.singleOrNull()?.let { code -> balances.firstOrNull { it.currency == code } }
                         Text(
-                            text = stringResource(other?.let { debtDirectionLabel(it.netMinor) } ?: R.string.debts_other_currencies),
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = 0.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
+    text = stringResource(other?.let { debtDirectionLabel(it.netMinor) } ?: R.string.debts_other_currencies),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodyMedium,
+)
                         if (others.size == 1) {
                             if (other != null) {
                                 FinanceAutoSizeMoneyText(
@@ -691,17 +682,15 @@ internal fun DebtSummaryCard(
                             }
                         } else {
                             Text(
-                                text = pluralStringResource(
+    text = pluralStringResource(
                                     R.plurals.debts_other_currencies_count,
                                     others.size,
                                     others.size,
                                 ),
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    style = MaterialTheme.typography.bodyMedium,
+)
                         }
                         Spacer(Modifier.width(4.dp))
                         Icon(
@@ -735,16 +724,13 @@ private fun DebtsListHeader(
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = title,
-                fontSize = 20.sp,
-                lineHeight = 26.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+    text = title,
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.titleLarge,
+)
             IconButton(onClick = onToggleSearch) {
                 Icon(
                     imageVector = Icons.Filled.Search,
@@ -838,32 +824,27 @@ internal fun DebtCounterpartyGroupCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = group.partyName ?: fallbackParty,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = group.partyName ?: fallbackParty,
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.titleMedium,
+)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (singleSection == null) {
+    text = if (singleSection == null) {
                         multiCurrencySubtitle(group)
                     } else if (singleSection.mutual) {
                         stringResource(debtDirectionLabel(singleSection.netMinor))
                     } else {
                         singleDirectionSubtitle(singleSection)
                     },
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
             }
             Spacer(Modifier.width(8.dp))
             if (headerSection != null) {
@@ -1056,14 +1037,12 @@ private fun MultiCurrencySectionRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = singleDirectionSubtitle(section),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+    text = singleDirectionSubtitle(section),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
             if (overdue.count > 0) {
                 DebtOverdueIndicator(
                     summary = overdue,
@@ -1121,12 +1100,10 @@ private fun MutualSectionBlock(
         )
         sectionDueLabel(section)?.let { due ->
             Text(
-                text = due,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    text = due,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+)
         }
         if (overdue.count > 0) {
             DebtOverdueIndicator(summary = overdue, modifier = Modifier.padding(top = 2.dp))
@@ -1180,15 +1157,13 @@ private fun DebtSectionAmountRow(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = label,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+    text = label,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodyMedium,
+)
             }
             Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
             FinanceAutoSizeMoneyText(
@@ -1222,15 +1197,13 @@ private fun DebtSectionAmountRow(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = label,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                letterSpacing = 0.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+    text = label,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f, fill = false),
+    style = MaterialTheme.typography.bodyMedium,
+)
         }
         Spacer(Modifier.width(12.dp))
         FinanceAutoSizeMoneyText(
@@ -1316,8 +1289,7 @@ internal fun DebtHistoryNavigation(
         Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.debts_history_nav),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
+            style = ExpeysiTextStyles.operationTitle,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
@@ -1375,17 +1347,16 @@ internal fun DebtCurrencySheetContent(
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        text = stringResource(
+    text = stringResource(
                             R.string.common_day_header_total,
                             stringResource(debtDirectionLabel(balance.netMinor)),
                             CurrencyLabels.displayName(balance.currency),
                         ),
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                 }
                 Spacer(Modifier.width(8.dp))
                 FinanceAutoSizeMoneyText(
@@ -1449,26 +1420,24 @@ internal fun DebtSelectionSheetContent(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = stringResource(
+    text = stringResource(
                 if (direction == DebtSide.RECEIVABLE) {
                     R.string.debts_select_receive_hint
                 } else {
                     R.string.debts_select_return_hint
                 },
             ),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-        )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
         if (debts.isEmpty()) {
             Text(
-                text = stringResource(R.string.debts_select_empty),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
-            )
+    text = stringResource(R.string.debts_select_empty),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(vertical = 16.dp),
+    style = MaterialTheme.typography.bodyMedium,
+)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 debts.forEach { debt ->
@@ -1504,23 +1473,20 @@ internal fun DebtSelectionSheetContent(
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = partyName,
-                                fontSize = 15.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+    text = partyName,
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    style = ExpeysiTextStyles.operationTitle,
+)
                             Text(
-                                text = subtitleParts.joinToString(separator),
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+    text = subtitleParts.joinToString(separator),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                         }
                         Spacer(Modifier.width(8.dp))
                         FinanceAutoSizeMoneyText(
@@ -1606,20 +1572,18 @@ internal fun DebtOffsetOptionsSheetContent(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = stringResource(R.string.debts_offset_choose_hint),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-        )
+    text = stringResource(R.string.debts_offset_choose_hint),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
         if (options.isEmpty()) {
             Text(
-                text = stringResource(R.string.debts_offset_choose_empty),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
+    text = stringResource(R.string.debts_offset_choose_empty),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(vertical = 8.dp),
+    style = MaterialTheme.typography.bodyMedium,
+)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { option ->
@@ -1635,16 +1599,14 @@ internal fun DebtOffsetOptionsSheetContent(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = partyName,
-                                fontSize = 15.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
+    text = partyName,
+    color = MaterialTheme.colorScheme.onSurface,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = ExpeysiTextStyles.operationTitle,
+)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = option.currency,
@@ -1709,14 +1671,13 @@ private fun DebtOptionAmountRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = label,
-            fontSize = 12.5.sp,
-            lineHeight = 16.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+    text = label,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodySmall,
+)
         Spacer(Modifier.width(12.dp))
         FinanceAutoSizeMoneyText(
             text = amountText,
@@ -1859,30 +1820,28 @@ internal fun DebtOffsetSheetContent(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = stringResource(
+    text = stringResource(
                 R.string.common_day_header_total,
                 option.partyName?.trim().orEmpty().ifEmpty { fallbackParty },
                 option.currency,
             ),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = receivableLabel,
-                    fontSize = 12.5.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = receivableLabel,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                 Spacer(Modifier.height(2.dp))
                 FinanceAutoSizeMoneyText(
                     text = homeMoney(option.receivableMinor, option.currency),
@@ -1895,13 +1854,12 @@ internal fun DebtOffsetSheetContent(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = payableLabel,
-                    fontSize = 12.5.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    text = payableLabel,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
                 Spacer(Modifier.height(2.dp))
                 FinanceAutoSizeMoneyText(
                     text = homeMoney(option.payableMinor, option.currency),
@@ -1935,12 +1893,11 @@ internal fun DebtOffsetSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.offset_hint),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+    text = stringResource(R.string.offset_hint),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodySmall,
+)
             TextButton(
                 onClick = { amountText = formatMoneyField(option.maxOffsetMinor) },
                 enabled = !busy && !submitting,
@@ -2003,12 +1960,10 @@ private fun OffsetPreviewCard(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = stringResource(titleRes),
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+    text = stringResource(titleRes),
+    color = MaterialTheme.colorScheme.onSurface,
+    style = MaterialTheme.typography.labelLarge,
+)
         if (preview.receivableAfterMinor > 0L) {
             PreviewAmountRow(
                 label = stringResource(R.string.debt_direction_receivable),
@@ -2034,14 +1989,13 @@ private fun PreviewAmountRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = label,
-            fontSize = 12.5.sp,
-            lineHeight = 16.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+    text = label,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f),
+    style = MaterialTheme.typography.bodySmall,
+)
         Spacer(Modifier.width(12.dp))
         FinanceAutoSizeMoneyText(
             text = amountText,

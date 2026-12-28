@@ -251,12 +251,11 @@ internal fun LedgerCurrencyPickerDialog(
                             )
                             if (!subtitle.isNullOrBlank()) {
                                 Text(
-                                    text = subtitle,
-                                    fontSize = 13.sp,
-                                    lineHeight = 17.sp,
-                                    color = secondaryColor,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
+    text = subtitle,
+    color = secondaryColor,
+    modifier = Modifier.padding(top = 2.dp),
+    style = MaterialTheme.typography.bodySmall,
+)
                             }
                         }
                         IconButton(onClick = onDismiss) {

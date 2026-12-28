@@ -81,7 +81,6 @@ internal fun DebtCard(
                     Text(
                         text = partyName ?: stringResource(R.string.debt_party_label),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
                     )
                     if (debt.title.isNotBlank()) {
                         Text(
@@ -108,7 +107,6 @@ internal fun DebtCard(
                             text = debtAmount(debt.balanceMinor, debt.currency),
                             color = debtBalanceColor(debt.balanceMinor),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }

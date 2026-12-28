@@ -90,7 +90,7 @@ internal fun HistoryFilters(
                 add(stringResource(R.string.home_income))
             }
             val measurer = rememberTextMeasurer()
-            val labelStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, letterSpacing = 0.sp)
+            val labelStyle = MaterialTheme.typography.labelLarge
             val widest = remember(labels, labelStyle, measurer) {
                 labels.maxOf { measurer.measure(it, labelStyle, softWrap = false).size.width }
             }
