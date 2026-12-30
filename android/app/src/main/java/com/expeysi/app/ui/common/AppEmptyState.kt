@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -67,14 +69,14 @@ internal fun AppEmptyState(
         }
     }
 
-    val painter = painterResource(illustration)
+    val bitmap = ImageBitmap.imageResource(illustration)
     if (horizontal) {
         Row(
             modifier = modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Image(painter, contentDescription = null, modifier = Modifier.size(64.dp))
+            Image(bitmap, contentDescription = null, modifier = Modifier.size(64.dp), filterQuality = FilterQuality.None)
             Column(Modifier.weight(1f)) { Details() }
         }
     } else {
@@ -83,7 +85,12 @@ internal fun AppEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Image(painter, contentDescription = null, modifier = Modifier.size(if (compact) 80.dp else 136.dp))
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier.size(if (compact) 80.dp else 136.dp),
+                filterQuality = FilterQuality.None,
+            )
             Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
             Details()
         }
