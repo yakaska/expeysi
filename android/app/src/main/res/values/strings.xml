@@ -1028,4 +1028,5 @@
     <string name="home_operations_empty">No transactions yet</string>
     <string name="home_operations_hint">Add your first income or expense.</string>
     <string name="books_empty_hint">Create a book to track your finances.</string>
+    <string name="home_debts_none">@string/debts_summary_no_debts</string>
 </resources>

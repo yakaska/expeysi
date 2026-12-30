@@ -89,6 +89,36 @@ internal fun HomeDebtsCard(
     val active = selected?.takeIf { it.hasReceivable || it.hasPayable }
     val financeColors = LocalFinanceColors.current
     val titleStyle = MaterialTheme.typography.titleMedium
+    if (active == null) {
+        HomeCard(
+            modifier = modifier,
+            shape = DashboardCardShape,
+            contentPadding = PaddingValues(horizontal = ExpeysiSpacing.CardPadding, vertical = 4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ExpeysiSpacing.InnerGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.debts_section_debts),
+                    style = titleStyle,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.home_debts_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1.4f),
+                )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    HomeCardAction(text = stringResource(R.string.home_debts_all), onClick = onOpenDebts)
+                }
+            }
+        }
+        return
+    }
     HomeExpandableCard(
         title = stringResource(R.string.debts_section_debts),
         titleStyle = titleStyle,
@@ -115,131 +145,113 @@ internal fun HomeDebtsCard(
             )
         },
         collapsedContent = {
-            if (active == null) {
-                Text(
-                    text = stringResource(R.string.debts_summary_no_debts),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
+            Column(Modifier.fillMaxWidth()) {
+                HomeTwoColumnMetrics(
+                    left = HomeMetric(
+                        label = stringResource(R.string.debt_direction_receivable),
+                        amountText = homeMoney(active.receivableMinor, active.currency),
+                        amountColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    right = HomeMetric(
+                        label = stringResource(R.string.debt_direction_payable),
+                        amountText = homeMoney(active.payableMinor, active.currency),
+                        amountColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                 )
                 Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
-            } else {
-                Column(Modifier.fillMaxWidth()) {
-                    HomeTwoColumnMetrics(
-                        left = HomeMetric(
-                            label = stringResource(R.string.debt_direction_receivable),
-                            amountText = homeMoney(active.receivableMinor, active.currency),
-                            amountColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        right = HomeMetric(
-                            label = stringResource(R.string.debt_direction_payable),
-                            amountText = homeMoney(active.payableMinor, active.currency),
-                            amountColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    )
-                    Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
-                }
             }
         },
         expandedContent = {
-            if (active == null) {
-                Text(
-                    text = stringResource(R.string.debts_summary_no_debts),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
-            } else {
-                Column(Modifier.fillMaxWidth()) {
-                    Column {
-                        Text(
-                            text = stringResource(debtBalanceLabel(active.receivableMinor, active.payableMinor)),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
-                        val amount = debtAmount(active.netMinor, active.currency)
-                        AnimatedFinancialAmountState(state = amount to debtBalanceColor(active.netMinor)) { (value, color) ->
-                            FinanceAutoSizeMoneyText(
-                                text = value,
-                                color = color,
-                                maxFontSize = 26.sp,
-                                minFontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                lineHeightRatio = 32f / 26f,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
-                    val receivableIndicator = MaterialTheme.colorScheme.primary
-                    val payableIndicator = MaterialTheme.colorScheme.outline
-                    SegmentedAmountIndicator(
-                        leadingFraction = active.receivableRatio,
-                        trailingFraction = active.payableRatio,
-                        leadingColor = receivableIndicator,
-                        trailingColor = payableIndicator,
-                        height = 6.dp,
-                        minTrailingWidth = 0.dp,
-                        gap = 0.dp,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentDescription = stringResource(
-                            R.string.debts_balance_bar_cd,
-                            homeMoney(active.receivableMinor, active.currency),
-                            homeMoney(active.payableMinor, active.currency),
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
+            Column(Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        text = stringResource(debtBalanceLabel(active.receivableMinor, active.payableMinor)),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
                     )
-                    Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
-                    if (stacked) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGroupGap),
-                        ) {
-                            HomeDebtDirection(
-                                label = stringResource(R.string.debt_direction_receivable),
-                                amountText = homeMoney(active.receivableMinor, active.currency),
-                                icon = Icons.Filled.SouthWest,
-                                accent = financeColors.income,
-                            )
-                            HomeDebtDirection(
-                                label = stringResource(R.string.debt_direction_payable),
-                                amountText = homeMoney(active.payableMinor, active.currency),
-                                icon = Icons.Filled.NorthEast,
-                                accent = financeColors.expense,
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            HomeDebtDirection(
-                                label = stringResource(R.string.debt_direction_receivable),
-                                amountText = homeMoney(active.receivableMinor, active.currency),
-                                icon = Icons.Filled.SouthWest,
-                                accent = financeColors.income,
-                                modifier = Modifier.weight(1f),
-                            )
-                            HomeDebtDirection(
-                                label = stringResource(R.string.debt_direction_payable),
-                                amountText = homeMoney(active.payableMinor, active.currency),
-                                icon = Icons.Filled.NorthEast,
-                                accent = financeColors.expense,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    if (others.isNotEmpty()) {
-                        Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
-                        HomeCardDivider()
-                        HomeOtherCurrenciesRow(
-                            balances = others,
-                            locale = locale,
-                            onClick = onOpenDebts,
+                    Spacer(Modifier.height(ExpeysiSpacing.CompactGap))
+                    val amount = debtAmount(active.netMinor, active.currency)
+                    AnimatedFinancialAmountState(state = amount to debtBalanceColor(active.netMinor)) { (value, color) ->
+                        FinanceAutoSizeMoneyText(
+                            text = value,
+                            color = color,
+                            maxFontSize = 26.sp,
+                            minFontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeightRatio = 32f / 26f,
                         )
-                        Spacer(Modifier.height(ExpeysiSpacing.TinyGap))
-                    } else {
-                        Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
                     }
+                }
+                Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+                val receivableIndicator = MaterialTheme.colorScheme.primary
+                val payableIndicator = MaterialTheme.colorScheme.outline
+                SegmentedAmountIndicator(
+                    leadingFraction = active.receivableRatio,
+                    trailingFraction = active.payableRatio,
+                    leadingColor = receivableIndicator,
+                    trailingColor = payableIndicator,
+                    height = 6.dp,
+                    minTrailingWidth = 0.dp,
+                    gap = 0.dp,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentDescription = stringResource(
+                        R.string.debts_balance_bar_cd,
+                        homeMoney(active.receivableMinor, active.currency),
+                        homeMoney(active.payableMinor, active.currency),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+                if (stacked) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(ExpeysiSpacing.CardGroupGap),
+                    ) {
+                        HomeDebtDirection(
+                            label = stringResource(R.string.debt_direction_receivable),
+                            amountText = homeMoney(active.receivableMinor, active.currency),
+                            icon = Icons.Filled.SouthWest,
+                            accent = financeColors.income,
+                        )
+                        HomeDebtDirection(
+                            label = stringResource(R.string.debt_direction_payable),
+                            amountText = homeMoney(active.payableMinor, active.currency),
+                            icon = Icons.Filled.NorthEast,
+                            accent = financeColors.expense,
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        HomeDebtDirection(
+                            label = stringResource(R.string.debt_direction_receivable),
+                            amountText = homeMoney(active.receivableMinor, active.currency),
+                            icon = Icons.Filled.SouthWest,
+                            accent = financeColors.income,
+                            modifier = Modifier.weight(1f),
+                        )
+                        HomeDebtDirection(
+                            label = stringResource(R.string.debt_direction_payable),
+                            amountText = homeMoney(active.payableMinor, active.currency),
+                            icon = Icons.Filled.NorthEast,
+                            accent = financeColors.expense,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (others.isNotEmpty()) {
+                    Spacer(Modifier.height(ExpeysiSpacing.CardGroupGap))
+                    HomeCardDivider()
+                    HomeOtherCurrenciesRow(
+                        balances = others,
+                        locale = locale,
+                        onClick = onOpenDebts,
+                    )
+                    Spacer(Modifier.height(ExpeysiSpacing.TinyGap))
+                } else {
+                    Spacer(Modifier.height(ExpeysiSpacing.CardPadding))
                 }
             }
         },

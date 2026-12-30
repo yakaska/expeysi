@@ -1051,4 +1051,5 @@
     <string name="home_operations_empty">Операций пока нет</string>
     <string name="home_operations_hint">Добавьте первый доход или расход.</string>
     <string name="books_empty_hint">Создайте книгу для учёта финансов.</string>
+    <string name="home_debts_none">Нет долгов</string>
 </resources>

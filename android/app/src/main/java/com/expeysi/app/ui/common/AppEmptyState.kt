@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,31 +35,24 @@ internal fun AppEmptyState(
     onAction: (() -> Unit)? = null,
     addAction: Boolean = false,
     compact: Boolean = false,
+    horizontal: Boolean = false,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 12.dp else 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Image(
-            painter = painterResource(illustration),
-            contentDescription = null,
-            modifier = Modifier.size(if (compact) 80.dp else 136.dp),
-        )
-        Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
+    @Composable
+    fun Details() {
+        val alignment = if (horizontal) TextAlign.Start else TextAlign.Center
         Text(
             text = title,
-            style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+            style = if (compact || horizontal) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
+            textAlign = alignment,
         )
         if (body != null) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (horizontal) 4.dp else 6.dp))
             Text(
                 text = body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                textAlign = alignment,
             )
         }
         if (onAction != null && actionLabel != null) {
@@ -70,6 +64,28 @@ internal fun AppEmptyState(
                 }
                 Text(actionLabel, textAlign = TextAlign.Center)
             }
+        }
+    }
+
+    val painter = painterResource(illustration)
+    if (horizontal) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Image(painter, contentDescription = null, modifier = Modifier.size(64.dp))
+            Column(Modifier.weight(1f)) { Details() }
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 12.dp else 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Image(painter, contentDescription = null, modifier = Modifier.size(if (compact) 80.dp else 136.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
+            Details()
         }
     }
 }
