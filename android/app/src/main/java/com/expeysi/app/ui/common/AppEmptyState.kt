@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -41,7 +43,8 @@ internal fun AppEmptyState(
         verticalArrangement = Arrangement.Center,
     ) {
         Image(
-            painter = painterResource(illustration),
+            bitmap = ImageBitmap.imageResource(illustration),
+            filterQuality = FilterQuality.None,
             contentDescription = null,
             modifier = Modifier.size(if (compact) 80.dp else 136.dp),
         )
