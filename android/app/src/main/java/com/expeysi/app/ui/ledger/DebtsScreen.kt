@@ -74,9 +74,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.DebtSummary
 import com.expeysi.app.data.ledger.PartySummary
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.RuDates
 import com.expeysi.app.ui.motion.AnimatedFinancialAmount
@@ -1236,7 +1236,6 @@ private fun DebtSectionAmountRow(
         )
     }
 }
-
 
 /** Компактный переход к истории закрытых долгов внизу списка. */
 @Composable

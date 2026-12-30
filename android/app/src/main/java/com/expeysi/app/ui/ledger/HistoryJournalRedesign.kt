@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,13 +57,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryKey
 import com.expeysi.app.data.ledger.DebtEventSummary
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.CategoryShares
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.common.DayGroupHeader
 import com.expeysi.app.ui.home.DashboardCardShape
@@ -1016,7 +1015,6 @@ private fun HistoryLegendItem(color: Color, label: String) {
         )
     }
 }
-
 
 @Composable
 internal fun HistoryTabLoading() {

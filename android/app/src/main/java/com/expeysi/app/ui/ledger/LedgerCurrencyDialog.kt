@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.db.CurrencyEntity
 import com.expeysi.app.data.seed.CurrencySeed
 import com.expeysi.app.data.seed.CurrencyTier
@@ -33,6 +32,7 @@ import com.expeysi.app.ui.balances.PickerSection
 import com.expeysi.app.ui.balances.SectionKind
 import com.expeysi.app.ui.balances.buildPickerSections
 import com.expeysi.app.ui.balances.searchCurrencies
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.CurrencyLabels
 import java.util.Locale
 

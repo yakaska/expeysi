@@ -59,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategorySummary
 import com.expeysi.app.data.ledger.CategoryTotal
@@ -68,6 +67,7 @@ import com.expeysi.app.data.ledger.JournalPage
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.ui.analysis.ErrorState
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.icons.CategoryIcon

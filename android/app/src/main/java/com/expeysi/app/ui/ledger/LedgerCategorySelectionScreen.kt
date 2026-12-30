@@ -51,9 +51,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryTotal
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.theme.ExpeysiMotion
 import com.expeysi.app.ui.theme.ExpeysiSpacing

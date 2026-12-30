@@ -60,9 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.balances.PickerSection
 import com.expeysi.app.ui.balances.SectionKind
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.CurrencyLabels
 import com.expeysi.app.ui.common.MoneyText
 import com.expeysi.app.ui.icons.CategoryIcon
@@ -268,7 +268,8 @@ private fun PickerHeader(title: Int, onClick: () -> Unit) {
 
 private fun iconGroup(key: String): Int = when (key) {
     "wallet", "payments", "credit_card", "savings", "account_balance", "trending_up",
-    "attach_money", "receipt", "swap_horiz" -> R.string.account_icons_finance
+    "attach_money", "receipt", "swap_horiz",
+    -> R.string.account_icons_finance
     "directions_bus", "directions_car", "local_taxi", "flight" -> R.string.book_seed_transport
     "home", "bolt", "wifi", "subscriptions", "cleaning_services", "handyman" -> R.string.account_icons_household
     "restaurant", "fastfood", "local_cafe", "shopping_bag", "shopping_cart", "checkroom" -> R.string.account_icons_shopping

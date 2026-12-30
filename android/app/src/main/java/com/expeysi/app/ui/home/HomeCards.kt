@@ -79,8 +79,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.domain.CategoryShares
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.CompactDropdownSelector
 import com.expeysi.app.ui.common.categoriesLabel
 import com.expeysi.app.ui.common.operationsLabel

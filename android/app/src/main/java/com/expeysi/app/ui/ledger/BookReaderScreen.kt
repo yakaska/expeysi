@@ -64,11 +64,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.HomeExpanded
 import com.expeysi.app.data.ledger.HomeVisibility
 import com.expeysi.app.data.ledger.LoadIssue
 import com.expeysi.app.data.ledger.SessionState
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.UiText
 import com.expeysi.app.ui.common.asString
 import com.expeysi.app.ui.fab.ExpeysiFabAccent
@@ -608,7 +608,8 @@ internal fun BookReaderScreen(
                                     ),
                             ) {
                                 CompositionLocalProvider(LocalMotionContentActive provides active) {
-                                    if (dataReady && catalog.currency == null &&
+                                    if (dataReady &&
+                                        catalog.currency == null &&
                                         (destination == HomeDestination.ANALYSIS || destination == HomeDestination.COMPARISON)
                                     ) {
                                         AppEmptyState(
@@ -620,191 +621,197 @@ internal fun BookReaderScreen(
                                             addAction = true,
                                             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                         )
-                                    } else when (destination) {
-                                        HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
-                                            BookHome(
-                                                book, catalog, journal, list, days,
-                                                visibility = visibility,
-                                                expanded = homeExpanded,
-                                                onExpandedChange = {
-                                                    homeExpanded = it
-                                                    saveHomeExpanded(bookId, it)
-                                                },
-                                                onCustomize = { customizing = true },
-                                                onPeriod = { days = it },
-                                                onCurrency = { code ->
-                                                    account = null
-                                                    category = null
-                                                    onCurrency(code)
-                                                },
-                                                selectedDebtCurrency = debtCurrency,
-                                                onDebtCurrency = { debtCurrency = it },
-                                                onDebts = { navigate(HomeDestination.DEBTS) },
-                                                onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
-                                                onAddAccount = if (readOnly) null else onCreateAccount,
-                                                onSummary = { income ->
-                                                    navigate(
-                                                        HomeDestination.HISTORY,
-                                                        selectedHistoryDirection = if (income) Direction.INCOME else Direction.EXPENSE,
-                                                        range = days,
-                                                    )
-                                                },
-                                                onAnalysis = { categoryId ->
-                                                    if (categoryId == null) {
-                                                        navigate(HomeDestination.ANALYSIS, range = days)
-                                                    } else {
+                                    } else {
+                                        when (destination) {
+                                            HomeDestination.HOME -> if (catalog.bookLoaded && catalog.readingBookId == bookId && catalog.dataBook == bookId) {
+                                                BookHome(
+                                                    book, catalog, journal, list, days,
+                                                    visibility = visibility,
+                                                    expanded = homeExpanded,
+                                                    onExpandedChange = {
+                                                        homeExpanded = it
+                                                        saveHomeExpanded(bookId, it)
+                                                    },
+                                                    onCustomize = { customizing = true },
+                                                    onPeriod = { days = it },
+                                                    onCurrency = { code ->
+                                                        account = null
+                                                        category = null
+                                                        onCurrency(code)
+                                                    },
+                                                    selectedDebtCurrency = debtCurrency,
+                                                    onDebtCurrency = { debtCurrency = it },
+                                                    onDebts = { navigate(HomeDestination.DEBTS) },
+                                                    onAccount = { navigate(HomeDestination.HISTORY, selectedAccount = it) },
+                                                    onAddAccount = if (readOnly) null else onCreateAccount,
+                                                    onSummary = { income ->
                                                         navigate(
                                                             HomeDestination.HISTORY,
-                                                            selectedCategory = categoryId,
-                                                            selectedHistoryDirection = Direction.EXPENSE,
+                                                            selectedHistoryDirection = if (income) Direction.INCOME else Direction.EXPENSE,
                                                             range = days,
                                                         )
-                                                    }
-                                                },
-                                                onHistory = { navigate(HomeDestination.HISTORY) },
-                                                onAdd = if (readOnly || busy || !catalog.bookLoaded) null else ({ fabState.open() }),
-                                                onOperation = onEditOperation,
-                                                onDebt = onOpenDebt,
-                                            )
-                                        }
-                                        HomeDestination.ACCOUNTS -> if (dataReady) AccountsTab(
-                                            onCreate = if (readOnly || busy) null else onCreateAccount,
-                                            accounts = catalog.accounts,
-                                            readOnly = readOnly,
-                                            onAccount = { accountId -> navigate(HomeDestination.HISTORY, selectedAccount = accountId) },
-                                            onEdit = onEditAccount,
-                                            onArchive = onArchiveAccount,
-                                            onRestore = onRestoreArchivedAccount,
-                                            onDelete = onDeleteAccount,
-                                            listState = accountsList,
-                                        )
-                                        HomeDestination.CATEGORIES -> if (dataReady) CategoriesTab(
-                                            onCreate = if (readOnly || busy) null else onCreateCategory,
-                                            categories = catalog.categories,
-                                            readOnly = readOnly,
-                                            onEdit = onEditCategory,
-                                            onArchive = onArchiveCategory,
-                                            onRestore = onRestoreArchivedCategory,
-                                            onDelete = onDeleteCategory,
-                                            listState = categoriesList,
-                                        )
-                                        HomeDestination.DEBTS -> if (dataReady) {
-                                            DebtsScreen(
-                                                onCreate = if (readOnly || busy) null else onAddDebt,
-                                                debts = catalog.debts,
-                                                parties = catalog.parties,
-                                                preferredCurrency = catalog.currency,
-                                                busy = busy,
-                                                readOnly = readOnly,
-                                                onOpenCounterparty = onOpenCounterpartyDebts,
-                                                onRepayDebt = onRepayDebt,
-                                                onOpenGeneralOffset = onOffset,
-                                                onOpenDebtHistory = onOpenDebtHistory,
-                                                onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
-                                                    onConfirmOffset(firstId, firstAmount, secondId, secondAmount) {
-                                                        onSuccess()
-                                                        snackbarScope.launch { snackbarHostState.showSnackbar(offsetSavedText) }
-                                                    }
-                                                },
-                                                errorText = errorText,
-                                                listState = debtsList,
-                                            )
-                                        }
-                                        HomeDestination.COUNTERPARTIES -> if (dataReady) {
-                                            CounterpartiesScreen(
-                                                onCreate = if (readOnly || busy) null else onAddParty,
-                                                parties = catalog.parties,
-                                                debts = catalog.debts,
-                                                preferredCurrency = catalog.currency,
-                                                readOnly = readOnly,
-                                                onOpenCounterparty = onOpenCounterpartyDebts,
-                                                listState = counterpartiesList,
-                                            )
-                                        }
-                                        HomeDestination.ANALYSIS -> {
-                                            val currency = catalog.currency
-                                            if (dataReady && currency != null) {
-                                                LedgerAnalysisScreen(
+                                                    },
+                                                    onAnalysis = { categoryId ->
+                                                        if (categoryId == null) {
+                                                            navigate(HomeDestination.ANALYSIS, range = days)
+                                                        } else {
+                                                            navigate(
+                                                                HomeDestination.HISTORY,
+                                                                selectedCategory = categoryId,
+                                                                selectedHistoryDirection = Direction.EXPENSE,
+                                                                range = days,
+                                                            )
+                                                        }
+                                                    },
+                                                    onHistory = { navigate(HomeDestination.HISTORY) },
+                                                    onAdd = if (readOnly || busy || !catalog.bookLoaded) null else ({ fabState.open() }),
+                                                    onOperation = onEditOperation,
+                                                    onDebt = onOpenDebt,
+                                                )
+                                            }
+                                            HomeDestination.ACCOUNTS -> if (dataReady) {
+                                                AccountsTab(
+                                                    onCreate = if (readOnly || busy) null else onCreateAccount,
+                                                    accounts = catalog.accounts,
+                                                    readOnly = readOnly,
+                                                    onAccount = { accountId -> navigate(HomeDestination.HISTORY, selectedAccount = accountId) },
+                                                    onEdit = onEditAccount,
+                                                    onArchive = onArchiveAccount,
+                                                    onRestore = onRestoreArchivedAccount,
+                                                    onDelete = onDeleteAccount,
+                                                    listState = accountsList,
+                                                )
+                                            }
+                                            HomeDestination.CATEGORIES -> if (dataReady) {
+                                                CategoriesTab(
+                                                    onCreate = if (readOnly || busy) null else onCreateCategory,
+                                                    categories = catalog.categories,
+                                                    readOnly = readOnly,
+                                                    onEdit = onEditCategory,
+                                                    onArchive = onArchiveCategory,
+                                                    onRestore = onRestoreArchivedCategory,
+                                                    onDelete = onDeleteCategory,
+                                                    listState = categoriesList,
+                                                )
+                                            }
+                                            HomeDestination.DEBTS -> if (dataReady) {
+                                                DebtsScreen(
+                                                    onCreate = if (readOnly || busy) null else onAddDebt,
+                                                    debts = catalog.debts,
+                                                    parties = catalog.parties,
+                                                    preferredCurrency = catalog.currency,
+                                                    busy = busy,
+                                                    readOnly = readOnly,
+                                                    onOpenCounterparty = onOpenCounterpartyDebts,
+                                                    onRepayDebt = onRepayDebt,
+                                                    onOpenGeneralOffset = onOffset,
+                                                    onOpenDebtHistory = onOpenDebtHistory,
+                                                    onConfirmOffset = { firstId, firstAmount, secondId, secondAmount, onSuccess ->
+                                                        onConfirmOffset(firstId, firstAmount, secondId, secondAmount) {
+                                                            onSuccess()
+                                                            snackbarScope.launch { snackbarHostState.showSnackbar(offsetSavedText) }
+                                                        }
+                                                    },
+                                                    errorText = errorText,
+                                                    listState = debtsList,
+                                                )
+                                            }
+                                            HomeDestination.COUNTERPARTIES -> if (dataReady) {
+                                                CounterpartiesScreen(
+                                                    onCreate = if (readOnly || busy) null else onAddParty,
+                                                    parties = catalog.parties,
+                                                    debts = catalog.debts,
+                                                    preferredCurrency = catalog.currency,
+                                                    readOnly = readOnly,
+                                                    onOpenCounterparty = onOpenCounterpartyDebts,
+                                                    listState = counterpartiesList,
+                                                )
+                                            }
+                                            HomeDestination.ANALYSIS -> {
+                                                val currency = catalog.currency
+                                                if (dataReady && currency != null) {
+                                                    LedgerAnalysisScreen(
+                                                        bookId = bookId,
+                                                        catalog = catalog,
+                                                        load = journal,
+                                                        periodDays = period,
+                                                        currency = currency,
+                                                        onOpenCategory = onOpenCategoryOperations,
+                                                        onCurrency = onCurrency,
+                                                        onRetry = onRetry,
+                                                    )
+                                                }
+                                            }
+                                            HomeDestination.COMPARISON -> {
+                                                val currency = catalog.currency
+                                                if (dataReady && currency != null) {
+                                                    LedgerCategoryReportScreen(
+                                                        bookId = bookId,
+                                                        catalog = catalog,
+                                                        load = journal,
+                                                        currency = currency,
+                                                        onOpenCategory = onOpenCategoryOperations,
+                                                        onEditOperation = if (readOnly) null else onEditOperation,
+                                                        onCurrency = onCurrency,
+                                                        onRetry = onRetry,
+                                                        flow = categoryFlow,
+                                                        onFlowChange = { categoryFlow = it },
+                                                    )
+                                                }
+                                            }
+                                            HomeDestination.HISTORY -> if (dataReady) {
+                                                androidx.compose.runtime.key(historyVisit) {
+                                                    HistoryJournalScreen(
+                                                        book = bookId,
+                                                        catalog = catalog,
+                                                        load = journal,
+                                                        initialAccountId = account,
+                                                        initialPeriodDays = period,
+                                                        initialCategoryId = category,
+                                                        initialDirection = historyInitialDirectionName
+                                                            .takeIf { it.isNotBlank() }
+                                                            ?.let { runCatching { Direction.valueOf(it) }.getOrNull() },
+                                                        eventDetails = eventDetails,
+                                                        edit = onEditOperation,
+                                                        openDebt = onOpenDebt,
+                                                        searchActive = historySearchActive,
+                                                        searchQuery = historySearchQuery,
+                                                        onSearchQueryChange = { if (active) historySearchQuery = it },
+                                                        onSearchClose = { if (active) closeSearch() },
+                                                        mode = historyMode,
+                                                        filtersOpen = filtersOpen,
+                                                        onCollapse = { if (active) filtersOpen = false },
+                                                        onCount = { if (active) filterCount = it },
+                                                        currency = historyCurrencyCode,
+                                                        defaultCurrency = defaultHistoryCurrency,
+                                                        onCurrency = { historyCurrency = it },
+                                                        onCreate = when {
+                                                            readOnly || busy -> null
+                                                            catalog.accounts.isEmpty() -> onCreateAccount
+                                                            else -> onCreateExpense
+                                                        },
+                                                        onGroupTitleChange = { if (active) historyGroupTitle = it },
+                                                    )
+                                                }
+                                            }
+                                            HomeDestination.TRANSFERS -> if (dataReady) {
+                                                TransfersReportScreen(
                                                     bookId = bookId,
                                                     catalog = catalog,
                                                     load = journal,
                                                     periodDays = period,
-                                                    currency = currency,
-                                                    onOpenCategory = onOpenCategoryOperations,
-                                                    onCurrency = onCurrency,
+                                                    accountId = account,
+                                                    currency = catalog.currency,
+                                                    onOpen = onEditOperation,
+                                                    onEdit = onEditOperation,
+                                                    onOpenDebt = onOpenDebt,
                                                     onRetry = onRetry,
                                                 )
                                             }
-                                        }
-                                        HomeDestination.COMPARISON -> {
-                                            val currency = catalog.currency
-                                            if (dataReady && currency != null) {
-                                                LedgerCategoryReportScreen(
-                                                    bookId = bookId,
-                                                    catalog = catalog,
-                                                    load = journal,
-                                                    currency = currency,
-                                                    onOpenCategory = onOpenCategoryOperations,
-                                                    onEditOperation = if (readOnly) null else onEditOperation,
-                                                    onCurrency = onCurrency,
-                                                    onRetry = onRetry,
-                                                    flow = categoryFlow,
-                                                    onFlowChange = { categoryFlow = it },
-                                                )
-                                            }
-                                        }
-                                        HomeDestination.HISTORY -> if (dataReady) {
-                                            androidx.compose.runtime.key(historyVisit) {
-                                                HistoryJournalScreen(
-                                                    book = bookId,
-                                                    catalog = catalog,
-                                                    load = journal,
-                                                    initialAccountId = account,
-                                                    initialPeriodDays = period,
-                                                    initialCategoryId = category,
-                                                    initialDirection = historyInitialDirectionName
-                                                        .takeIf { it.isNotBlank() }
-                                                        ?.let { runCatching { Direction.valueOf(it) }.getOrNull() },
-                                                    eventDetails = eventDetails,
-                                                    edit = onEditOperation,
-                                                    openDebt = onOpenDebt,
-                                                    searchActive = historySearchActive,
-                                                    searchQuery = historySearchQuery,
-                                                    onSearchQueryChange = { if (active) historySearchQuery = it },
-                                                    onSearchClose = { if (active) closeSearch() },
-                                                    mode = historyMode,
-                                                    filtersOpen = filtersOpen,
-                                                    onCollapse = { if (active) filtersOpen = false },
-                                                    onCount = { if (active) filterCount = it },
-                                                    currency = historyCurrencyCode,
-                                                    defaultCurrency = defaultHistoryCurrency,
-                                                    onCurrency = { historyCurrency = it },
-                                                    onCreate = when {
-                                                        readOnly || busy -> null
-                                                        catalog.accounts.isEmpty() -> onCreateAccount
-                                                        else -> onCreateExpense
-                                                    },
-                                                    onGroupTitleChange = { if (active) historyGroupTitle = it },
-                                                )
-                                            }
-                                        }
-                                        HomeDestination.TRANSFERS -> if (dataReady) {
-                                            TransfersReportScreen(
-                                                bookId = bookId,
-                                                catalog = catalog,
-                                                load = journal,
-                                                periodDays = period,
-                                                accountId = account,
-                                                currency = catalog.currency,
-                                                onOpen = onEditOperation,
-                                                onEdit = onEditOperation,
-                                                onOpenDebt = onOpenDebt,
-                                                onRetry = onRetry,
-                                            )
-                                        }
-                                        else -> if (dataReady) {
-                                            androidx.compose.runtime.key(destination, catalog.currency) {
-                                                JournalScreen(bookId, catalog, journal, destination, account, period, category, eventDetails, onEditOperation, onOpenDebt)
+                                            else -> if (dataReady) {
+                                                androidx.compose.runtime.key(destination, catalog.currency) {
+                                                    JournalScreen(bookId, catalog, journal, destination, account, period, category, eventDetails, onEditOperation, onOpenDebt)
+                                                }
                                             }
                                         }
                                     }

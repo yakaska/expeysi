@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryKey
@@ -80,6 +79,7 @@ import com.expeysi.app.ui.analysis.ErrorState
 import com.expeysi.app.ui.analysis.centerLabel
 import com.expeysi.app.ui.analysis.sinceLabel
 import com.expeysi.app.ui.analysis.slidingDaysPeriod
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.history.PeriodPickerSheet
 import com.expeysi.app.ui.icons.CategoryIcon
 import com.expeysi.app.ui.icons.CategoryPalette

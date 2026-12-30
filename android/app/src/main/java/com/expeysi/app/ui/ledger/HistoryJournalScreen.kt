@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.JournalFilter
 import com.expeysi.app.data.ledger.JournalPage
@@ -39,6 +37,7 @@ import com.expeysi.app.data.ledger.allocationTotals
 import com.expeysi.app.data.ledger.historyEntryMatches
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.history.PeriodPickerSheet
 import com.expeysi.app.ui.history.labelRes
@@ -566,8 +565,11 @@ private fun HistoryOperationsFeed(
         ) {
             if (entries.isEmpty()) {
                 item(key = "empty") {
-                    val first = !searching && resetAction == null && onCreate != null &&
-                        catalog.operations.isEmpty() && catalog.debtEvents.isEmpty()
+                    val first = !searching &&
+                        resetAction == null &&
+                        onCreate != null &&
+                        catalog.operations.isEmpty() &&
+                        catalog.debtEvents.isEmpty()
                     val needsAccount = first && catalog.accounts.isEmpty()
                     val emptyRes = when {
                         needsAccount -> R.string.accounts_empty_title

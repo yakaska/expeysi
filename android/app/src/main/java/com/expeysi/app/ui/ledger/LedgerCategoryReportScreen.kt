@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.CategoryTotal
 import com.expeysi.app.data.ledger.JournalFilter
@@ -67,6 +66,7 @@ import com.expeysi.app.domain.ComparisonPeriods
 import com.expeysi.app.domain.DateRangeFilter
 import com.expeysi.app.domain.HistoryPeriod
 import com.expeysi.app.ui.analysis.ErrorState
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.common.DateRangePickerDialog
 import com.expeysi.app.ui.common.MoneyText

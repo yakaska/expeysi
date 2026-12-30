@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.expeysi.app.R
-import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.data.ledger.AccountSummary
 import com.expeysi.app.data.ledger.BookCatalog
 import com.expeysi.app.data.ledger.DebtEventSummary
@@ -92,6 +91,7 @@ import com.expeysi.app.ui.analysis.AnalysisPeriodKind
 import com.expeysi.app.ui.analysis.ErrorState
 import com.expeysi.app.ui.analysis.centerLabel
 import com.expeysi.app.ui.analysis.slidingDaysPeriod
+import com.expeysi.app.ui.common.AppEmptyState
 import com.expeysi.app.ui.common.ContentLoadingIndicator
 import com.expeysi.app.ui.history.PeriodSelector
 import com.expeysi.app.ui.icons.CategoryPalette
